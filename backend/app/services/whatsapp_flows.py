@@ -12,6 +12,7 @@ from app.utils.timezone import now_ist_naive
 
 logger = logging.getLogger("whatsapp")
 
+ACCOUNT_SETUP_DELAY_SECONDS = 5      # the account set-up message follows the welcome message
 PASSWORD_MESSAGE_DELAY_SECONDS = 30  # the verification code is due this long after the welcome message
 
 
@@ -26,10 +27,14 @@ def _add_account_messages(db: Session, *, kind, recipient_id, name, role, hospit
     expires = temp_password_expiry()
     common = dict(hospital_id=hospital_id, recipient_kind=kind, recipient_id=recipient_id, recipient_name=name,
                   recipient_role=role, recipient_phone=phone, created_by=created_by)
-    wa.enqueue_message(
+    now = now_ist_naive()
+    wa.enqueue_message(  # 1) welcome (Marketing, banner), due at once
         db, template_key=wa.T_WELCOME, visibility=wa.VIS_ALL, expires_at=expires,
         text=wa.build_welcome(name=name, role=role, hospital_name=hospital_name, login_id=login_id), **common)
-    full, masked = wa.build_temp_password(password)
+    wa.enqueue_message(  # 2) account set-up (Utility, button opens the login page), a few seconds later
+        db, template_key=wa.T_ACCOUNT_SETUP, visibility=wa.VIS_ALL, expires_at=expires,
+        due_at=now + timedelta(seconds=ACCOUNT_SETUP_DELAY_SECONDS), text=wa.build_account_setup(name=name), **common)
+    full, masked = wa.build_temp_password(password)  # 3) the code, 30 seconds after the welcome
     wa.enqueue_message(
         db, template_key=wa.T_TEMP_PASSWORD, visibility=password_visibility, secret=True,
         text=full, masked_text=masked, expires_at=expires,

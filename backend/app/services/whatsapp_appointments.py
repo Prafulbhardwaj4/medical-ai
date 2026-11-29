@@ -170,7 +170,7 @@ def _undo_partial(db: Session, commit: bool) -> None:
             pass
 
 
-def _add_cancelled_message(db, appt, old_time, doctor, rescheduled, created_by) -> None:
+def _add_cancelled_message(db, appt, old_time, doctor, rescheduled, created_by, new_datetime=None) -> None:
     hospital, _d, account, patient, name = _context(db, appt)
     if account is None or not (account.phone or "").strip():
         return
@@ -178,7 +178,8 @@ def _add_cancelled_message(db, appt, old_time, doctor, rescheduled, created_by) 
         db, template_key=wa.T_APPT_CANCELLED,
         text=wa.build_appointment_cancelled(
             patient_name=name, hospital_name=hospital.name if hospital else "", old_datetime=old_time,
-            doctor_name=_doctor_name(doctor), rescheduled=rescheduled, hospital_mobile_number=wa.hospital_mobile(hospital)),
+            doctor_name=_doctor_name(doctor), rescheduled=rescheduled, hospital_mobile_number=wa.hospital_mobile(hospital),
+            new_datetime=new_datetime),
         **_common(appt, account, patient, name, created_by))
 
 
@@ -230,7 +231,7 @@ def queue_appointment_rescheduled(db: Session, appt: Appointment, old_time, *, o
             wa.cancel_unsent(db, appointment_id=appt.id, template_keys=TIMED_KEYS)
             old_id = old_doctor_id if old_doctor_id is not None else appt.doctor_id
             old_doctor = db.query(Doctor).filter(Doctor.id == old_id).first() if old_id else None
-            _add_cancelled_message(db, appt, old_time, old_doctor, True, created_by)
+            _add_cancelled_message(db, appt, old_time, old_doctor, True, created_by, new_datetime=appt.requested_time)
             _add_booking_messages(db, appt, created_by)
         _finish(db, commit)
         return True
@@ -261,7 +262,8 @@ def release_token_message(db: Session, appt: Appointment, *, created_by=None, co
                            WhatsappMessage.status.in_(wa.OPEN_STATUSES))
                    .order_by(WhatsappMessage.id.desc()).first())
             if row is not None:
-                row.message_text, row.token_number = text, token
+                wa.set_row_text(row, text)
+                row.token_number = token
                 if checkin is not None:
                     row.checkin_id = checkin.id
                 if row.status == "scheduled":
@@ -301,7 +303,7 @@ def refresh_due_token_messages(db: Session, now) -> int:
                     continue
                 hospital, doctor, account, patient, name = _context(db, appt)
                 token, checkin = _token_for(db, appt, hospital)
-                row.message_text = _token_text(db, appt, hospital, doctor, patient, name, token, checkin)
+                wa.set_row_text(row, _token_text(db, appt, hospital, doctor, patient, name, token, checkin))
                 row.token_number = token
                 if checkin is not None:
                     row.checkin_id = checkin.id

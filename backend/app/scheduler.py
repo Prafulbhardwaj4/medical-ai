@@ -215,6 +215,35 @@ def run_whatsapp_message_tick():
         db.close()
 
 
+def run_whatsapp_send_tick():
+    """Every few seconds: moves due messages along (token messages get their real room first) and sends
+    them through Meta's WhatsApp Cloud API. Does nothing while WHATSAPP_AUTO_SEND is off."""
+    from app.config import settings
+    if not settings.WHATSAPP_AUTO_SEND:
+        return
+    from app.services.whatsapp_messages import run_message_maintenance, dispatch_due_messages
+
+    db = SessionLocal()
+    try:
+        run_message_maintenance(db)
+        dispatch_due_messages(db)
+    except Exception as e:
+        db.rollback()
+        logger.warning(f"WhatsApp send tick failed: {e}")
+    finally:
+        db.close()
+
+
+async def whatsapp_sender_loop():
+    while True:
+        try:
+            await asyncio.sleep(10)
+            await asyncio.get_running_loop().run_in_executor(None, run_whatsapp_send_tick)
+        except Exception as e:
+            logger.warning(f"WhatsApp sender loop error: {e}")
+            await asyncio.sleep(30)
+
+
 async def lab_escalation_loop():
     while True:
         try:
@@ -303,7 +332,8 @@ async def _scheduler_leader_main():
             await asyncio.sleep(retry)
             continue
         logger.info("This instance is the scheduler leader: the background loops run here.")
-        tasks = [asyncio.create_task(midnight_close_loop()), asyncio.create_task(lab_escalation_loop())]
+        tasks = [asyncio.create_task(midnight_close_loop()), asyncio.create_task(lab_escalation_loop()),
+                 asyncio.create_task(whatsapp_sender_loop())]
         try:
             while True:
                 await asyncio.sleep(retry)

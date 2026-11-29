@@ -36,6 +36,15 @@ class WhatsappMessage(Base):
     sent_marked_by = Column(Integer, ForeignKey("doctors.id"), nullable=True)
     sent_marked_at = Column(DateTime, nullable=True)
 
+    # --- automatic sending (Meta Cloud API) ---
+    wa_template = Column(String, nullable=True)      # Meta template name chosen for this message
+    wa_params_enc = Column(Text, nullable=True)      # Fernet-encrypted JSON of the template values; NULL once sent or closed
+    wa_message_id = Column(String, nullable=True, index=True)  # id Meta returns; webhook receipts match on it
+    wa_status = Column(String, nullable=True)        # accepted | sent | delivered | read | failed
+    wa_error = Column(String, nullable=True)
+    wa_attempts = Column(Integer, nullable=False, default=0, server_default="0")
+    wa_sent_at = Column(DateTime, nullable=True)
+
     appointment_id = Column(Integer, nullable=True, index=True)
     checkin_id = Column(Integer, nullable=True, index=True)
     token_number = Column(String, nullable=True)

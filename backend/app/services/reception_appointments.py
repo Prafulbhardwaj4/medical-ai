@@ -265,7 +265,8 @@ def resend_token_message(db: Session, appt: Appointment, staff) -> dict:
                 .order_by(WhatsappMessage.id.desc()).first())
     if open_row is not None:
         # The waiting token message is brought forward instead of adding a second one.
-        open_row.message_text, open_row.token_number = text, token
+        wa.set_row_text(open_row, text)
+        open_row.token_number = token
         if checkin is not None:
             open_row.checkin_id = checkin.id
         if open_row.status == "scheduled":

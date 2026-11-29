@@ -56,6 +56,16 @@ class Settings(BaseSettings):
     WHATSAPP_VERIFY_TOKEN: str = ""   # any long random string; you type the same one in Meta's webhook form
     WHATSAPP_APP_SECRET: str = ""     # Meta app dashboard > App settings > Basic > App secret
 
+    # --- WhatsApp Cloud API: automatic sending ---
+    WHATSAPP_AUTO_SEND: bool = False          # keep False until the real number, token and templates are ready
+    WHATSAPP_ACCESS_TOKEN: str = ""           # permanent System User token. Render env var only, never in code
+    WHATSAPP_PHONE_NUMBER_ID: str = ""        # Meta > WhatsApp > API setup > Phone number ID
+    WHATSAPP_API_VERSION: str = "v23.0"
+    WHATSAPP_TEMPLATE_LANG: str = "en_US"     # must match the language shown in your Meta template list
+    WHATSAPP_COUNTRY_CODE: str = "91"
+    WHATSAPP_MAX_SEND_ATTEMPTS: int = 3       # after this the message stays in the staff list to send by hand
+    WHATSAPP_WELCOME_IMAGE_URL: str = ""      # public https link of the welcome banner
+
     # CORS. Bearer tokens live in localStorage (no cookies), so credentials are
     # never sent cross-origin. Allowed origins = PUBLIC_FRONTEND_URL + the two
     # below. Add more with CORS_EXTRA_ORIGINS (comma-separated exact origins).

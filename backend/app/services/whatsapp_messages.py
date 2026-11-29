@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings, _is_production
 from app.models.whatsapp_message import WhatsappMessage
+from app.services import whatsapp_cloud as cloud
 from app.utils.phone import normalize_phone
 from app.utils.timezone import now_ist_naive
 
@@ -34,6 +35,7 @@ T_APPT_CONFIRMED = "appointment_confirmed"
 T_APPT_REMINDER = "appointment_reminder_24h"
 T_APPT_CANCELLED = "appointment_cancelled_rescheduled"
 T_FORGOT_OTP = "forgot_password_otp"
+T_ACCOUNT_SETUP = "account_setup"
 
 TYPE_LABELS = {
     T_WELCOME: "Welcome",
@@ -43,6 +45,7 @@ TYPE_LABELS = {
     T_APPT_REMINDER: "Appointment reminder",
     T_APPT_CANCELLED: "Appointment cancelled/rescheduled",
     T_FORGOT_OTP: "Password reset code",
+    T_ACCOUNT_SETUP: "Account setup",
 }
 
 # visibility level -> roles that may see the message (the hospital scope is applied separately)
@@ -70,70 +73,55 @@ DEFAULT_EXPIRY_DAYS = 7
 # ---------------------------------------------------------------------------
 _DIV = "\u2501" * 14
 
+# Texts below match the APPROVED Meta templates (staff see them in the list; Meta receives the values only).
 TEMPLATE_BODIES = {
-    T_WELCOME: (
-        f"*Welcome to {settings.BRAND_NAME}*\n"
-        "\n"
+    T_WELCOME: (  # welcome_intro (Marketing, banner image + Visit website button)
         "Hello {{1}},\n"
         "\n"
-        "{{2}} \u2705\n"
+        "Welcome to ScribeKare! \U0001F389\n"
         "\n"
-        f"{_DIV}\n"
-        "\U0001F194 *Login ID:* {{4}}\n"
-        f"{_DIV}\n"
+        "ScribeKare helps hospitals run smoothly and keeps patients connected to their care. "
+        "Book appointments, view bills and download reports from one simple place, "
+        "while doctors spend less time on paperwork with our AI scribe.\n"
         "\n"
-        "{{5}}\n"
-        "\n"
-        "Your temporary password is valid for 7 days and will be sent shortly.\n"
-        "\n"
-        "*NOTE:* Please log in and set a new password. Do not share it with anyone.\n"
-        "\n"
-        "Log in: {{6}}"
+        "We are glad to have you with us."
     ),
-    T_TEMP_PASSWORD: "{{1}} is your verification code. For your security, do not share this code.",
-    T_VISIT_TOKEN: (
+    T_ACCOUNT_SETUP: (  # account_creation_confirmation_3 (Utility, button opens the login page)
+        "Hi {{1}},\n"
+        "\n"
+        "Your new account has been created successfully.\n"
+        "\n"
+        "Please verify your account to complete your profile."
+    ),
+    T_TEMP_PASSWORD: "{{1}} is your verification code. For your security, do not share this code.",  # verify_code_1
+    T_VISIT_TOKEN: (  # visit_token_details
         "Hello {{1}},\n"
         "\n"
-        "*TOKEN NUMBER: {{3}}*\n"
+        "Thank you for visiting {{2}}. Your queue number for today's consultation is *{{3}}*.\n"
         "\n"
-        "*Doctor:* {{4}}\n"
-        "*Room:* {{6}}\n"
-        "*Date & time:* {{7}}\n"
-        "*Hospital:* {{2}}\n"
+        "Please meet {{4}} in room {{5}}.\n"
         "\n"
-        "*NOTE:* Your bills, reports and prescriptions will be available on the patient portal once they are generated.\n"
-        "\n"
-        "Need help? Call {{9}} anytime.\n"
-        "\n"
-        "Open patient portal: {{10}}"
+        "*NOTE:* Your bills and reports will be available on the patient portal."
     ),
-    T_APPT_CONFIRMED: (
+    T_APPT_CONFIRMED: (  # appointment_confirmation_1
         "Hello {{1}},\n"
         "\n"
-        "Your appointment at *{{2}}* is confirmed.\n"
+        "Thank you for booking with {{2}}.\n"
         "\n"
-        "*Date & time:* {{3}}\n"
-        "*Doctor:* {{4}}\n"
+        "Your appointment for {{3}} on {{4}} at {{5}} is confirmed.\n"
         "\n"
-        "Please arrive at least *10 minutes* before your appointment time.\n"
+        "Your token number will be sent to you 30 minutes before the appointment. You can also ask at the reception.\n"
         "\n"
-        "*NOTE:* Your token number will be sent to you 30 minutes before the appointment. You can also ask at the reception."
+        "Please arrive at least 10 minutes before appointment time."
     ),
-    T_APPT_REMINDER: (
-        "Hello {{1}} \U0001F44B\n"
+    T_APPT_REMINDER: (  # appointment_reminder
+        "Hello {{1}},\n"
         "\n"
-        "*REMINDER:* You have an appointment at *{{2}}*.\n"
+        "This is a reminder about your upcoming appointment with {{2}} on {{3}} at {{4}}.\n"
         "\n"
-        f"{_DIV}\n"
-        "\U0001F4C5 *Date & time:* {{3}}\n"
-        "\U0001F468\u200D\u2695\uFE0F *Doctor:* {{4}}\n"
-        f"{_DIV}\n"
-        "\n"
-        "Please arrive at least *10 minutes* before your appointment time.\n"
-        "\n"
-        "*NOTE:* Your token number will be sent to you 30 minutes before the appointment. You can also ask at the reception."
+        "We look forward to seeing you!"
     ),
-    T_APPT_CANCELLED: (
+    T_APPT_CANCELLED: (  # hospital cancellation: no Meta template yet, staff send it by hand
         "Hello {{1}} \U0001F44B\n"
         "\n"
         "\u26A0\uFE0F *APPOINTMENT UPDATE*\n"
@@ -149,8 +137,17 @@ TEMPLATE_BODIES = {
         "\n"
         "For further details, contact the hospital on {{6}} anytime."
     ),
-    T_FORGOT_OTP: "{{1}} is your verification code. For your security, do not share this code.",
+    T_FORGOT_OTP: "{{1}} is your verification code. For your security, do not share this code.",  # verify_code_1
 }
+
+# appointment_reschedule_1
+_RESCHEDULED_BODY = (
+    "Hello {{1}},\n"
+    "\n"
+    "Your upcoming appointment with {{2}} has been rescheduled for {{3}} at {{4}}.\n"
+    "\n"
+    "We look forward to seeing you!"
+)
 
 ROLE_WORDS = {
     "admin": "admin", "sub_admin": "sub-admin", "doctor": "doctor", "receptionist": "receptionist",
@@ -199,13 +196,6 @@ def _fill(template: str, values: dict) -> str:
     return _PLACEHOLDER.sub(lambda m: values.get(int(m.group(1)), ""), template)
 
 
-def format_ist_datetime(dt) -> str:
-    """'24 Oct 2026, 10:30 AM'. Stored datetimes are naive IST already."""
-    if dt is None:
-        return ""
-    return f"{dt.day} {dt.strftime('%b %Y, %I:%M %p')}"
-
-
 def staff_login_link() -> str:
     return settings.PUBLIC_FRONTEND_URL.rstrip("/")
 
@@ -230,65 +220,86 @@ def hospital_mobile(hospital) -> str:
 # ---------------------------------------------------------------------------
 # Message builders. Each returns the exact text to send.
 # ---------------------------------------------------------------------------
-def build_welcome(*, name, role, hospital_name, login_id) -> str:
-    role = role or "patient"
-    link = portal_login_link() if role == "patient" else staff_login_link()
-    if role == "patient":
-        intro = "Your patient portal is ready"  # one portal for every hospital, so no hospital name here
-    else:
-        word = ROLE_WORDS.get(role, clean_line(role.replace("_", "-"), 30))
-        intro = f"Your {word} portal at *{clean_line(hospital_name)}* is ready"
-    return _fill(TEMPLATE_BODIES[T_WELCOME], {
-        1: clean_line(name), 2: intro, 4: clean_line(login_id),
-        5: ROLE_LINES.get(role, DEFAULT_ROLE_LINE), 6: link,
-    })
+class WaText(str):
+    """Message text that also remembers how Meta must send it: template name + the values in order."""
+    wa_template = None
+    wa_params = None
+
+
+def _wa(text: str, template: str, params: list) -> "WaText":
+    t = WaText(text)
+    t.wa_template = template
+    t.wa_params = [clean_line(p, 200) or "-" for p in params]
+    return t
+
+
+def format_ist_date(dt) -> str:
+    """'24 Oct 2026'"""
+    return f"{dt.day} {dt.strftime('%b %Y')}" if dt else ""
+
+
+def format_ist_time(dt) -> str:
+    """'10:30 AM'"""
+    return dt.strftime("%I:%M %p").lstrip("0") if dt else ""
+
+
+def build_welcome(*, name, role=None, hospital_name=None, login_id=None) -> str:
+    n = clean_line(name)
+    return _wa(_fill(TEMPLATE_BODIES[T_WELCOME], {1: n}), cloud.TPL_WELCOME, [n])
+
+
+def build_account_setup(*, name) -> str:
+    n = clean_line(name)
+    return _wa(_fill(TEMPLATE_BODIES[T_ACCOUNT_SETUP], {1: n}), cloud.TPL_ACCOUNT_SETUP, [n])
 
 
 def build_temp_password(password) -> tuple:
     """Returns (full_text, masked_text). The full text holds the secret."""
     pw = clean_line(password, 30)
     body = TEMPLATE_BODIES[T_TEMP_PASSWORD]
-    return _fill(body, {1: pw}), _fill(body, {1: SECRET_MASK})
+    return _wa(_fill(body, {1: pw}), cloud.TPL_CODE, [pw]), _fill(body, {1: SECRET_MASK})
 
 
 def build_forgot_otp(code) -> tuple:
     """Returns (full_text, masked_text). The full text holds the 6-digit code."""
     c = clean_line(code, 10)
     body = TEMPLATE_BODIES[T_FORGOT_OTP]
-    return _fill(body, {1: c}), _fill(body, {1: SECRET_MASK})
+    return _wa(_fill(body, {1: c}), cloud.TPL_CODE, [c]), _fill(body, {1: SECRET_MASK})
 
 
 def build_visit_token(*, patient_name, hospital_name, token_number, doctor_name, speciality,
-                      room, visit_datetime, patient_uid, hospital_mobile_number) -> str:
+                      room, visit_datetime=None, patient_uid=None, hospital_mobile_number=None) -> str:
     doctor = clean_line(doctor_name)
     if clean_line(speciality):
         doctor = f"{doctor} ({clean_line(speciality)})"
-    return _fill(TEMPLATE_BODIES[T_VISIT_TOKEN], {
-        1: clean_line(patient_name), 2: clean_line(hospital_name), 3: clean_line(token_number, 30),
-        4: doctor, 6: clean_line(room, 40) or "-", 7: format_ist_datetime(visit_datetime),
-        9: clean_line(hospital_mobile_number, 30) or "the reception", 10: portal_login_link(),
-    })
+    v = {1: clean_line(patient_name), 2: clean_line(hospital_name), 3: clean_line(token_number, 30),
+         4: doctor, 5: clean_line(room, 40) or "-"}
+    return _wa(_fill(TEMPLATE_BODIES[T_VISIT_TOKEN], v), cloud.TPL_VISIT_TOKEN, [v[i] for i in range(1, 6)])
 
 
 def build_appointment_confirmed(*, patient_name, hospital_name, appt_datetime, doctor_name, speciality=None) -> str:
     doctor = clean_line(doctor_name)
     if clean_line(speciality):
         doctor = f"{doctor} ({clean_line(speciality)})"
-    return _fill(TEMPLATE_BODIES[T_APPT_CONFIRMED], {
-        1: clean_line(patient_name), 2: clean_line(hospital_name),
-        3: format_ist_datetime(appt_datetime), 4: doctor,
-    })
+    v = {1: clean_line(patient_name), 2: clean_line(hospital_name), 3: doctor,
+         4: format_ist_date(appt_datetime), 5: format_ist_time(appt_datetime)}
+    return _wa(_fill(TEMPLATE_BODIES[T_APPT_CONFIRMED], v), cloud.TPL_APPT_CONFIRMED, [v[i] for i in range(1, 6)])
 
 
-def build_appointment_reminder(*, patient_name, hospital_name, appt_datetime, doctor_name) -> str:
-    return _fill(TEMPLATE_BODIES[T_APPT_REMINDER], {
-        1: clean_line(patient_name), 2: clean_line(hospital_name),
-        3: format_ist_datetime(appt_datetime), 4: clean_line(doctor_name),
-    })
+def build_appointment_reminder(*, patient_name, hospital_name, appt_datetime, doctor_name=None) -> str:
+    v = {1: clean_line(patient_name), 2: clean_line(hospital_name),
+         3: format_ist_date(appt_datetime), 4: format_ist_time(appt_datetime)}
+    return _wa(_fill(TEMPLATE_BODIES[T_APPT_REMINDER], v), cloud.TPL_APPT_REMINDER, [v[i] for i in range(1, 5)])
 
 
 def build_appointment_cancelled(*, patient_name, hospital_name, old_datetime, doctor_name,
-                                rescheduled: bool, hospital_mobile_number) -> str:
+                                rescheduled: bool, hospital_mobile_number, new_datetime=None) -> str:
+    """Reschedule with a known new time -> Meta template appointment_reschedule_1 (sent automatically).
+    A hospital cancellation has no Meta template yet, so it stays in the staff list to be sent by hand."""
+    if rescheduled and new_datetime is not None:
+        v = {1: clean_line(patient_name), 2: clean_line(hospital_name),
+             3: format_ist_date(new_datetime), 4: format_ist_time(new_datetime)}
+        return _wa(_fill(_RESCHEDULED_BODY, v), cloud.TPL_APPT_RESCHEDULED, [v[i] for i in range(1, 5)])
     return _fill(TEMPLATE_BODIES[T_APPT_CANCELLED], {
         1: clean_line(patient_name), 2: clean_line(hospital_name),
         3: format_ist_datetime(old_datetime), 4: clean_line(doctor_name),
@@ -365,9 +376,24 @@ def enqueue_message(db: Session, *, template_key: str, text: str, hospital_id, r
         row.message_text = masked_text if masked_text is not None else text
     else:
         row.message_text = text
+    tpl = getattr(text, "wa_template", None)
+    params = getattr(text, "wa_params", None)
+    if tpl and params is not None and not is_sample:
+        row.wa_template = tpl
+        row.wa_params_enc = _encrypt(json.dumps(params))  # values are stored encrypted, like the text
     db.add(row)
     db.flush()
     return row
+
+
+def set_row_text(row, text) -> None:
+    """Replaces the text of an UNSENT message together with the values Meta will receive."""
+    row.message_text = str(text)
+    tpl = getattr(text, "wa_template", None)
+    params = getattr(text, "wa_params", None)
+    if tpl and params is not None:
+        row.wa_template = tpl
+        row.wa_params_enc = _encrypt(json.dumps(params))
 
 
 def cancel_unsent(db: Session, *, appointment_id=None, checkin_id=None, template_keys=None) -> int:
@@ -386,6 +412,7 @@ def cancel_unsent(db: Session, *, appointment_id=None, checkin_id=None, template
     for row in q.all():
         row.prev_status, row.status, row.status_changed_at = row.status, "cancelled", now
         row.secret_enc = None
+        row.wa_params_enc = None
         count += 1
     return count
 
@@ -431,6 +458,7 @@ def run_message_maintenance(db: Session) -> dict:
                            WhatsappMessage.expires_at <= now).all():
         row.prev_status, row.status, row.status_changed_at = None, "expired", now
         row.secret_enc = None
+        row.wa_params_enc = None
         expired += 1
 
     undo_cutoff = now - timedelta(seconds=max(0, settings.WHATSAPP_UNDO_WINDOW_SECONDS))
@@ -438,6 +466,8 @@ def run_message_maintenance(db: Session) -> dict:
         WhatsappMessage.secret_enc.isnot(None), WhatsappMessage.status.in_(CLOSED_STATUSES),
         (WhatsappMessage.status_changed_at.is_(None)) | (WhatsappMessage.status_changed_at <= undo_cutoff),
     ).update({WhatsappMessage.secret_enc: None}, synchronize_session=False)
+    base.filter(WhatsappMessage.wa_params_enc.isnot(None), WhatsappMessage.status.in_(CLOSED_STATUSES)).update(
+        {WhatsappMessage.wa_params_enc: None}, synchronize_session=False)
     db.commit()
     return {"due": moved, "expired": expired, "wiped": wiped}
 
@@ -448,5 +478,7 @@ def run_message_maintenance(db: Session) -> dict:
 # (is_sample == False), send each one by API, then mark it sent with sent_marked_by = NULL.
 # Nothing is sent today; this function is deliberately empty and is not called anywhere.
 # ---------------------------------------------------------------------------
-def dispatch_due_messages(db: Session) -> None:
-    return None
+def dispatch_due_messages(db: Session) -> dict:
+    """Sends every due message through Meta's Cloud API (services/whatsapp_cloud.py)."""
+    from app.services.whatsapp_cloud import dispatch_due
+    return dispatch_due(db)

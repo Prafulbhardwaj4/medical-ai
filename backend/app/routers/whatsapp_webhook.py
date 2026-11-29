@@ -17,6 +17,21 @@ def _mask(phone: str) -> str:
     return ("*" * max(len(phone) - 4, 0)) + phone[-4:] if phone else ""
 
 
+def _store_receipts(items) -> None:
+    from app.database import SessionLocal
+    from app.services.whatsapp_cloud import apply_receipt
+
+    db = SessionLocal()
+    try:
+        for wa_id, status, error in items:
+            apply_receipt(db, wa_id, status, error)
+    except Exception:
+        db.rollback()
+        logger.exception("Could not store WhatsApp delivery receipts")
+    finally:
+        db.close()
+
+
 @router.get("")
 def verify_webhook(
     hub_mode: str = Query(None, alias="hub.mode"),
@@ -47,6 +62,7 @@ async def receive_webhook(request: Request):
     except ValueError:
         return {"status": "ignored"}
 
+    receipts = []
     for entry in payload.get("entry", []):
         for change in entry.get("changes", []):
             for st in change.get("value", {}).get("statuses", []):
@@ -56,4 +72,10 @@ async def receive_webhook(request: Request):
                     st.get("id"), st.get("status"), _mask(st.get("recipient_id", "")),
                     errors[0].get("code") if errors else None,
                 )
+                if st.get("id") and st.get("status"):
+                    err = f"{errors[0].get('code')}: {errors[0].get('title')}" if errors else None
+                    receipts.append((st["id"], st["status"], err))
+    if receipts:
+        from starlette.concurrency import run_in_threadpool
+        await run_in_threadpool(_store_receipts, receipts)
     return {"status": "ok"}
