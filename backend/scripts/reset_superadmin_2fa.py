@@ -35,7 +35,11 @@ if _DB_URL:
         _DB_URL = "postgresql://" + _DB_URL[len("postgres://"):]
     os.environ["DATABASE_URL"] = _DB_URL  # must be set before the app modules below are imported
 
-import app.models  # noqa: E402,F401  (registers every model)
+import importlib  # noqa: E402
+import pkgutil  # noqa: E402
+import app.models  # noqa: E402,F401
+for _m in pkgutil.iter_modules(app.models.__path__):  # register EVERY model; the package __init__ does not import them all
+    importlib.import_module(f"app.models.{_m.name}")
 from app.database import SessionLocal  # noqa: E402
 from app.models.doctor import Doctor  # noqa: E402
 from app.utils.audit import log_action  # noqa: E402

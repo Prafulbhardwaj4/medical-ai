@@ -94,10 +94,10 @@ def test_default_rate_limit_can_be_switched_off():
 
 def test_real_app_sends_security_headers_and_cors_still_works():
     import app.main
-    r = TestClient(app.main.app).get("/", headers={"Origin": "https://medical-s-ai.vercel.app"})
+    r = TestClient(app.main.app).get("/", headers={"Origin": "https://scribekare.com"})
     assert r.status_code == 200
     assert r.headers["x-frame-options"] == "DENY" and r.headers["referrer-policy"] == "no-referrer"
-    assert r.headers["access-control-allow-origin"] == "https://medical-s-ai.vercel.app"
+    assert r.headers["access-control-allow-origin"] == "https://scribekare.com"
 
 
 def test_cors_regex_startup_warning(caplog):

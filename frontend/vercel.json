@@ -5,7 +5,7 @@
   "rewrites": [
     {
       "source": "/",
-      "destination": "/pages/login"
+      "destination": "/pages/home"
     }
   ],
   "headers": [

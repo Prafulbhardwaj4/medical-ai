@@ -162,7 +162,7 @@ Also read straight from the environment: `RENDER` (set by Render) and `ENVIRONME
 | `SARVAM_API_KEY` | `(empty)` | Speech-to-text provider key (live scribe). |
 | `GROQ_API_KEY` | `(empty)` | AI structuring provider key. |
 | `BASE_URL` | `http://localhost:8000` | This API's own address. |
-| `PUBLIC_FRONTEND_URL` | `https://medical-s-ai.vercel.app` | Staff site address. It is printed inside every prescription and invoice QR code, so it must be your permanent domain. |
+| `PUBLIC_FRONTEND_URL` | `https://scribekare.com` | Staff site address. It is printed inside every prescription and invoice QR code, so it must be your permanent domain. |
 | `PORTAL_INVITE_SECRET` | `(weak placeholder, must be set)` | Signs patient invite and registration links. Random, 32+ characters. |
 | `PORTAL_INVITE_EXPIRE_DAYS` | `30` | Invite link lifetime (days). |
 | `PORTAL_ACCESS_TOKEN_EXPIRE_MINUTES` | `240` | Patient portal login lifetime (minutes). Renewed while the patient is active. |

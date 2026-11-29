@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     # links on prescriptions and invoices. Single source of truth so it
     # can never drift from what verify.html's own "only valid at..." copy
     # says (item 6).
-    PUBLIC_FRONTEND_URL: str = "https://medical-s-ai.vercel.app"
+    PUBLIC_FRONTEND_URL: str = "https://scribekare.com"
 
     # --- Patient Portal ---
     PORTAL_INVITE_SECRET: str = "changeme-invite-secret"

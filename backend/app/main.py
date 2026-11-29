@@ -305,7 +305,10 @@ async def _start_midnight_scheduler():
 # use these, so they can't drift.
 _CORS_ALLOWED_ORIGINS = {
     settings.PUBLIC_FRONTEND_URL.rstrip("/"),
-    "https://medical-s-ai.vercel.app",
+    "https://scribekare.com",
+    "https://www.scribekare.com",
+    "https://scribekare.in",
+    "https://www.scribekare.in",
     "https://medical-ai-mvv1.onrender.com",
     *[o.strip().rstrip("/") for o in settings.CORS_EXTRA_ORIGINS.split(",") if o.strip()],
 }
