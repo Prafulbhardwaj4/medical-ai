@@ -10,18 +10,20 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
 from app.models.portal import PatientAccount
-from app.utils.auth import is_token_blacklisted, token_predates_password_change
+from app.utils.auth import is_token_blacklisted, token_predates_password_change, bcrypt_slot
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 portal_security = HTTPBearer()
 
 
 def hash_password(password: str) -> str:
-    return pwd_context.hash(password)
+    with bcrypt_slot():
+        return pwd_context.hash(password)
 
 
 def verify_password(password: str, password_hash: str) -> bool:
-    return pwd_context.verify(password, password_hash)
+    with bcrypt_slot():
+        return pwd_context.verify(password, password_hash)
 
 
 def create_portal_access_token(account_id: int, auth_at=None) -> str:

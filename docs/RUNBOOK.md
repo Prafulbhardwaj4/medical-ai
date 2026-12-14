@@ -22,7 +22,7 @@ For the person on call. Plain steps, in the order you need them. Times are India
 3. After the API starts, check `https://<api>/health` answers with 200, then sign in and open one patient.
 4. If the release contains a migration, read section 4 first.
 
-Typical start command (check the one set in Render): `uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Never use `--reload` in production; the app refuses to start with it when it detects production (`RENDER` or `ENVIRONMENT=production` is set). The startup log prints which environment it detected.
+Typical start command (check the one set in Render): `uvicorn app.main:app --host 0.0.0.0 --port $PORT`. To run more than one process set the environment variable `WEB_CONCURRENCY=2` (uvicorn reads it) and set `REDIS_URL`, so rate limits and login counters are shared. Each process has its own database pool (`DB_POOL_SIZE` + `DB_MAX_OVERFLOW`), so check that processes x pool fits inside the database connection limit. The Render health check path must be `/health`. Never use `--reload` in production; the app refuses to start with it when it detects production (`RENDER` or `ENVIRONMENT=production` is set). The startup log prints which environment it detected.
 
 ## 3. Roll back
 

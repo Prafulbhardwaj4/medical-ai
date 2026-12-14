@@ -798,9 +798,10 @@ html[data-theme="dark"] .lg-page {
   font-weight: 800;
 }
 
-.lg-logo svg {
-  width: 34px;
+.lg-logo svg,
+.lg-logo img {
   height: 34px;
+  width: auto;
   flex: none;
 }
 

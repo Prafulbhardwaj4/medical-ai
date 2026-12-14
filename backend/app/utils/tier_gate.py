@@ -26,6 +26,17 @@ def hospital_has_tier(db: Session, hospital_id: int, minimum: str) -> bool:
     return bool(hospital) and tier_at_least(hospital.tier, minimum)
 
 
+def radiology_enabled() -> bool:
+    from app.config import settings
+    return bool(settings.RADIOLOGY_ENABLED)
+
+
+def require_radiology_enabled(current_doctor: Doctor = Depends(get_current_doctor)):
+    """Runs after login (anonymous callers still get 401). Returns 404 while RADIOLOGY_ENABLED is false."""
+    if not radiology_enabled():
+        raise HTTPException(status_code=404, detail="Radiology is not enabled")
+
+
 def require_tier(minimum: str, feature: str):
     def _dependency(
         current_doctor: Doctor = Depends(get_current_doctor),

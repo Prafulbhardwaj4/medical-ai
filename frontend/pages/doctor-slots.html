@@ -554,10 +554,9 @@
       if (!isManager) { await loadTemplate(); await loadUnavailable(); return; }
       document.getElementById("doctor-picker-card").style.display = "block";
       try {
-        const res = await fetch(`${BASE}/doctors`, { headers: { Authorization: `Bearer ${getToken()}` } });
-        const doctors = await res.json();
+        const doctors = await api("GET", "/patients/hospital-doctors");
         const sel = document.getElementById("pick-doctor");
-        sel.innerHTML = doctors.filter(d => d.role === 'doctor').map(d => `<option value="${d.id}">${sanitize(d.title)} ${sanitize(d.name)}</option>`).join('');
+        sel.innerHTML = doctors.map(d => `<option value="${d.id}">${sanitize(d.title)} ${sanitize(d.name)}</option>`).join('');
 
         const requestedId = new URLSearchParams(window.location.search).get("doctor_id");
         if (requestedId && [...sel.options].some(o => o.value === requestedId)) {

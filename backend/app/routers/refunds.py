@@ -44,6 +44,69 @@ def _require_refund_staff(current_doctor: Doctor):
         raise HTTPException(status_code=403, detail="Only reception can pay out refunds")
 
 
+DUPLICATE_REFUND_WINDOW_MINUTES = 2
+CAPPED_SOURCE_TYPES = {"opd_charge", "test", "pharmacy", "ipd_deposit"}
+
+
+def _unlinked_refund_ceiling() -> float:
+    """A refund with no visit and no source record cannot be checked against what was paid,
+    so it is limited to this amount. Set UNLINKED_REFUND_MAX in the environment to change it."""
+    import os
+    try:
+        return float(os.getenv("UNLINKED_REFUND_MAX", "5000"))
+    except ValueError:
+        return 5000.0
+
+
+def _paid_for_source(db: Session, hospital_id: int, source_type: str, source_id: int):
+    """Money actually collected for one source row in this hospital, or None if no such paid row."""
+    if source_type == "opd_charge":
+        row = db.query(OpdCharge).filter(
+            OpdCharge.id == source_id, OpdCharge.hospital_id == hospital_id, OpdCharge.status == "paid"
+        ).first()
+        return float(row.amount or 0) * float(row.quantity or 1) if row else None
+    if source_type == "test":
+        from app.models.test_order import TestOrder
+        row = db.query(TestOrder).filter(
+            TestOrder.id == source_id, TestOrder.hospital_id == hospital_id, TestOrder.paid_at.isnot(None)
+        ).first()
+        return float(row.price or 0) if row else None
+    if source_type == "pharmacy":
+        from app.models.medicine_order import MedicineOrder
+        from app.utils.inventory import line_total
+        row = db.query(MedicineOrder).filter(
+            MedicineOrder.id == source_id, MedicineOrder.hospital_id == hospital_id,
+            MedicineOrder.status.in_(["paid", "dispensed"]),
+        ).first()
+        if not row:
+            return None
+        billed = row.billed_quantity if row.billed_quantity is not None else row.quantity
+        return float(line_total(row.unit_price or 0, billed or 1))
+    if source_type == "ipd_deposit":
+        from app.models.admission import Admission
+        from app.models.admission_deposit import AdmissionDeposit
+        if not db.query(Admission.id).filter(Admission.id == source_id, Admission.hospital_id == hospital_id).first():
+            return None
+        total = db.query(func.coalesce(func.sum(AdmissionDeposit.amount), 0)).filter(
+            AdmissionDeposit.admission_id == source_id
+        ).scalar()
+        return float(total or 0)
+    return None
+
+
+def _block_refund(db: Session, current_doctor: Doctor, patient, body: RefundIn, status_code: int, detail: str, action: str):
+    """Record who tried a refund that was refused (and why), then refuse it."""
+    db.rollback()  # nothing was added yet; this also releases the patient row lock
+    log_action(
+        db, current_doctor,
+        action=action, target_type="patient", target_id=body.patient_id,
+        target_label=(patient.name or "")[:120] if patient else None,
+        details=f"BLOCKED {body.source_type} #{body.source_id} visit #{body.checkin_id}, Rs.{body.amount:.2f} by {body.channel}. {detail}"[:1500],
+        hospital_id=current_doctor.hospital_id,
+    )
+    raise HTTPException(status_code=status_code, detail=detail)
+
+
 @router.post("")
 def create_refund(body: RefundIn, db: Session = Depends(get_db), current_doctor: Doctor = Depends(get_current_doctor)):
     _require_refund_staff(current_doctor)
@@ -53,10 +116,14 @@ def create_refund(body: RefundIn, db: Session = Depends(get_db), current_doctor:
         raise HTTPException(status_code=400, detail="An appointment refund is made with the Cancel or Reschedule button on that appointment, so the amount is checked against what the patient paid.")
     if body.channel not in SETTLE_CHANNELS:
         raise HTTPException(status_code=400, detail="Choose how the refund is paid: cash, card, UPI, bank transfer or online")
+    if not (0 < body.amount < 1_000_000_000):
+        raise HTTPException(status_code=400, detail="Amount must be greater than zero")
+    body.amount = round(body.amount, 2)
     if body.amount <= 0:
         raise HTTPException(status_code=400, detail="Amount must be greater than zero")
 
-    patient = db.query(Patient).filter(Patient.id == body.patient_id, Patient.hospital_id == current_doctor.hospital_id).first()
+    # Row lock on the patient: two refunds for the same patient at the same moment are checked one after the other.
+    patient = db.query(Patient).filter(Patient.id == body.patient_id, Patient.hospital_id == current_doctor.hospital_id).with_for_update().first()
     if not patient:
         raise HTTPException(status_code=404, detail="Patient not found")
 
@@ -79,6 +146,48 @@ def create_refund(body: RefundIn, db: Session = Depends(get_db), current_doctor:
         if checkin.is_finalized:
             raise HTTPException(status_code=400, detail="This visit's invoice is already finalized — link this refund to the invoice instead so it issues a credit note")
 
+    # ---- cap + duplicate guard: total refunds can never exceed what was paid ----
+    from app.routers.billing import gather_invoice_items
+    hid = current_doctor.hospital_id
+    if checkin:
+        # gather_invoice_items already nets off earlier refunds on this visit (negative "Refund adjustment" lines).
+        left = round(sum((i.get("line_total") or 0) for i in gather_invoice_items(db, checkin)), 2)
+        if body.amount > left + 0.005:
+            _block_refund(db, current_doctor, patient, body, 400,
+                          f"Refund of Rs.{body.amount:.2f} is more than what is left to refund for this visit (Rs.{max(left, 0):.2f}).",
+                          "refund_blocked_over_cap")
+    linked_source = bool(body.source_id) and body.source_type in CAPPED_SOURCE_TYPES
+    if linked_source:
+        paid = _paid_for_source(db, hid, body.source_type, body.source_id)
+        if paid is None:
+            _block_refund(db, current_doctor, patient, body, 404,
+                          "No paid record found for this source in your hospital.", "refund_blocked_no_source")
+        already = db.query(func.coalesce(func.sum(Refund.amount), 0)).filter(
+            Refund.hospital_id == hid, Refund.source_type == body.source_type,
+            Refund.source_id == body.source_id, Refund.status.in_(["pending", "completed"]),
+        ).scalar() or 0
+        left = round(paid - float(already), 2)
+        if body.amount > left + 0.005:
+            _block_refund(db, current_doctor, patient, body, 400,
+                          f"Refund of Rs.{body.amount:.2f} is more than what is left to refund on this record (paid Rs.{paid:.2f}, already refunded Rs.{float(already):.2f}).",
+                          "refund_blocked_over_cap")
+    if not checkin and not linked_source:
+        ceiling = _unlinked_refund_ceiling()
+        if body.amount > ceiling:
+            _block_refund(db, current_doctor, patient, body, 400,
+                          f"A refund not linked to a visit or a paid record is limited to Rs.{ceiling:.2f}. Link it to the visit.",
+                          "refund_blocked_over_cap")
+    recent = db.query(Refund.id).filter(
+        Refund.hospital_id == hid, Refund.patient_id == body.patient_id,
+        Refund.source_type == body.source_type, Refund.source_id == body.source_id,
+        Refund.amount == body.amount, Refund.status.in_(["pending", "completed"]),
+        Refund.processed_at >= now_ist_naive() - timedelta(minutes=DUPLICATE_REFUND_WINDOW_MINUTES),
+    ).first()
+    if recent:
+        _block_refund(db, current_doctor, patient, body, 409,
+                      f"An identical refund of Rs.{body.amount:.2f} was recorded in the last {DUPLICATE_REFUND_WINDOW_MINUTES} minutes (refund #{recent[0]}). Check the Refunds page before repeating it.",
+                      "refund_blocked_duplicate")
+
     refund = Refund(
         patient_id=body.patient_id, hospital_id=current_doctor.hospital_id,
         source_type=body.source_type, source_id=body.source_id, amount=body.amount,
@@ -94,22 +203,20 @@ def create_refund(body: RefundIn, db: Session = Depends(get_db), current_doctor:
         action="refund_created", target_type="refund", target_id=refund.id, target_label=(patient.name or "")[:120],
         details=f"{refund.source_type} #{refund.source_id}, Rs.{refund.amount:.2f} by {refund.channel}, paid out now. Reason: {refund.reason or 'not given'}"[:1500],
     )
-    db.commit()
-    db.refresh(refund)
-
     # Item 4 fix: a refund against a visit that hasn't been billed yet has
     # nothing to correct — instead of just logging cash out the door, add a
     # negative OPD charge (same mechanism waivers already use) so the item
     # nets out automatically the next time this checkin's invoice is
-    # finalized, rather than the refunded item still showing up as a full,
-    # uncredited charge.
+    # finalized. It is saved in the SAME transaction as the refund, so the
+    # patient row lock holds until the adjustment is visible to the next refund.
     if checkin:
         db.add(OpdCharge(
             checkin_id=checkin.id, patient_id=checkin.patient_id, hospital_id=checkin.hospital_id,
             description=f"Refund adjustment — {body.reason or 'refund issued'}", amount=-abs(body.amount), quantity=1,
             added_by=current_doctor.id, status="paid", paid_at=now_ist_naive(),
         ))
-        db.commit()
+    db.commit()
+    db.refresh(refund)
 
     # A refund against a real invoice is a GST-relevant correction — it
     # can't just be a cash-transaction log entry, it needs its own

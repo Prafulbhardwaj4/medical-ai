@@ -5,6 +5,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>ScribeKare — Hospital Management System for Indian Hospitals</title>
+  <link rel="icon" type="image/png" href="/img/Logo.png" />
+  <link rel="apple-touch-icon" href="/img/Logo.png" />
   <meta name="description"
     content="ScribeKare is a cloud hospital management system for Indian hospitals and nursing homes: OPD, pharmacy, pathology lab, billing, IPD, an AI scribe and a patient portal in one connected system." />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f9fb" />
@@ -408,8 +410,8 @@
     }
 
     .logo-mark {
-      width: 34px;
       height: 34px;
+      width: auto;
       flex: none
     }
 
@@ -3289,17 +3291,7 @@
   <header class="hdr" id="hdr">
     <div class="wrap hdr-in">
       <a class="logo" href="#top" aria-label="ScribeKare home">
-        <svg class="logo-mark" viewBox="0 0 34 34" aria-hidden="true">
-          <defs>
-            <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stop-color="#14b8a6" />
-              <stop offset="1" stop-color="#0f766e" />
-            </linearGradient>
-          </defs>
-          <rect width="34" height="34" rx="10" fill="url(#lg)" />
-          <path d="M14 8h6v6h6v6h-6v6h-6v-6H8v-6h6z" fill="#fff" />
-          <path d="M22.5 9.5c2 .6 3.4 2 4 4" stroke="#99f6e4" stroke-width="1.8" stroke-linecap="round" fill="none" />
-        </svg>
+        <img class="logo-mark" src="/img/Logo.png" alt="" />
         <span>Scribe<b>Kare</b></span>
       </a>
       <nav class="nav" aria-label="Main">
@@ -3372,7 +3364,7 @@
           <p class="hero-note">
             <span><svg class="ic" aria-hidden="true">
                 <use href="#i-check" />
-              </svg>Public, flat monthly pricing</span>
+              </svg>Plans for every hospital size</span>
             <span><svg class="ic" aria-hidden="true">
                 <use href="#i-check" />
               </svg>Indian languages</span>
@@ -4029,8 +4021,8 @@
             <div class="fi"><svg class="ic" aria-hidden="true">
                 <use href="#i-tag" />
               </svg></div>
-            <h3>Public pricing</h3>
-            <p>Flat monthly plans, published on this page. No guessing and no surprise quotes for the standard plans.
+            <h3>Plans for every size</h3>
+            <p>Four plans, from a small clinic to a large hospital. Contact us and we will recommend the right one.
             </p>
           </div>
           <div class="fc reveal">
@@ -4176,11 +4168,11 @@
       <div class="wrap">
         <div class="sec-head reveal">
           <span class="eyebrow">Plans</span>
-          <h2 id="h-plans">Simple, flat monthly pricing</h2>
-          <p>Pick a plan that fits your hospital today. You can talk to us about moving up when you grow.</p>
+          <h2 id="h-plans">Plans for every hospital</h2>
+          <p>Pick a plan that fits your hospital today. Contact us for pricing, and talk to us about moving up when you grow.</p>
         </div>
         <div class="plans" id="plansGrid" aria-live="polite"></div>
-        <p class="plans-foot">Not sure which plan fits? <a href="#contact">Talk to us</a>.</p>
+        <p class="plans-foot">For pricing, or if you are not sure which plan fits: <a href="#contact">talk to us</a>.</p>
       </div>
     </section>
 
@@ -4481,13 +4473,7 @@
                 <div class="fld"><label for="f-tier">Plan you are interested in</label><select id="f-tier" name="tier">
                     <option value="">Not sure yet</option>
                   </select></div>
-                <div class="fld"><label for="f-period">Billing period</label><select id="f-period" name="period">
-                    <option value="yearly">Yearly</option>
-                    <option value="monthly">Monthly</option>
-                  </select></div>
-                <div class="fld full">
-                  <div class="bp-note good" id="bpNote" role="status" aria-live="polite"></div>
-                </div>
+                <input type="hidden" id="f-period" name="period" value="yearly" />
                 <div class="fld full"><label for="f-msg">Anything else? <span>(optional)</span></label><textarea
                     id="f-msg" name="msg" maxlength="900"
                     placeholder="Number of doctors, consultations a month, timeline, questions"></textarea></div>
@@ -4534,7 +4520,7 @@
     </div>
     <div class="wrap f-grid">
       <div class="f-brand">
-        <a class="logo" href="#top" aria-label="ScribeKare, back to top"><span>Scribe<b>Kare</b></span></a>
+        <a class="logo" href="#top" aria-label="ScribeKare, back to top"><img class="logo-mark" src="/img/Logo.png" alt="" /><span>Scribe<b>Kare</b></span></a>
         <p class="blurb">A cloud hospital management system for Indian hospitals and nursing homes. OPD, pharmacy, lab,
           billing, admissions and a patient portal, in one system.</p>
       </div>
@@ -4663,31 +4649,16 @@
         if (isSoon) card.appendChild(el('span', 'pb s', 'Coming soon'));
         card.appendChild(el('h3', '', t.label));
         card.appendChild(el('p', 'scope', t.scope));
-        var price = el('div', 'price');
-        var yearly = el('div', 'yearly');
-        if (isSoon) { price.className = 'price t'; price.textContent = 'Coming soon'; }
-        else {
-          price.appendChild(document.createTextNode(t.price));
-          price.appendChild(el('small', '', ' ' + t.period));
-          yearly.appendChild(document.createTextNode('or '));
-          yearly.appendChild(el('strong', '', t.yearlyPrice));
-          yearly.appendChild(document.createTextNode(' ' + t.yearlyPeriod));
-        }
-        card.appendChild(price); card.appendChild(yearly);
+        if (isSoon) { var price = el('div', 'price t'); price.textContent = 'Coming soon'; card.appendChild(price); }
         var ul = el('ul');
         (t.features || []).forEach(function (f) {
           var li = el('li'); li.appendChild(icon('check')); li.appendChild(el('span', '', f)); ul.appendChild(li);
         });
         card.appendChild(ul);
-        if (!isScale && !isEnt && (t.yearlyPerks || t.yearlyBenefit)) {
-          var d = el('details'); d.appendChild(el('summary', '', 'Yearly plan benefits'));
-          (t.yearlyPerks || [t.yearlyBenefit]).forEach(function (p) { d.appendChild(el('p', '', p)); });
-          card.appendChild(d);
-        }
         var cta;
         if (isSoon) { cta = el('span', 'btn btn-ghost btn-block', 'Coming soon'); cta.setAttribute('aria-disabled', 'true'); }
         else {
-          cta = el('button', 'btn ' + (isPop ? 'btn-primary' : 'btn-ghost') + ' btn-block', 'Choose ' + t.label);
+          cta = el('button', 'btn ' + (isPop ? 'btn-primary' : 'btn-ghost') + ' btn-block', 'Contact us for pricing');
           cta.type = 'button'; cta.setAttribute('data-tier', t.key); cta.setAttribute('data-period', 'yearly');
         }
         card.appendChild(cta);

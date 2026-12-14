@@ -836,6 +836,8 @@ def radiology_catalog_for_ward(current_doctor: Doctor = Depends(get_current_doct
     if current_doctor.role.value not in ["doctor", "nurse", "assistant", "admin", "sub_admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
     from app.models.radiology_template import RadiologyTemplate
+    if not settings.RADIOLOGY_ENABLED:
+        return []
     items = db.query(RadiologyTemplate).filter(
         RadiologyTemplate.hospital_id == current_doctor.hospital_id, RadiologyTemplate.is_active == True
     ).order_by(RadiologyTemplate.name).all()
@@ -2028,6 +2030,8 @@ def order_admission_test(admission_id: str, body: AddAdmissionTestIn, current_do
 def order_admission_radiology(admission_id: str, body: AddAdmissionRadiologyOrderIn, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
     if current_doctor.role.value not in ["doctor", "nurse", "admin", "sub_admin"]:
         raise HTTPException(status_code=403, detail="Only a doctor or nurse can order imaging")
+    if not settings.RADIOLOGY_ENABLED:
+        raise HTTPException(status_code=404, detail="Radiology is not enabled")
     a = _get_admission_or_404(db, admission_id, current_doctor.hospital_id)
     if a.status != "admitted":
         raise HTTPException(status_code=400, detail="Cannot order imaging for a discharged admission")

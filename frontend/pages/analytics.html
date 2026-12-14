@@ -907,31 +907,6 @@
             loadDuplicatePatients();
         }
 
-        async function loadPendingRefunds() {
-            const el = document.getElementById('pending-refunds-list');
-            try {
-                const rows = await api("GET", "/refunds/pending");
-                if (!rows.length) { el.innerHTML = '<p style="color:var(--slate-light);padding:8px 0">No refunds awaiting settlement.</p>'; return; }
-                el.innerHTML = rows.map(r => `
-                    <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);gap:10px;flex-wrap:wrap">
-                        <div style="flex:1;min-width:200px">
-                            <strong>${sanitize(r.patient_name || 'Unlinked patient')}</strong> — Rs.${Number(r.amount).toFixed(2)}
-                            <div style="font-size:12px;color:var(--slate)">${sanitize(r.source_type)}${r.reason ? ' · ' + sanitize(r.reason) : ''} · ${r.processed_at ? new Date(r.processed_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : ''}</div>
-                        </div>
-                        <button class="btn btn-primary btn-sm" onclick="markRefundSettled(${r.id})">Mark Settled</button>
-                    </div>`).join('');
-            } catch (e) { el.innerHTML = `<p class="err-msg" style="display:block">${sanitize(e.message)}</p>`; }
-        }
-
-        async function markRefundSettled(refundId) {
-            if (!(await confirmModal("Confirm this refund has reached the patient?", { okLabel: "Yes, settled" }))) return;
-            try {
-                await api("PATCH", `/refunds/${refundId}/mark-settled`, {});
-                toast("Refund marked settled.", "success");
-                loadPendingRefunds();
-            } catch (e) { toast(e.message, "error"); }
-        }
-
         async function loadPatientFeedback() {
             const el = document.getElementById('patient-feedback-list');
             try {

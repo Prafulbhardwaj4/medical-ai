@@ -10,10 +10,6 @@ const TIER_CATALOG = [
   {
     key: "foundation",
     label: "Foundation",
-    price: "\u20B99,999",
-    period: "/month",
-    yearlyPrice: "\u20B91,19,999",
-    yearlyPeriod: "/year",
     yearlyBenefit: "One month of free services \u2014 Pay for 12, get 13 months",
     yearlyPerks: ["One month of free services \u2014 Pay for 12, get 13 months"],
     scope: "Unlimited staff logins, every role",
@@ -31,10 +27,6 @@ const TIER_CATALOG = [
   {
     key: "growth",
     label: "Growth",
-    price: "\u20B929,999",
-    period: "/month",
-    yearlyPrice: "\u20B93,49,999",
-    yearlyPeriod: "/year",
     yearlyBenefit: "Extra 2,000 consultations across the year, plus the Radiology Module (Coming Soon)",
     yearlyPerks: [
       "Extra 2,000 consultations across the year (62,000 AI Scribe consultations in total)",
@@ -53,14 +45,7 @@ const TIER_CATALOG = [
   {
     key: "scale",
     label: "Scale",
-    // Real target pricing, decided but not shown until this tier is
-    // actually sellable: \u20B944,999/month, \u20B95,25,000/year (+5,000 bonus
-    // AI Scribe consultations across the year on top of the 120,000
-    // baseline). Flip comingSoon to false and fill these back in when ready.
-    price: "-",
-    period: "/month",
-    yearlyPrice: "-",
-    yearlyPeriod: "/year",
+    // Not sellable yet: set comingSoon to false when ready.
     yearlyBenefit: "5,000 bonus AI Scribe consultations across the year, on top of the 120,000 you already get",
     scope: "10,000 consultations/month",
     comingSoon: true,
@@ -77,10 +62,6 @@ const TIER_CATALOG = [
   {
     key: "enterprise",
     label: "Enterprise",
-    price: "-",
-    period: "/month",
-    yearlyPrice: "-",
-    yearlyPeriod: "/year",
     yearlyBenefit: "Custom quotation, priced around your hospital's actual consultation volume",
     scope: "Unlimited consultations",
     comingSoon: true,

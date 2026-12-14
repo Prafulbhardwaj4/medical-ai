@@ -10,9 +10,9 @@ from app.models.radiology_template_section import RadiologyTemplateSection
 from app.utils.auth import get_current_doctor
 from app.utils.audit import log_action
 
-from app.utils.tier_gate import require_tier
+from app.utils.tier_gate import require_tier, require_radiology_enabled
 
-router = APIRouter(prefix="/admin/radiology-templates", tags=["radiology-templates"], dependencies=[Depends(require_tier("scale", "Radiology / Imaging"))])
+router = APIRouter(prefix="/admin/radiology-templates", tags=["radiology-templates"], dependencies=[Depends(require_radiology_enabled), Depends(require_tier("scale", "Radiology / Imaging"))])
 
 VALID_STUDY_TYPES = ["xray", "ct", "mri", "ultrasound"]
 

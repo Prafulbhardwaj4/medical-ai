@@ -289,6 +289,8 @@ def finalize_invoice(
     consulting_doctor = db.query(Doctor).filter(Doctor.id == checkin.doctor_id).first()
 
     items, subtotal, gst_total, grand_total = apply_gst(items, hospital)
+    if grand_total < 0:
+        raise HTTPException(status_code=400, detail="Refunds on this visit are more than what was paid, so the bill would be negative. Ask the admin to review the refund entries before finalizing.")
     payment_method = _derive_payment_method(db, checkin)
 
     if checkin.is_finalized and checkin.invoice_id:
@@ -545,6 +547,31 @@ def create_credit_debit_note(
     ).first()
     if not invoice:
         raise HTTPException(status_code=404, detail="Invoice not found")
+
+    # ---- cap + duplicate guard ----
+    body.amount = round(body.amount, 2)
+    if not (0 < body.amount < 1_000_000_000):
+        raise HTTPException(status_code=400, detail="Amount must be greater than zero")
+    db.query(Invoice).filter(Invoice.id == invoice.id).with_for_update().first()  # serialise notes on one invoice
+    existing = db.query(CreditDebitNote).filter(CreditDebitNote.invoice_id == invoice.id).all()
+    credited = sum((n.amount or 0) for n in existing if n.note_type == "credit")
+    debited = sum((n.amount or 0) for n in existing if n.note_type == "debit")
+    problem = None
+    if body.note_type == "credit" and body.amount > round((invoice.grand_total or 0) + debited - credited, 2) + 0.005:
+        left = max(round((invoice.grand_total or 0) + debited - credited, 2), 0)
+        problem = (400, f"Credit of Rs.{body.amount:.2f} is more than what is left to credit on this invoice (Rs.{left:.2f}).", "credit_note_blocked_over_cap")
+    else:
+        window = now_ist_naive() - timedelta(minutes=2)
+        if any(n.note_type == body.note_type and n.amount == body.amount and n.created_at and n.created_at >= window for n in existing):
+            problem = (409, f"An identical {body.note_type} note of Rs.{body.amount:.2f} was issued on this invoice in the last 2 minutes.", f"{body.note_type}_note_blocked_duplicate")
+    if problem:
+        db.rollback()
+        log_action(
+            db, current_doctor, action=problem[2], target_type="invoice", target_id=invoice_id,
+            details=f"BLOCKED {body.note_type} note Rs.{body.amount:.2f}. {problem[1]}"[:1500],
+            hospital_id=current_doctor.hospital_id,
+        )
+        raise HTTPException(status_code=problem[0], detail=problem[1])
 
     hospital = db.query(Hospital).filter(Hospital.id == current_doctor.hospital_id).first()
     note = CreditDebitNote(

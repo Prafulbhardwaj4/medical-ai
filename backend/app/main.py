@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
-from app.database import Base, engine
+from app.database import Base, engine, overload_stats
 from app.routers import auth as auth_router
 from app.routers import patients as patients_router
 from app.routers import checkins as checkins_router
@@ -294,6 +294,17 @@ app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 
+async def _pool_busy_handler(request: Request, exc: Exception):
+    """No free database connection within DB_POOL_TIMEOUT_SECONDS: answer 503 (retry), not a 500 crash."""
+    logger.warning("DB pool timeout on %s %s", request.method, redact_path(request.url.path))
+    return JSONResponse(status_code=503, headers={"Retry-After": "2"},
+                        content={"detail": "The server is busy. Please try again in a few seconds."})
+
+
+from sqlalchemy.exc import TimeoutError as _PoolTimeoutError  # noqa: E402
+app.add_exception_handler(_PoolTimeoutError, _pool_busy_handler)
+
+
 @app.on_event("startup")
 async def _start_midnight_scheduler():
     import threading
@@ -446,19 +457,25 @@ def health_live():
     return {"status": "ok"}
 
 
+from concurrent.futures import ThreadPoolExecutor  # noqa: E402
+# Own small thread pool: /health must still be able to run its probe while the request threads are busy.
+_HEALTH_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="health")
+
+
 @app.get("/health")
 async def health():
     """Is the app AND its database up: runs SELECT 1 with a short timeout, 503 when the database cannot answer."""
     counters = monitoring_snapshot()
     body = {"status": "ok", "database": "ok",
-            "audit_write_failures": counters["audit_write_failures"], "server_errors": counters["server_errors"]}
+            "audit_write_failures": counters["audit_write_failures"], "server_errors": counters["server_errors"],
+            **overload_stats()}
 
     def _probe():
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
 
     try:
-        await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(None, _probe),
+        await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(_HEALTH_EXECUTOR, _probe),
                                timeout=settings.HEALTH_DB_TIMEOUT_SECONDS)
     except Exception as e:
         logger.warning("Health check: the database did not answer (%s)", type(e).__name__)

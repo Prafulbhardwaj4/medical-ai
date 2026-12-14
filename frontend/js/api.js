@@ -1,5 +1,25 @@
 const BASE = window.MEDSCRIBE_API_BASE || (["localhost", "127.0.0.1"].includes(window.location.hostname) ? "http://localhost:8000" : "https://medical-ai-mvv1.onrender.com");
 
+// Brand logo: tab icon (if the page has none) and the logo before the name in every top bar.
+(function () {
+  var LOGO = "/img/Logo.png";
+  function apply() {
+    if (!document.querySelector('link[rel~="icon"]')) {
+      var ic = document.createElement("link");
+      ic.rel = "icon"; ic.type = "image/png"; ic.href = LOGO;
+      document.head.appendChild(ic);
+    }
+    document.querySelectorAll(".topbar-brand").forEach(function (el) {
+      if (el.querySelector(".brand-logo")) return;
+      var img = document.createElement("img");
+      img.className = "brand-logo"; img.src = LOGO; img.alt = ""; img.setAttribute("aria-hidden", "true");
+      el.insertBefore(img, el.firstChild);
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", apply);
+  else apply();
+})();
+
 // Legal documents: the Settings > Privacy / Terms reader in the profile menu and the first sign-in Terms and Privacy
 // dialog. Loaded here so every page that uses api.js gets it without a per-page edit (see js/legal.js).
 (function () {

@@ -429,12 +429,8 @@
         if (linkType === 'admission' || linkType === 'admission_medicine_order') {
           const { token } = await api("GET", `/admissions/token-for/${linkId}`);
           window.location.href = `admission-detail.html?id=${token}`;
-        } else if (linkType === 'checkin') {
-          const { token } = await api("GET", `/patients/token-for-checkin/${linkId}`);
-          window.location.href = `patient.html?${token}`;
-        } else if (linkType === 'test_order') {
-          const { token } = await api("GET", `/patients/token-for-test-order/${linkId}`);
-          window.location.href = `patient.html?${token}`;
+        } else if (linkType === 'checkin' || linkType === 'test_order') {
+          await handleAdminNotifClick(linkType, linkId);
         }
       } catch (e) { toast(e.message, "error"); }
     }
@@ -451,10 +447,7 @@
       if (mobileBilling) mobileBilling.style.display = '';
     }
 
-    if (getDoctor()?.role === 'sub_admin') {
-      document.getElementById('sidebar-admin').style.display = 'none';
-      document.getElementById('sidebar-subadmin').style.display = '';
-    }
+    // The admin-role sidebar is built by nav-admin.js (no extra sidebar to toggle here).
 
     let doctorFilter = 'all';
     let allDoctorsCache = [];

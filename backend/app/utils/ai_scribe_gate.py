@@ -115,7 +115,8 @@ def get_ai_scribe_status(db, hospital):
         return _pilot_scribe_status(db, hospital)
 
     if not has_ai_scribe_at_all(hospital.tier):
-        return {"allowed": False, "reason": "not_included_in_tier", "used": 0, "cap": 0, "topup_remaining": 0, "total_remaining": 0}
+        return {"allowed": False, "reason": "not_included_in_tier", "message": "AI scribe is not included in your hospital's plan. You can continue in manual mode.",
+                "used": 0, "cap": 0, "topup_remaining": 0, "total_remaining": 0}
 
     if not is_ai_scribe_period_active(hospital, now):
         # Either the cycle hasn't started (no billing_cycle_start set yet)
@@ -123,7 +124,10 @@ def get_ai_scribe_status(db, hospital):
         # until a super admin sets/renews the cycle (item 4).
         reason = "cycle_not_started" if not hospital.billing_cycle_start else "cycle_ended"
         cap = effective_ai_scribe_cap(hospital)
-        return {"allowed": False, "reason": reason, "used": hospital.ai_scribe_consultations_used, "cap": cap, "topup_remaining": 0, "total_remaining": 0}
+        message = ("AI scribe has not been activated for this hospital yet. You can continue in manual mode."
+                   if reason == "cycle_not_started"
+                   else "Your AI scribe billing cycle has ended. Please ask your administrator to renew it. You can continue in manual mode.")
+        return {"allowed": False, "reason": reason, "message": message, "used": hospital.ai_scribe_consultations_used, "cap": cap, "topup_remaining": 0, "total_remaining": 0}
 
     if is_unlimited(hospital.tier):
         return {"allowed": True, "reason": None, "used": hospital.ai_scribe_consultations_used, "cap": None, "topup_remaining": 0, "total_remaining": None}
@@ -139,6 +143,7 @@ def get_ai_scribe_status(db, hospital):
     return {
         "allowed": total_remaining > 0,
         "reason": None if total_remaining > 0 else "cap_reached",
+        "message": None if total_remaining > 0 else "This month's AI scribe limit has been reached. You can continue in manual mode.",
         "used": used, "cap": cap, "topup_remaining": topup_remaining, "total_remaining": total_remaining,
     }
 

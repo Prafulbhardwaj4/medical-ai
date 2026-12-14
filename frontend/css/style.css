@@ -121,6 +121,13 @@ p {
   color: var(--navy);
 }
 
+.topbar-brand .brand-logo {
+  height: 28px;
+  width: auto;
+  margin-right: 8px;
+  flex: none;
+}
+
 .topbar-doctor {
   font-size: 0.82rem;
   color: var(--slate);

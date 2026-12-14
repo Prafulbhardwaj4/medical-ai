@@ -11,7 +11,7 @@
 
 function isFoundationTier() {
   const doc = (typeof getDoctor === "function") ? getDoctor() : null;
-  return !!doc && (doc.hospital_tier || "foundation") === "foundation";
+  return !!doc && doc.role !== "super_admin" && (doc.hospital_tier || "foundation") === "foundation";
 }
 
 // Full-page lock for pages that belong to a higher tier (typing the URL, an old
@@ -173,7 +173,6 @@ function _tierCardHtml(tier, currentTierKey) {
       ${isLower ? '<span class="upgrade-included-badge">\u2713 Included in your plan</span>' : ""}
       ${!isCurrent && tier.premium ? '<span class="upgrade-premium-badge">Most Powerful</span>' : ""}
       <div class="upgrade-tier-label">${tier.label}</div>
-      <div class="upgrade-tier-price">${tier.price}<span>${tier.period}</span></div>
       <div class="upgrade-tier-scope">${tier.scope}</div>
       <div class="upgrade-tier-features">
         ${tier.features.map((f) => `<div class="upgrade-tier-feature"><span class="upgrade-tier-check">\u2713</span><span>${f}</span></div>`).join("")}
@@ -194,6 +193,7 @@ function ensureUpgradeModal() {
           <h2>Upgrade Your Plan</h2>
           <button class="modal-close" onclick="closeUpgradeModal()">&times;</button>
         </div>
+        <p style="margin:0 0 14px;color:var(--slate);font-size:13px">For pricing, contact us.</p>
         <div class="upgrade-modal-grid" id="upgrade-modal-grid"></div>
       </div>
     </div>`;
@@ -283,7 +283,6 @@ function renderUpgradeRequestTierPreview() {
   document.getElementById("upgrade-request-tier-preview").innerHTML = `
     <div class="upgrade-request-preview-head">
       <span class="upgrade-request-preview-label">${tier.label}</span>
-      <span class="upgrade-request-preview-price">${tier.price}<span>${tier.period}</span></span>
     </div>
     <div class="upgrade-request-preview-scope">${tier.scope}</div>
     <div class="upgrade-request-preview-features">
@@ -322,8 +321,15 @@ async function submitUpgradeRequest() {
 // Radiology role option / filter button so lower tiers don't see a dead choice.
 function hideRadiologyBelowEnterprise() {
   const doc = (typeof getDoctor === "function") ? getDoctor() : null;
-  if (!doc || doc.role === "super_admin" || ["scale", "enterprise"].includes(doc.hospital_tier)) return;
+  if (!doc || doc.role === "super_admin") return;
+  // radiology_enabled comes from the server (RADIOLOGY_ENABLED). A missing value counts as off.
+  if (doc.radiology_enabled === true && ["scale", "enterprise"].includes(doc.hospital_tier)) return;
   document.querySelectorAll('option[value="radiology"], button[onclick*="\'radiology\'"]').forEach((el) => el.remove());
+  const opdBlock = document.getElementById("radiology-catalog-block");  // consultation.html
+  if (opdBlock) opdBlock.style.display = "none";
+  const ipdBtn = document.getElementById("btn-add-radiology");  // admission-detail.html
+  const ipdCard = ipdBtn && ipdBtn.closest(".card");
+  if (ipdCard) ipdCard.style.display = "none";
 }
 document.addEventListener("DOMContentLoaded", hideRadiologyBelowEnterprise);
 setInterval(hideRadiologyBelowEnterprise, 2000);

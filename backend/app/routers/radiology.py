@@ -20,9 +20,9 @@ from app.utils.audit import log_action
 from app.routers.attendance import require_present
 from app.services.pdf_service import generate_radiology_report_pdf
 
-from app.utils.tier_gate import require_tier
+from app.utils.tier_gate import require_tier, require_radiology_enabled
 
-router = APIRouter(prefix="/radiology", tags=["radiology"], dependencies=[Depends(require_tier("scale", "Radiology / Imaging"))])
+router = APIRouter(prefix="/radiology", tags=["radiology"], dependencies=[Depends(require_radiology_enabled), Depends(require_tier("scale", "Radiology / Imaging"))])
 
 
 def require_radiology(current_doctor: Doctor):

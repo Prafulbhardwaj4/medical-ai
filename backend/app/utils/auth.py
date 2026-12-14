@@ -1,7 +1,9 @@
 import calendar
+import contextlib
 import hashlib
 import random
 import secrets
+import threading
 from passlib.context import CryptContext
 from app.utils.jwt_compat import JWTError, jwt
 from datetime import datetime, timedelta
@@ -16,11 +18,36 @@ from app.utils.timezone import now_ist, now_ist_naive, ist_today, ist_day_bounds
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 security = HTTPBearer()
 
+_bcrypt_running = threading.BoundedSemaphore(max(1, int(settings.BCRYPT_MAX_CONCURRENT)))
+_bcrypt_lock = threading.Lock()
+_bcrypt_count = 0  # hashes running + waiting in this process
+
+
+@contextlib.contextmanager
+def bcrypt_slot():
+    """bcrypt costs ~200 ms of CPU. A login rush used to run dozens at once, so every other request got
+    a sliver of the CPU. Now only a few run at a time, a few more wait, and the rest get 503 "busy"."""
+    global _bcrypt_count
+    with _bcrypt_lock:
+        if _bcrypt_count >= max(1, int(settings.BCRYPT_MAX_QUEUE)):
+            raise HTTPException(status_code=503, detail="Sign-in is busy right now. Please try again in a few seconds.",
+                                headers={"Retry-After": "3"})
+        _bcrypt_count += 1
+    try:
+        with _bcrypt_running:
+            yield
+    finally:
+        with _bcrypt_lock:
+            _bcrypt_count -= 1
+
+
 def hash_password(password: str) -> str:
-    return pwd_context.hash(password)
+    with bcrypt_slot():
+        return pwd_context.hash(password)
 
 def verify_password(plain: str, hashed: str) -> bool:
-    return pwd_context.verify(plain, hashed)
+    with bcrypt_slot():
+        return pwd_context.verify(plain, hashed)
 
 def create_access_token(data: dict) -> str:
     to_encode = data.copy()

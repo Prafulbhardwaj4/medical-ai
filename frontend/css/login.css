@@ -353,8 +353,8 @@ body.sk-lock {
 }
 
 .sk-mark {
-  width: 38px;
   height: 38px;
+  width: auto;
   flex: none;
   filter: drop-shadow(0 8px 14px rgba(15, 118, 110, .35));
 }

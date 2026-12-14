@@ -189,7 +189,8 @@ function renderAdminNav(activeKey, opts) {
   opts = opts || {};
   const doc = (typeof getDoctor === "function") ? getDoctor() : null;
   const billingOn = !!(doc && doc.billing_enabled);
-  const visibleItems = ADMIN_NAV_ITEMS.filter((it) => !it.requiresBilling || billingOn);
+  const radiologyOn = !!(doc && doc.radiology_enabled === true);
+  const visibleItems = ADMIN_NAV_ITEMS.filter((it) => (!it.requiresBilling || billingOn) && (it.key !== "radiology-templates" || radiologyOn));
 
   // ---- Sidebar ----
   const sidebarEl = document.getElementById("app-sidebar");

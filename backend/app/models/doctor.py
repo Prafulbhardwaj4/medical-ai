@@ -27,7 +27,7 @@ class Doctor(Base):
     phone = Column(String, nullable=False)
     specialization = Column(String, nullable=False)
     registration_number = Column(String, nullable=True)
-    clinic_name = Column(String, nullable=True)
+    clinic_name = Column(String, nullable=False, default="")  # NOT NULL in the database since the initial migration
     hashed_password = Column(String, nullable=False)
     created_at = Column(DateTime, default=now_ist_naive)
     failed_login_attempts = Column(Integer, default=0, nullable=False)
@@ -66,6 +66,11 @@ class Doctor(Base):
     @property
     def hospital_tier(self):
         return self.hospital.tier if self.hospital else "foundation"
+
+    @property
+    def radiology_enabled(self):
+        from app.config import settings
+        return bool(settings.RADIOLOGY_ENABLED)
 
     @property
     def default_consultation_fee(self):

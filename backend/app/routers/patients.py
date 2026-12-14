@@ -585,6 +585,11 @@ def doctor_coverage_status(
     """Used by reception's walk-in check-in flow to gate the 'Notify Doctor'
     (straight-to-doctor, no nurse) option — only available when nobody
     covering this doctor is currently present."""
+    in_my_hospital = db.query(Doctor.id).filter(
+        Doctor.id == doctor_id, Doctor.hospital_id == current_doctor.hospital_id
+    ).first()
+    if not in_my_hospital:
+        raise HTTPException(status_code=404, detail="Doctor not found")
     covered = is_doctor_covered_and_present(db, current_doctor.hospital_id, doctor_id)
     return {"covered": covered}
 
@@ -1070,7 +1075,8 @@ def get_hospital_radiology_templates(
 ):
     from app.models.radiology_template import RadiologyTemplate
     from app.utils.tier_gate import hospital_has_tier
-    if not hospital_has_tier(db, current_doctor.hospital_id, "enterprise"):
+    from app.config import settings
+    if not settings.RADIOLOGY_ENABLED or not hospital_has_tier(db, current_doctor.hospital_id, "enterprise"):
         return []
     items = db.query(RadiologyTemplate).filter(
         RadiologyTemplate.hospital_id == current_doctor.hospital_id,

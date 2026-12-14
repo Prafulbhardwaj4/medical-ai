@@ -165,6 +165,16 @@ class Settings(BaseSettings):
     DB_POOL_SIZE: int = 5
     DB_MAX_OVERFLOW: int = 10
     DB_POOL_RECYCLE_SECONDS: int = 1800
+    DB_POOL_TIMEOUT_SECONDS: int = 5            # wait this long for a free connection, then fail with 503 (SQLAlchemy default is 30)
+
+    # Overload protection. At most (pool size + overflow - 3) HTTP requests hold a database session at once.
+    # Extra requests wait up to SHED_QUEUE_WAIT_SECONDS (0 = refuse at once) and then get 503 + Retry-After.
+    MAX_INFLIGHT_REQUESTS: int = 0              # 0 = automatic (recommended); a value is capped below the pool size
+    SHED_QUEUE_WAIT_SECONDS: float = 1.0
+    # Password hashing (bcrypt) is CPU heavy. At most this many run at once per process; up to BCRYPT_MAX_QUEUE
+    # more may wait; beyond that the login answers 503 "busy" instead of starving every other request.
+    BCRYPT_MAX_CONCURRENT: int = 2
+    BCRYPT_MAX_QUEUE: int = 10
 
     # ------------------------------------------------------------------
     # Requests and rate limits
@@ -172,6 +182,11 @@ class Settings(BaseSettings):
     MAX_BODY_BYTES: int = 12 * 1024 * 1024
     DEFAULT_RATE_LIMIT: str = "600/minute"
     REDIS_URL: str = ""
+
+    # Radiology / imaging stays OFF unless this is set to true. While off: the radiology routes return 404,
+    # no imaging order can be created, and the radiology screens and nav entries are hidden.
+    # Do not turn on until the OPD PCPNDT Form F screen and the server-side Form F rule exist.
+    RADIOLOGY_ENABLED: bool = False
 
     # ------------------------------------------------------------------
     # Monitoring and logging

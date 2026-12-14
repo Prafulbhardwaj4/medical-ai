@@ -42,7 +42,13 @@ from slowapi.util import get_remote_address
 
 from app.utils.rate_limit import limiter, client_ip
 from app.utils.qr_hash import hash_equals
+import logging
+
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/consultations", tags=["consultations"])
+
+MIN_TRANSCRIPT_CHARS = 20  # anything shorter cannot hold a real consultation; the LLM would invent content
 
 
 @router.get("/today")
@@ -747,8 +753,8 @@ async def structure(
         consultation.raw_transcript = payload.transcript.strip()
         db.commit()
 
-    if not consultation.raw_transcript:
-        raise HTTPException(status_code=400, detail="No transcript found for this consultation")
+    if not consultation.raw_transcript or len(consultation.raw_transcript.strip()) < MIN_TRANSCRIPT_CHARS:
+        raise HTTPException(status_code=400, detail="The transcript is empty or too short to structure. Record or type the consultation and try again.")
 
     hospital = db.query(Hospital).filter(Hospital.id == current_doctor.hospital_id).first()
     ai_scribe_status = get_ai_scribe_status(db, hospital)
@@ -834,7 +840,7 @@ async def structure(
     # re-search/re-click it as a radiology chip too.
     matched_radiology = []
     raw_imaging = structured.get("imaging", [])
-    if raw_imaging and hospital_has_tier(db, current_doctor.hospital_id, "enterprise"):
+    if raw_imaging and settings.RADIOLOGY_ENABLED and hospital_has_tier(db, current_doctor.hospital_id, "enterprise"):
         radiology_items = db.query(RadiologyTemplate).filter(
             RadiologyTemplate.hospital_id == current_doctor.hospital_id,
             RadiologyTemplate.is_active == True
@@ -949,7 +955,7 @@ def confirm_prescription(
             # high") must never overwrite the actual measured value.
             consultation.vitals = json.dumps({**existing_vitals, **normalized_nurse_vitals})
         except Exception:
-            pass
+            logger.exception("Nurse vitals could not be merged into consultation %s; the vitals already on the record were kept", consultation.id)
 
     try:
         _meds_for_allergy = json.loads(consultation.medicines or "[]")
@@ -1004,7 +1010,7 @@ def confirm_prescription(
                 clinical_indication=indication,
             ))
 
-    if payload.recommended_radiology_template_ids and hospital_has_tier(db, current_doctor.hospital_id, "scale"):
+    if payload.recommended_radiology_template_ids and settings.RADIOLOGY_ENABLED and hospital_has_tier(db, current_doctor.hospital_id, "scale"):
         radiology_templates = db.query(RadiologyTemplate).filter(
             RadiologyTemplate.id.in_(payload.recommended_radiology_template_ids),
             RadiologyTemplate.hospital_id == current_doctor.hospital_id
@@ -1449,7 +1455,7 @@ def update_consultation(
         consultation.recommended_test_ids = json.dumps(list(payload.recommended_test_ids or []))
 
     new_radiology_orders = []
-    if was_confirmed and payload.recommended_radiology_template_ids and hospital_has_tier(db, current_doctor.hospital_id, "scale"):
+    if was_confirmed and payload.recommended_radiology_template_ids and settings.RADIOLOGY_ENABLED and hospital_has_tier(db, current_doctor.hospital_id, "scale"):
         old_radiology_ids = set(json.loads(consultation.recommended_radiology_template_ids or "[]"))
         new_radiology_ids = [tid for tid in payload.recommended_radiology_template_ids if tid not in old_radiology_ids]
         if new_radiology_ids:
@@ -1532,7 +1538,9 @@ def update_consultation(
             )
             consultation.pdf_path = pdf_path
         except Exception:
-            pass  # don't fail the whole save over a PDF regen hiccup — the DB record (the source of truth) is already correctly updated either way
+            # Do not fail the save: the database record is the source of truth and the download route rebuilds the PDF from it.
+            # But never hide it: a stale stored PDF must show up in the logs.
+            logger.exception("Prescription PDF was not refreshed after editing consultation %s", consultation.id)
 
     db.commit()
     db.refresh(consultation)

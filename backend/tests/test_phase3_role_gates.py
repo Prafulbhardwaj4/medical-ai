@@ -90,6 +90,9 @@ def env():
     Session = sessionmaker(bind=engine)
     db = Session()
     state = {"user_id": None}
+    from app.config import settings
+    _radiology_before = settings.RADIOLOGY_ENABLED
+    settings.RADIOLOGY_ENABLED = True  # this test checks role rules on the radiology routes, not the flag
 
     def _get_db():
         s = Session()
@@ -117,6 +120,7 @@ def env():
     db.commit()
     ids = {r: u.id for r, u in users.items()}
     yield state, ids, TestClient(app, raise_server_exceptions=False)
+    settings.RADIOLOGY_ENABLED = _radiology_before
     app.dependency_overrides.clear()
     db.close()
     engine.dispose()
