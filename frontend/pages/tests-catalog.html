@@ -936,7 +936,7 @@
         }));
 
       try {
-        await api("POST", "/admin/tests/bulk-confirm", { tests });
+        throw new Error("The old upload was removed. Use Import from Excel instead.");
         toast(`${tests.length} tests saved.`, 'success');
         closeUploadPreview();
         loadTests();

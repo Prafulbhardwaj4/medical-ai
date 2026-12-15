@@ -5,17 +5,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>ScribeKare — Hospital Management System for Indian Hospitals</title>
-  <link rel="icon" type="image/png" href="/img/Logo.png" />
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/img/Logo.png" />
   <link rel="apple-touch-icon" href="/img/Logo.png" />
   <meta name="description"
     content="ScribeKare is a cloud hospital management system for Indian hospitals and nursing homes: OPD, pharmacy, pathology lab, billing, IPD, an AI scribe and a patient portal in one connected system." />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f9fb" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#08111f" />
-  <!-- Canonical: uncomment and set your real address when the domain is final.
-<link rel="canonical" href="https://YOUR-DOMAIN-HERE/" />
--->
+  <link rel="canonical" href="https://www.scribekare.com/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="ScribeKare" />
+  <meta property="og:url" content="https://www.scribekare.com/" />
+  <meta property="og:image" content="https://www.scribekare.com/img/Logo-512.png" />
   <meta property="og:title" content="ScribeKare — One connected system for your whole hospital" />
   <meta property="og:description"
     content="OPD, pharmacy, lab, billing, IPD, AI scribe and a patient portal. Built for Indian hospitals." />
@@ -25,7 +26,7 @@
     content="OPD, pharmacy, lab, billing, IPD, AI scribe and a patient portal in one system." />
   <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
-{"@type":"Organization","name":"ScribeKare","description":"ScribeKare builds a cloud hospital management system for Indian hospitals and nursing homes."},
+{"@type":"Organization","name":"ScribeKare","url":"https://www.scribekare.com/","logo":"https://www.scribekare.com/img/Logo-512.png","description":"ScribeKare builds a cloud hospital management system for Indian hospitals and nursing homes."},
 {"@type":"SoftwareApplication","name":"ScribeKare","applicationCategory":"BusinessApplication","operatingSystem":"Web","description":"Cloud hospital management system: OPD, pharmacy, pathology lab, billing, IPD, AI scribe and patient portal for Indian hospitals."}
 ]}
 </script>
@@ -4590,7 +4591,7 @@
       }
 
       // API base: same logic as before (config.js sets MEDSCRIBE_API_BASE).
-      var LP_API_BASE = window.MEDSCRIBE_API_BASE || (["localhost", "127.0.0.1"].indexOf(window.location.hostname) !== -1 ? "http://localhost:8000" : "https://medical-ai-mvv1.onrender.com");
+      var LP_API_BASE = window.MEDSCRIBE_API_BASE || (["localhost", "127.0.0.1"].indexOf(window.location.hostname) !== -1 ? "http://localhost:8000" : "");
 
       // Header shadow + mobile menu
       var hdr = $('#hdr');

@@ -1,4 +1,4 @@
-const BASE = window.MEDSCRIBE_API_BASE || (["localhost", "127.0.0.1"].includes(window.location.hostname) ? "http://localhost:8000" : "https://medical-ai-mvv1.onrender.com");
+const BASE = window.MEDSCRIBE_API_BASE || (["localhost", "127.0.0.1"].includes(window.location.hostname) ? "http://localhost:8000" : "");
 
 // Brand logo: tab icon (if the page has none) and the logo before the name in every top bar.
 (function () {

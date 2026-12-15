@@ -27,4 +27,17 @@ fs.writeFileSync(
   path.join(root, "version.json"),
   JSON.stringify({ v: id, t: new Date().toISOString() }) + "\n"
 );
-console.log("[stamp-version] build id:", id);
+// API address: baked into config.js from the MEDSCRIBE_API_BASE environment variable.
+const apiBase = (process.env.MEDSCRIBE_API_BASE || "").trim().replace(/\/+$/, "");
+if (!/^https:\/\/[A-Za-z0-9.-]+(:\d+)?$/.test(apiBase)) {
+  console.error("[stamp-version] Set MEDSCRIBE_API_BASE in Vercel to the API origin, for example https://api.example.com (https, no path).");
+  process.exit(1);
+}
+const cfgFile = path.join(root, "config.js");
+const cfg = fs.readFileSync(cfgFile, "utf8");
+if (!cfg.includes("__MEDSCRIBE_API_BASE__")) {
+  console.error("[stamp-version] placeholder __MEDSCRIBE_API_BASE__ not found in config.js");
+  process.exit(1);
+}
+fs.writeFileSync(cfgFile, cfg.split("__MEDSCRIBE_API_BASE__").join(apiBase));
+console.log("[stamp-version] build id:", id, "| API:", apiBase);

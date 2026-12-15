@@ -3661,3 +3661,54 @@ tbody tr:hover {
 .notif-dot.info {
   background: #2563eb;
 }
+
+/* Phones and small tablets: 44px tap targets, and 16px text in fields so iOS does not zoom in. */
+@media (max-width: 768px) {
+  body .topbar-brand {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+
+  body .topbar-profile-btn,
+  body .chat-header-btn,
+  body .suggestion-header-btn,
+  body .wa-header-btn,
+  body .chat-back-btn,
+  body .modal-close {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  body .profile-menu-item,
+  body .nav-item {
+    min-height: 44px;
+  }
+
+  body .btn-sm,
+  body .btn.btn-outline {
+    min-height: 44px;
+  }
+
+  body input.form-control,
+  body select.form-control,
+  body textarea.form-control {
+    font-size: 16px;
+  }
+}
+
+/* Small phones: keep the logo, drop the name text so every top bar button fits on screen. */
+@media (max-width: 480px) {
+  body .topbar-brand {
+    font-size: 0;
+  }
+
+  body #topbar-right-block {
+    gap: 4px !important;
+  }
+
+  body .topbar-profile-btn {
+    margin-left: 4px;
+  }
+}

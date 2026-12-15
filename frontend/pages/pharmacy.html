@@ -2565,7 +2565,7 @@
       try {
         const formData = new FormData();
         formData.append('file', file);
-        const result = await api("POST", "/admin/medicines/upload", formData, true);
+        throw new Error("The old upload was removed. Use Import from Excel instead.");
         previewData = (result.medicines || []).map(m => ({
           generic_name: m.generic_name || '',
           brand_names: m.brand_names || '',
@@ -2654,7 +2654,7 @@
         }));
 
       try {
-        await api("POST", "/admin/medicines/bulk-confirm", { medicines });
+        throw new Error("The old upload was removed. Use Import from Excel instead.");
         toast(`${medicines.length} medicines saved.`, 'success');
         closeUploadPreview();
         loadStockMedicines();
