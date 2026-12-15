@@ -49,14 +49,29 @@
   function norm(list) {
     return list.map(function (i) { return typeof i === 'string' ? { t: i } : i; });
   }
+  // One-line summary of what each plan adds (shown on the plan cards). Edit here.
+  var TIER_NOTES = {
+    clinic_basic: 'Everyday clinic workflow',
+    clinic_plus: 'Adds lab and pharmacy',
+    clinic_dictation: 'Adds AI dictation',
+    clinic_consultation: 'Adds AI full recording',
+    nursing_home_basic: 'Adds admissions (IPD)',
+    nursing_home_dictation: 'Adds AI dictation',
+    nursing_home_full_recording: 'Adds AI full recording',
+    hospital_basic: 'Built for multi-doctor hospitals',
+    hospital_dictation: 'Adds AI dictation',
+    hospital_full_recording: 'Adds AI full recording'
+  };
+
   function tier(type, key, label, y1, y2, includes) {
-    return { key: type + '_' + key, label: label, year1: y1, year2: y2, includes: norm(includes) };
+    return { key: type + '_' + key, label: label, note: TIER_NOTES[type + '_' + key] || '', year1: y1, year2: y2, includes: norm(includes) };
   }
 
   var hospitalTypes = [
     {
       key: 'clinic', label: 'Clinic',
       size: '1 doctor, receptionist and compounder.',
+      icon: 'home', facts: ['1 doctor', 'Receptionist and compounder', 'Outpatient (OPD) clinic'],
       tagline: 'For single-doctor clinics.',
       tiers: [
         tier('clinic', 'basic', 'Basic', 14999, 12999, CLINIC_BASIC),
@@ -81,6 +96,7 @@
     {
       key: 'nursing_home', label: 'Nursing Home',
       size: 'Up to 3 doctors. About 125 to 150 patients a day.',
+      icon: 'bed', facts: ['Up to 3 doctors', 'About 125 to 150 patients a day', 'Admissions (IPD) included'],
       tagline: 'For nursing homes with admissions.',
       tiers: [
         tier('nursing_home', 'basic', 'Basic', 59999, 49999, NH_BASIC),
@@ -101,6 +117,7 @@
     {
       key: 'hospital', label: 'Hospitals',
       size: '4 to 6 doctors. About 250 patients a day.',
+      icon: 'building', facts: ['4 to 6 doctors', 'About 250 patients a day', 'Setup support from our team'],
       tagline: 'For multi-doctor hospitals.',
       tiers: [
         tier('hospital', 'basic', 'Basic', 149999, 129999, H_BASIC),
@@ -121,6 +138,7 @@
     {
       key: 'enterprise', label: 'Enterprise',
       size: 'Hospital groups and large organisations.',
+      icon: 'layers', facts: ['Hospital groups', 'Large organisations', 'Plan built around your needs'],
       tagline: 'Pricing is set around your needs.',
       tiers: []
     }

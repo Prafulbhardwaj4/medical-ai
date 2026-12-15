@@ -2060,6 +2060,295 @@
       font-size: .9rem
     }
 
+    /* Plans: steps, hospital-type cards, plan popup */
+    .pl-steps {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      list-style: none;
+      margin: 4px auto 32px;
+      padding: 0
+    }
+
+    .pl-steps li {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 18px 7px 7px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface);
+      font-size: .93rem;
+      font-weight: 650
+    }
+
+    .pl-steps b {
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--brand-soft);
+      color: var(--brand-ink);
+      font-size: .85rem
+    }
+
+    .plan {
+      transition: transform .2s, box-shadow .2s, border-color .2s
+    }
+
+    @media (hover:hover) {
+      .plan:hover {
+        transform: translateY(-4px);
+        box-shadow: var(--shadow-2);
+        border-color: var(--brand)
+      }
+    }
+
+    .plan-top {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start
+    }
+
+    .plan-ic {
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: var(--brand-soft);
+      color: var(--brand-ink)
+    }
+
+    .plan-ic .ic {
+      width: 24px;
+      height: 24px
+    }
+
+    .plan-hd .ptag {
+      margin-top: 2px;
+      font-size: .9rem;
+      font-weight: 600;
+      color: var(--muted)
+    }
+
+    .plan ul.plan-facts {
+      flex: none;
+      margin: 18px 0 0;
+      padding-top: 16px;
+      border-top: 1px dashed var(--line);
+      gap: 8px
+    }
+
+    .plan-names {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 16px
+    }
+
+    .plan-names-l {
+      margin-right: 2px;
+      font-size: .72rem;
+      font-weight: 800;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: var(--faint)
+    }
+
+    .plan-pill {
+      padding: 3px 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface-2);
+      font-size: .8rem;
+      font-weight: 650
+    }
+
+    .plan .btn .ic {
+      width: 1em;
+      height: 1em
+    }
+
+    .plan-ent {
+      background: linear-gradient(160deg, var(--navy), var(--navy-2));
+      border-color: transparent;
+      color: #e8eef7
+    }
+
+    .plan-ent h3,
+    .plan-ent .from strong {
+      color: #fff
+    }
+
+    .plan-ent .ptag,
+    .plan-ent .from,
+    .plan-ent .from strong small,
+    .plan-ent .plan-names-l {
+      color: rgba(232, 238, 247, .78)
+    }
+
+    .plan-ent .plan-ic {
+      background: rgba(255, 255, 255, .12);
+      color: #5eead4
+    }
+
+    .plan-ent ul.plan-facts {
+      border-top-color: rgba(255, 255, 255, .2)
+    }
+
+    .plan-ent li .ic {
+      color: #5eead4
+    }
+
+    .plan-ent .btn {
+      background: #fff;
+      border-color: #fff;
+      color: var(--navy)
+    }
+
+    .pl-help {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      max-width: 860px;
+      margin: 30px auto 0;
+      padding: 18px 22px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--surface)
+    }
+
+    .pl-help p {
+      margin: 0;
+      font-weight: 700
+    }
+
+    .pl-help span {
+      display: block;
+      color: var(--muted);
+      font-size: .93rem
+    }
+
+    .pm-head {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding-right: 52px
+    }
+
+    .pm-head h3,
+    .pm-head .pm-size {
+      padding-right: 0
+    }
+
+    .pm-head .pm-size {
+      margin-top: 2px
+    }
+
+    .pm-swipe {
+      display: none;
+      margin: 16px 0 0;
+      color: var(--muted);
+      font-size: .85rem;
+      font-weight: 650
+    }
+
+    .pm-tier {
+      position: relative
+    }
+
+    .pm-tier.has-ai {
+      border: 2px solid var(--brand)
+    }
+
+    .pm-ai {
+      position: absolute;
+      top: -12px;
+      left: 16px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 11px;
+      border-radius: 999px;
+      background: var(--btn);
+      color: var(--btn-fg);
+      font-size: .7rem;
+      font-weight: 800;
+      letter-spacing: .06em;
+      text-transform: uppercase
+    }
+
+    .pm-ai .ic {
+      width: 1em;
+      height: 1em
+    }
+
+    .pm-for {
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: .88rem
+    }
+
+    .pm-pr {
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 14px;
+      background: var(--surface-2);
+      gap: 12px
+    }
+
+    .pm-pr .pm-p1 b {
+      font-size: 1.85rem
+    }
+
+    .pm-pr b small {
+      font-size: .85rem;
+      font-weight: 500;
+      color: var(--faint);
+      letter-spacing: 0
+    }
+
+    .pm-tier li.ev {
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--brand-soft);
+      color: var(--brand-ink)
+    }
+
+    @media (max-width:639px) {
+      .pm-swipe {
+        display: block
+      }
+
+      .pm-swipe[hidden] {
+        display: none
+      }
+
+      .pm-grid {
+        display: flex;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        scroll-padding-inline: 24px;
+        gap: 12px;
+        margin-inline: -24px;
+        padding: 18px 24px 10px;
+        -webkit-overflow-scrolling: touch
+      }
+
+      .pm-tier {
+        flex: 0 0 86%;
+        scroll-snap-align: start
+      }
+    }
+
     @media (min-width:960px) {
       #entForm .fg {
         grid-template-columns: repeat(2, minmax(0, 1fr))
@@ -4416,9 +4705,20 @@
           <h2 id="h-plans">Simple, flat yearly pricing</h2>
           <p>Pick the hospital type that fits you, then choose a plan.</p>
         </div>
+        <ol class="pl-steps reveal" aria-label="How to choose a plan">
+          <li><b>1</b><span>Pick your hospital type</span></li>
+          <li><b>2</b><span>Compare the plans</span></li>
+          <li><b>3</b><span>Contact us to get started</span></li>
+        </ol>
         <div class="plans" id="plansGrid" aria-live="polite"></div>
         <p class="price-note" id="priceNote"></p>
-        <p class="plans-foot">Not sure which plan fits? <a href="#contact">Talk to us</a>.</p>
+        <div class="pl-help reveal">
+          <div>
+            <p>Not sure which plan fits?</p>
+            <span>Tell us about your hospital and we will suggest one.</span>
+          </div>
+          <a class="btn btn-ghost" href="#contact">Talk to us</a>
+        </div>
         <div class="pm-back" id="entModal" hidden>
           <div class="pm sm" id="entBox" role="dialog" aria-modal="true" aria-labelledby="entTitle" tabindex="-1">
             <button class="pm-x" type="button" aria-label="Close" data-ent-close>&times;</button>
@@ -4459,8 +4759,14 @@
         <div class="pm-back" id="planModal" hidden>
           <div class="pm" id="pmBox" role="dialog" aria-modal="true" aria-labelledby="pmTitle" tabindex="-1">
             <button class="pm-x" type="button" id="pmClose" aria-label="Close">&times;</button>
-            <h3 id="pmTitle"></h3>
-            <p class="pm-size" id="pmSize"></p>
+            <div class="pm-head">
+              <span class="plan-ic" id="pmIc"></span>
+              <div>
+                <h3 id="pmTitle"></h3>
+                <p class="pm-size" id="pmSize"></p>
+              </div>
+            </div>
+            <p class="pm-swipe" id="pmSwipe">Swipe sideways to compare plans</p>
             <div class="pm-grid" id="pmGrid"></div>
             <p class="pm-note" id="pmNote"></p>
           </div>
@@ -4936,10 +5242,21 @@
 
       PR.hospitalTypes.forEach(function (h) {
         var ent = h.key === 'enterprise';
-        var card = el('article', 'plan reveal');
-        card.appendChild(el('h3', '', h.label));
-        card.appendChild(el('p', 'scope', h.size));
-        card.appendChild(el('p', 'ptag', h.tagline));
+        var card = el('article', 'plan reveal' + (ent ? ' plan-ent' : ''));
+        var top = el('div', 'plan-top');
+        var ic = el('span', 'plan-ic'); ic.appendChild(icon(h.icon || 'building')); top.appendChild(ic);
+        var hd = el('div', 'plan-hd'); hd.appendChild(el('h3', '', h.label)); hd.appendChild(el('p', 'ptag', h.tagline)); top.appendChild(hd);
+        card.appendChild(top);
+        var fu = el('ul', 'plan-facts');
+        (h.facts && h.facts.length ? h.facts : [h.size]).forEach(function (f) {
+          var li = el('li'); li.appendChild(icon('check')); li.appendChild(el('span', '', f)); fu.appendChild(li);
+        });
+        card.appendChild(fu);
+        if (h.tiers.length) {
+          var pl = el('div', 'plan-names'); pl.appendChild(el('span', 'plan-names-l', h.tiers.length + ' plans'));
+          h.tiers.forEach(function (t) { pl.appendChild(el('span', 'plan-pill', t.label)); });
+          card.appendChild(pl);
+        }
         var from = el('p', 'from');
         if (ent) { from.appendChild(el('strong', '', 'Price on demand')); }
         else {
@@ -4948,7 +5265,7 @@
           var st = el('strong', '', PR.priceText(low)); st.appendChild(el('small', '', ' a year')); from.appendChild(st);
         }
         card.appendChild(from);
-        var cta = el('button', 'btn ' + (ent ? 'btn-ghost' : 'btn-primary') + ' btn-block', ent ? 'Tell us your needs' : 'Select');
+        var cta = el('button', 'btn ' + (ent ? 'btn-ghost' : 'btn-primary') + ' btn-block', ent ? 'Tell us your needs' : 'See plans and prices');
         cta.type = 'button'; cta.setAttribute('data-type', h.key);
         card.appendChild(cta);
         grid.appendChild(card);
@@ -4980,21 +5297,27 @@
       }
       function pmOpen(h, opener) {
         $('#pmTitle').textContent = h.label; $('#pmSize').textContent = h.size;
-        var g = $('#pmGrid'); g.textContent = ''; g.style.setProperty('--cols', h.tiers.length);
+        var pic = $('#pmIc'); pic.textContent = ''; pic.appendChild(icon(h.icon || 'building'));
+        var g = $('#pmGrid'); g.textContent = ''; g.scrollLeft = 0; g.style.setProperty('--cols', h.tiers.length);
+        $('#pmSwipe').hidden = h.tiers.length < 2;
         h.tiers.forEach(function (t) {
-          var c = el('article', 'pm-tier'); c.appendChild(el('h4', '', t.label));
+          var ai = /AI/.test(t.note || '');
+          var c = el('article', 'pm-tier' + (ai ? ' has-ai' : ''));
+          if (ai) { var bd = el('span', 'pm-ai'); bd.appendChild(icon('sparkle')); bd.appendChild(document.createTextNode('AI scribe')); c.appendChild(bd); }
+          c.appendChild(el('h4', '', t.label));
+          if (t.note) c.appendChild(el('p', 'pm-for', t.note));
           var pr = el('div', 'pm-pr');
-          [['Year 1', t.year1], ['Year 2 onwards', t.year2]].forEach(function (r) {
-            var d = el('div'); d.appendChild(el('span', '', r[0])); d.appendChild(el('b', '', PR.priceText(r[1]))); pr.appendChild(d);
-          });
+          var d1 = el('div', 'pm-p1'); d1.appendChild(el('span', '', 'Year 1'));
+          var b1 = el('b', '', PR.priceText(t.year1)); if (t.year1 != null) b1.appendChild(el('small', '', ' a year')); d1.appendChild(b1); pr.appendChild(d1);
+          var d2 = el('div', 'pm-p2'); d2.appendChild(el('span', '', 'Year 2 onwards')); d2.appendChild(el('b', '', PR.priceText(t.year2))); pr.appendChild(d2);
           c.appendChild(pr);
           var ul = el('ul');
           t.includes.forEach(function (i) {
-            var li = el('li', /^Everything in/.test(i.t) ? 'ev' : ''); li.appendChild(icon('check'));
+            var li = el('li', /^Everything in/.test(i.t) ? 'ev' : ''); li.appendChild(icon(/^Everything in/.test(i.t) ? 'layers' : 'check'));
             var sp = el('span', '', i.t); if (i.soon) sp.appendChild(el('span', 'soon-tag', 'Coming soon')); li.appendChild(sp); ul.appendChild(li);
           });
           c.appendChild(ul);
-          var b = el('button', 'btn btn-ghost btn-block', t.year1 == null ? 'Ask for a quote' : 'Choose this plan');
+          var b = el('button', 'btn ' + (ai ? 'btn-primary' : 'btn-ghost') + ' btn-block', t.year1 == null ? 'Ask for a quote' : 'Choose this plan');
           b.type = 'button'; b.setAttribute('data-tier', t.key); c.appendChild(b); g.appendChild(c);
         });
         $('#pmNote').textContent = PR.PRICE_NOTE || '';
