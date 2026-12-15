@@ -38,7 +38,7 @@
        icon: any id from the SVG sprite below (i-xxx → "xxx").
        ========================================================== */
     var ROADMAP = [
-      { id: "plans", title: "Scale and Enterprise plans", desc: "Plans for hospital groups and large organisations, on the same system.", status: "In progress", icon: "layers" },
+      { id: "plans", title: "Hospital group view", desc: "One view across all branches of a hospital group, on the same system. Enterprise is priced on demand.", status: "In progress", icon: "layers" },
       { id: "radiology", title: "Radiology department", desc: "Imaging orders, reports and results inside the same patient record.", status: "In progress", icon: "scan" },
       { id: "pay", title: "Patient portal payments", desc: "Patients pay from the portal, so there is no queue at the payment counter.", status: "Planned", icon: "rupee" },
       { id: "voice", title: "Voice assistant appointments", desc: "Patients book and change appointments by talking, in their own language.", status: "Planned", icon: "wave" },
@@ -1820,6 +1820,250 @@
       margin-top: 28px;
       color: var(--faint);
       font-size: .95rem
+    }
+
+    /* Plans: hospital types + plan modal */
+    .plans {
+      grid-template-columns: repeat(4, 1fr);
+      min-height: 0
+    }
+
+    @media (max-width:1099px) {
+      .plans {
+        grid-template-columns: repeat(2, 1fr)
+      }
+    }
+
+    @media (max-width:640px) {
+      .plans {
+        grid-template-columns: 1fr
+      }
+    }
+
+    .plan .ptag {
+      margin-top: 14px;
+      font-size: .95rem;
+      font-weight: 600
+    }
+
+    .plan .from {
+      margin-top: auto;
+      padding-top: 22px;
+      color: var(--muted);
+      font-size: .93rem
+    }
+
+    .plan .from strong {
+      display: block;
+      margin-top: 2px;
+      font-size: 1.55rem;
+      line-height: 1.15;
+      letter-spacing: -.02em;
+      color: var(--text);
+      font-variant-numeric: tabular-nums
+    }
+
+    .plan .from strong small {
+      font-size: .9rem;
+      font-weight: 500;
+      color: var(--faint);
+      letter-spacing: 0
+    }
+
+    .plan .btn {
+      margin-top: 18px
+    }
+
+    .price-note {
+      text-align: center;
+      margin-top: 24px;
+      color: var(--muted);
+      font-size: .93rem
+    }
+
+    .pm-back {
+      position: fixed;
+      inset: 0;
+      z-index: 1100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(8, 17, 31, .6)
+    }
+
+    .pm-back[hidden] {
+      display: none
+    }
+
+    .pm {
+      position: relative;
+      width: 100%;
+      max-width: 1180px;
+      max-height: calc(100vh - 32px);
+      max-height: calc(100dvh - 32px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      box-shadow: var(--shadow-3);
+      padding: 28px 24px 24px
+    }
+
+    .pm:focus {
+      outline: none
+    }
+
+    .pm.sm {
+      max-width: 940px
+    }
+
+    .pm-x {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 44px;
+      height: 44px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 1.5rem;
+      line-height: 1;
+      cursor: pointer
+    }
+
+    .pm-x:hover {
+      border-color: var(--brand)
+    }
+
+    .pm h3 {
+      font-size: 1.4rem;
+      padding-right: 52px
+    }
+
+    .pm-size {
+      color: var(--muted);
+      margin-top: 4px;
+      padding-right: 52px
+    }
+
+    .pm-grid {
+      display: grid;
+      gap: 16px;
+      margin-top: 22px;
+      grid-template-columns: 1fr
+    }
+
+    @media (min-width:640px) {
+      .pm-grid {
+        grid-template-columns: repeat(2, 1fr)
+      }
+    }
+
+    @media (min-width:1000px) {
+      .pm-grid {
+        grid-template-columns: repeat(var(--cols, 3), 1fr)
+      }
+    }
+
+    .pm-tier {
+      display: flex;
+      flex-direction: column;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 22px 18px;
+      box-shadow: var(--shadow-1)
+    }
+
+    .pm-tier h4 {
+      font-size: 1.1rem
+    }
+
+    .pm-pr {
+      margin-top: 14px;
+      display: grid;
+      gap: 10px
+    }
+
+    .pm-pr div {
+      display: flex;
+      flex-direction: column
+    }
+
+    .pm-pr span {
+      font-size: .8rem;
+      font-weight: 650;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .05em
+    }
+
+    .pm-pr b {
+      font-size: 1.5rem;
+      line-height: 1.15;
+      letter-spacing: -.02em;
+      font-variant-numeric: tabular-nums
+    }
+
+    .pm-pr div+div b {
+      font-size: 1.2rem
+    }
+
+    .pm-tier ul {
+      display: grid;
+      gap: 9px;
+      margin: 18px 0;
+      flex: 1;
+      align-content: start;
+      font-size: .9rem
+    }
+
+    .pm-tier li {
+      display: flex;
+      gap: 9px;
+      align-items: flex-start
+    }
+
+    .pm-tier li .ic {
+      flex: none;
+      color: var(--brand);
+      margin-top: 3px;
+      width: 1.05em;
+      height: 1.05em
+    }
+
+    .pm-tier li.ev {
+      font-weight: 650
+    }
+
+    .soon-tag {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 8px;
+      border-radius: 999px;
+      background: var(--amber-bg);
+      color: var(--amber-fg);
+      font-size: .7rem;
+      font-weight: 800;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      white-space: nowrap
+    }
+
+    .pm-note {
+      margin-top: 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: .9rem
+    }
+
+    @media (min-width:960px) {
+      #entForm .fg {
+        grid-template-columns: repeat(2, minmax(0, 1fr))
+      }
     }
 
     /* Roadmap */
@@ -3740,7 +3984,7 @@
                 <li><svg class="ic" aria-hidden="true">
                     <use href="#i-check" />
                   </svg>Speak in your own language, mixed or not. The AI drafts the note in many Indian languages <span
-                    class="gtag">Growth</span></li>
+                    class="gtag">AI scribe plans</span></li>
                 <li><svg class="ic" aria-hidden="true">
                     <use href="#i-check" />
                   </svg>You review and confirm. The AI never finalises anything</li>
@@ -3769,10 +4013,10 @@
                   </svg>Vitals show up in the doctor's queue</li>
                 <li><svg class="ic" aria-hidden="true">
                     <use href="#i-check" />
-                  </svg>Nursing notes for admitted patients <span class="gtag">Growth</span></li>
+                  </svg>Nursing notes for admitted patients <span class="gtag">Nursing Home and above</span></li>
                 <li><svg class="ic" aria-hidden="true">
                     <use href="#i-check" />
-                  </svg>Medicine orders for admitted patients <span class="gtag">Growth</span></li>
+                  </svg>Medicine orders for admitted patients <span class="gtag">Nursing Home and above</span></li>
                 <li><svg class="ic" aria-hidden="true">
                     <use href="#i-check" />
                   </svg>Attendance recorded in the same system</li>
@@ -3842,13 +4086,13 @@
                   </svg>Staff attendance</li>
                 <li><svg class="ic" aria-hidden="true">
                     <use href="#i-check" />
-                  </svg>Beds, wards, admissions and discharge <span class="gtag">Growth</span></li>
+                  </svg>Beds, wards, admissions and discharge <span class="gtag">Nursing Home and above</span></li>
                 <li><svg class="ic" aria-hidden="true">
                     <use href="#i-check" />
-                  </svg>Live bill for admitted patients <span class="gtag">Growth</span></li>
+                  </svg>Live bill for admitted patients <span class="gtag">Nursing Home and above</span></li>
                 <li><svg class="ic" aria-hidden="true">
                     <use href="#i-check" />
-                  </svg>Staff chat <span class="gtag">Growth</span></li>
+                  </svg>Staff chat <span class="gtag">Nursing Home and above</span></li>
               </ul>
               <p class="replaces"><strong>Replaces:</strong> guessing who did what, and attendance on paper.</p>
             </div>
@@ -3876,7 +4120,7 @@
         <div class="reveal">
           <span class="eyebrow"><svg class="ic" aria-hidden="true">
               <use href="#i-sparkle" />
-            </svg>AI scribe · Growth plan and above</span>
+            </svg>AI scribe · Dictation and full-recording plans</span>
           <h2 id="h-ai">Your doctors talk. The note writes itself.</h2>
           <p class="lead" style="margin-top:18px">Doctors speak naturally in their own language, mixed or not.
             ScribeKare
@@ -4023,7 +4267,7 @@
                 <use href="#i-tag" />
               </svg></div>
             <h3>Plans for every size</h3>
-            <p>Four plans, from a small clinic to a large hospital. Contact us and we will recommend the right one.
+            <p>Plans by hospital type, from a single-doctor clinic to a large hospital group. Contact us and we will recommend the right one.
             </p>
           </div>
           <div class="fc reveal">
@@ -4169,11 +4413,58 @@
       <div class="wrap">
         <div class="sec-head reveal">
           <span class="eyebrow">Plans</span>
-          <h2 id="h-plans">Plans for every hospital</h2>
-          <p>Pick a plan that fits your hospital today. Contact us for pricing, and talk to us about moving up when you grow.</p>
+          <h2 id="h-plans">Simple, flat yearly pricing</h2>
+          <p>Pick the hospital type that fits you, then choose a plan.</p>
         </div>
         <div class="plans" id="plansGrid" aria-live="polite"></div>
-        <p class="plans-foot">For pricing, or if you are not sure which plan fits: <a href="#contact">talk to us</a>.</p>
+        <p class="price-note" id="priceNote"></p>
+        <p class="plans-foot">Not sure which plan fits? <a href="#contact">Talk to us</a>.</p>
+        <div class="pm-back" id="entModal" hidden>
+          <div class="pm sm" id="entBox" role="dialog" aria-modal="true" aria-labelledby="entTitle" tabindex="-1">
+            <button class="pm-x" type="button" aria-label="Close" data-ent-close>&times;</button>
+            <h3 id="entTitle">Tell us your requirements</h3>
+            <p class="pm-size">Pricing is set around your needs. Tell us about your organisation and we will get back to you.</p>
+            <form id="entForm" novalidate style="margin-top:20px">
+              <div id="entBody">
+                <p class="sub">Fields marked <i style="color:var(--bad);font-style:normal">*</i> are required.</p>
+                <div class="fg">
+                  <div class="fld"><label for="e-org">Organisation name <i>*</i></label><input id="e-org" autocomplete="organization" maxlength="150" required /></div>
+                  <div class="fld"><label for="e-name">Your name <i>*</i></label><input id="e-name" autocomplete="name" maxlength="100" required /></div>
+                  <div class="fld"><label for="e-phone">Phone number <i>*</i></label>
+                    <div class="ph"><span aria-hidden="true">+91</span><input id="e-phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile number" required style="flex:1" /></div>
+                  </div>
+                  <div class="fld"><label for="e-email">Email <i>*</i></label><input id="e-email" type="email" autocomplete="email" maxlength="150" required /></div>
+                  <div class="fld"><label for="e-state">State <i>*</i></label><input id="e-state" autocomplete="address-level1" maxlength="80" required /></div>
+                  <div class="fld"><label for="e-city">City <i>*</i></label><input id="e-city" autocomplete="address-level2" maxlength="80" required /></div>
+                  <div class="fld"><label for="e-branches">Number of hospitals or branches <span>(optional)</span></label><input id="e-branches" inputmode="numeric" maxlength="5" /></div>
+                  <div class="fld"><label for="e-doctors">Approximate number of doctors <span>(optional)</span></label><input id="e-doctors" inputmode="numeric" maxlength="5" /></div>
+                  <div class="fld full"><label for="e-lang">Most commonly used language <i>*</i></label><input id="e-lang" maxlength="40" placeholder="For example, Hindi" required /></div>
+                  <div class="fld full"><label for="e-req">Requirements <span>(optional)</span></label><textarea id="e-req" maxlength="800" placeholder="What do you need from ScribeKare?"></textarea></div>
+                </div>
+                <div class="f-err" id="entErr" role="alert" aria-live="assertive"></div>
+                <button class="btn btn-primary btn-lg btn-block" type="submit" id="entBtn">Send. We'll reach out</button>
+                <p class="f-fine">We use these details only to contact you about ScribeKare. See our <a href="privacy.html">Privacy Policy</a>.</p>
+              </div>
+              <div class="f-ok" id="entOk" role="status" tabindex="-1" hidden>
+                <div class="fi"><svg class="ic" aria-hidden="true" style="width:1.8em;height:1.8em">
+                    <use href="#i-check" />
+                  </svg></div>
+                <h3 style="padding:0">Thanks. Our team will reach out shortly.</h3>
+                <p class="sub" style="margin-top:8px">We have received your details.</p>
+                <button class="btn btn-ghost" type="button" data-ent-close style="margin-top:18px">Close</button>
+              </div>
+            </form>
+          </div>
+        </div>
+        <div class="pm-back" id="planModal" hidden>
+          <div class="pm" id="pmBox" role="dialog" aria-modal="true" aria-labelledby="pmTitle" tabindex="-1">
+            <button class="pm-x" type="button" id="pmClose" aria-label="Close">&times;</button>
+            <h3 id="pmTitle"></h3>
+            <p class="pm-size" id="pmSize"></p>
+            <div class="pm-grid" id="pmGrid"></div>
+            <p class="pm-note" id="pmNote"></p>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -4203,7 +4494,7 @@
               <ol class="rm-tl">
                 <li class="rm-s" data-s="1"><i>1</i>Several hospitals</li>
                 <li class="rm-s" data-s="2"><i>2</i>One group view</li>
-                <li class="rm-s" data-s="3"><i>3</i>Plans for your size</li>
+                <li class="rm-s" data-s="3"><i>3</i>Enterprise on demand</li>
               </ol>
               <div class="rm-vis">
                 <div class="rm-row rm-s" data-s="1"><span>Branch A</span>
@@ -4220,8 +4511,8 @@
                   </svg>One view across your hospital group</div>
               </div>
               <div class="rm-vis2 rm-s" data-s="3">
-                <div class="rm-vis"><b>Scale</b><small>For hospital groups</small></div>
-                <div class="rm-vis"><b>Enterprise</b><small>For large organisations. Setup by our team</small></div>
+                <div class="rm-vis"><b>Enterprise</b><small>For hospital groups and large organisations</small></div>
+                <div class="rm-vis"><b>Setup by our team</b><small>Priced around your needs</small></div>
               </div>
             </div>
 
@@ -4390,7 +4681,7 @@
             <summary>How do we get started?</summary>
             <div class="ans">Your hospital admin creates staff accounts for each role. You then load your tests and
               medicines from ready-made master lists: tick what you offer and type your prices, or upload a small Excel
-              file. Setup by our team is part of the Enterprise plan, which is coming soon.</div>
+              file. Setup by our team is included in the Hospitals plans, and for Enterprise we plan it around your needs.</div>
           </details>
           <details>
             <summary>Is our data safe?</summary>
@@ -4400,9 +4691,11 @@
           </details>
           <details>
             <summary>Which plan should we choose?</summary>
-            <div class="ans">Foundation covers OPD, lab, pharmacy, billing, online appointments and the patient portal.
-              Growth adds admissions and ward management, the AI scribe and staff chat. Tell us about your hospital in
-              the contact form and we will suggest one.</div>
+            <div class="ans">Clinic is for one doctor with a receptionist and compounder. Nursing Home is for up to 3
+              doctors and adds admissions, wards and staff chat. Hospitals is for 4 to 6 doctors and about 250 patients
+              a day. Enterprise is for hospital groups and large organisations, priced on demand. Clinic, Nursing Home
+              and Hospitals each have plans with or without the AI scribe. Tell us about your hospital in the contact
+              form and we will suggest one.</div>
           </details>
           <details>
             <summary>Which languages does it support?</summary>
@@ -4413,7 +4706,7 @@
             <summary>How does the AI scribe work?</summary>
             <div class="ans">The doctor speaks during the consultation. The system drafts the note and a prescription.
               The doctor reviews, edits and confirms. The AI never finalises anything on its own. It is available on the
-              Growth plan and above.</div>
+              Dictation, Consultation and Full Recording plans.</div>
           </details>
           <details>
             <summary>Can we switch plans later?</summary>
@@ -4474,7 +4767,6 @@
                 <div class="fld"><label for="f-tier">Plan you are interested in</label><select id="f-tier" name="tier">
                     <option value="">Not sure yet</option>
                   </select></div>
-                <input type="hidden" id="f-period" name="period" value="yearly" />
                 <div class="fld full"><label for="f-msg">Anything else? <span>(optional)</span></label><textarea
                     id="f-msg" name="msg" maxlength="900"
                     placeholder="Number of doctors, consultations a month, timeline, questions"></textarea></div>
@@ -4564,7 +4856,7 @@
 
   <script src="../config.js"></script>
   <script src="../js/brand.js"></script>
-  <script src="../js/tier-catalog.js"></script>
+  <script src="../js/pricing-catalog.js"></script>
   <script src="/js/update-check.js"></script>
   <script>
     (function () {
@@ -4636,42 +4928,100 @@
       initTabs($('#roleTabs'), function (p, on) { p.hidden = !on; });
       initTabs($('.mock-tabs'), function (p, on) { p.classList.toggle('off', !on); if (on) p.removeAttribute('inert'); else p.setAttribute('inert', ''); });
 
-      // Plans, rendered from tier-catalog.js (single source of truth). Pilot plans are never shown.
-      var PUBLIC = ['foundation', 'growth', 'scale', 'enterprise'];
+      // Plans: hospital-type cards + plan modal, rendered from pricing-catalog.js (marketing pricing only)
+      var PR = window.PRICING || { hospitalTypes: [], PRICE_NOTE: '' };
       var grid = $('#plansGrid'), tierSel = $('#f-tier');
-      var catalog = (typeof TIER_CATALOG !== 'undefined' && Array.isArray(TIER_CATALOG)) ? TIER_CATALOG.filter(function (t) { return PUBLIC.indexOf(t.key) !== -1; }) : [];
-      if (!catalog.length) {
-        grid.appendChild(el('p', 'plans-foot', 'Plans are shown here shortly. Please contact us for pricing.'));
-      }
-      catalog.forEach(function (t) {
-        var isScale = t.key === 'scale', isEnt = t.key === 'enterprise', isPop = t.key === 'growth', isSoon = isScale || isEnt;
-        var card = el('article', 'plan reveal' + (isPop ? ' pop' : '') + (isSoon ? ' soon' : ''));
-        if (isPop) card.appendChild(el('span', 'pb', 'Most popular'));
-        if (isSoon) card.appendChild(el('span', 'pb s', 'Coming soon'));
-        card.appendChild(el('h3', '', t.label));
-        card.appendChild(el('p', 'scope', t.scope));
-        if (isSoon) { var price = el('div', 'price t'); price.textContent = 'Coming soon'; card.appendChild(price); }
-        var ul = el('ul');
-        (t.features || []).forEach(function (f) {
-          var li = el('li'); li.appendChild(icon('check')); li.appendChild(el('span', '', f)); ul.appendChild(li);
-        });
-        card.appendChild(ul);
-        var cta;
-        if (isSoon) { cta = el('span', 'btn btn-ghost btn-block', 'Coming soon'); cta.setAttribute('aria-disabled', 'true'); }
+      var pnote = $('#priceNote'); if (pnote) pnote.textContent = PR.PRICE_NOTE || '';
+      if (!PR.hospitalTypes.length) grid.appendChild(el('p', 'plans-foot', 'Plans are shown here shortly. Please contact us for pricing.'));
+
+      PR.hospitalTypes.forEach(function (h) {
+        var ent = h.key === 'enterprise';
+        var card = el('article', 'plan reveal');
+        card.appendChild(el('h3', '', h.label));
+        card.appendChild(el('p', 'scope', h.size));
+        card.appendChild(el('p', 'ptag', h.tagline));
+        var from = el('p', 'from');
+        if (ent) { from.appendChild(el('strong', '', 'Price on demand')); }
         else {
-          cta = el('button', 'btn ' + (isPop ? 'btn-primary' : 'btn-ghost') + ' btn-block', 'Contact us for pricing');
-          cta.type = 'button'; cta.setAttribute('data-tier', t.key); cta.setAttribute('data-period', 'yearly');
+          var low = PR.lowestYear1(h);
+          from.appendChild(document.createTextNode('Plans from'));
+          var st = el('strong', '', PR.priceText(low)); st.appendChild(el('small', '', ' a year')); from.appendChild(st);
         }
+        card.appendChild(from);
+        var cta = el('button', 'btn ' + (ent ? 'btn-ghost' : 'btn-primary') + ' btn-block', ent ? 'Tell us your needs' : 'Select');
+        cta.type = 'button'; cta.setAttribute('data-type', h.key);
         card.appendChild(cta);
         grid.appendChild(card);
-        var o = el('option', '', t.label + (isSoon ? ' (coming soon)' : '')); o.value = t.key; if (isSoon) o.disabled = true; tierSel.appendChild(o);
       });
-      grid.addEventListener('click', function (e) {
-        var b = e.target.closest('[data-tier]'); if (!b) return;
-        tierSel.value = b.getAttribute('data-tier');
-        $('#f-period').value = b.getAttribute('data-period') || 'yearly'; updateBp();
+
+      // Contact form select: grouped by hospital type (values are requested_tier keys)
+      PR.hospitalTypes.forEach(function (h) {
+        if (!h.tiers.length) return;
+        var og = document.createElement('optgroup'); og.label = h.label;
+        h.tiers.forEach(function (t) { var o = el('option', '', h.label + ': ' + t.label); o.value = t.key; og.appendChild(o); });
+        tierSel.appendChild(og);
+      });
+      var entOpt = el('option', '', 'Enterprise (on demand)'); entOpt.value = 'enterprise'; tierSel.appendChild(entOpt);
+
+      var pmBack = $('#planModal'), pmBox = $('#pmBox'), entBack = $('#entModal'), entBox = $('#entBox'), mActive = null, pmOpener = null, pmPrevOverflow = '';
+      function goContact() {
         var c = $('#contact'); c.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
         setTimeout(function () { $('#f-hospital').focus({ preventScroll: true }); }, reduce ? 0 : 600);
+      }
+      function pmClose(skipFocus) {
+        if (!mActive) return;
+        mActive.back.hidden = true; mActive = null; document.body.style.overflow = pmPrevOverflow;
+        if (!skipFocus && pmOpener) pmOpener.focus();
+        pmOpener = null;
+      }
+      function mOpen(back, box, opener) {
+        pmOpener = opener; pmPrevOverflow = document.body.style.overflow; document.body.style.overflow = 'hidden';
+        mActive = { back: back, box: box }; back.hidden = false; box.scrollTop = 0; box.focus();
+      }
+      function pmOpen(h, opener) {
+        $('#pmTitle').textContent = h.label; $('#pmSize').textContent = h.size;
+        var g = $('#pmGrid'); g.textContent = ''; g.style.setProperty('--cols', h.tiers.length);
+        h.tiers.forEach(function (t) {
+          var c = el('article', 'pm-tier'); c.appendChild(el('h4', '', t.label));
+          var pr = el('div', 'pm-pr');
+          [['Year 1', t.year1], ['Year 2 onwards', t.year2]].forEach(function (r) {
+            var d = el('div'); d.appendChild(el('span', '', r[0])); d.appendChild(el('b', '', PR.priceText(r[1]))); pr.appendChild(d);
+          });
+          c.appendChild(pr);
+          var ul = el('ul');
+          t.includes.forEach(function (i) {
+            var li = el('li', /^Everything in/.test(i.t) ? 'ev' : ''); li.appendChild(icon('check'));
+            var sp = el('span', '', i.t); if (i.soon) sp.appendChild(el('span', 'soon-tag', 'Coming soon')); li.appendChild(sp); ul.appendChild(li);
+          });
+          c.appendChild(ul);
+          var b = el('button', 'btn btn-ghost btn-block', t.year1 == null ? 'Ask for a quote' : 'Choose this plan');
+          b.type = 'button'; b.setAttribute('data-tier', t.key); c.appendChild(b); g.appendChild(c);
+        });
+        $('#pmNote').textContent = PR.PRICE_NOTE || '';
+        mOpen(pmBack, pmBox, opener);
+      }
+      grid.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-type]'); if (!b) return;
+        var h = PR.hospitalTypes.filter(function (x) { return x.key === b.getAttribute('data-type'); })[0]; if (!h) return;
+        if (h.key === 'enterprise') { entReset(); mOpen(entBack, entBox, b); return; }
+        pmOpen(h, b);
+      });
+      pmBack.addEventListener('click', function (e) {
+        if (e.target === pmBack || e.target.closest('#pmClose')) { pmClose(); return; }
+        var b = e.target.closest('[data-tier]'); if (!b) return;
+        tierSel.value = b.getAttribute('data-tier'); pmClose(true); goContact();
+      });
+      document.addEventListener('keydown', function (e) {
+        if (!mActive) return;
+        if (e.key === 'Escape') { e.preventDefault(); pmClose(); return; }
+        if (e.key !== 'Tab') return;
+        var box = mActive.box;
+        var f = $$('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])', box).filter(function (x) { return !x.disabled && !x.closest('[hidden]'); });
+        if (!f.length) return;
+        var first = f[0], last = f[f.length - 1], cur = document.activeElement;
+        if (e.shiftKey && (cur === first || cur === box)) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && cur === last) { e.preventDefault(); first.focus(); }
+        else if (!box.contains(cur)) { e.preventDefault(); first.focus(); }
       });
 
       // Roadmap: interactive previews
@@ -4729,24 +5079,6 @@
         }
       }
 
-      // Billing note: green = what yearly gives, grey = what monthly does not give (from tier-catalog.js)
-      var bpNote = $('#bpNote');
-      function updateBp() {
-        if (!bpNote) return;
-        var live = catalog.filter(function (t) { return t.key !== 'scale' && t.key !== 'enterprise' && (t.yearlyPerks || t.yearlyBenefit); });
-        var picked = live.filter(function (t) { return t.key === tierSel.value; });
-        var list = picked.length ? picked : live, perks = [];
-        list.forEach(function (t) { (t.yearlyPerks || [t.yearlyBenefit]).forEach(function (p) { perks.push(picked.length ? p : t.label + ': ' + p); }); });
-        var yearly = $('#f-period').value !== 'monthly';
-        bpNote.textContent = '';
-        bpNote.className = 'bp-note ' + (yearly ? 'good' : 'grey');
-        if (!perks.length) { bpNote.hidden = true; return; }
-        bpNote.hidden = false;
-        bpNote.appendChild(el('strong', '', yearly ? 'With yearly billing you get:' : 'With monthly billing you do not get:'));
-        var ul = el('ul'); perks.forEach(function (p) { ul.appendChild(el('li', '', p)); }); bpNote.appendChild(ul);
-      }
-      $('#f-period').addEventListener('change', updateBp); tierSel.addEventListener('change', updateBp); updateBp();
-
       // Optional contact links
       var cl = $('#contactLinks');
       if (typeof CONTACT !== 'undefined') {
@@ -4758,34 +5090,69 @@
       var form = $('#inqForm'), err = $('#inqErr'), btn = $('#inqBtn');
       $('#f-phone').addEventListener('input', function (e) { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10); });
       function val(id) { return $('#' + id).value.trim(); }
-      form.addEventListener('submit', function (e) {
-        e.preventDefault();
-        $$('input', form).forEach(function (i) { i.removeAttribute('aria-invalid'); });
-        var req = ['f-hospital', 'f-name', 'f-phone', 'f-email', 'f-state', 'f-city', 'f-lang'];
+      function checkContact(ids, errEl, scope) {
+        $$('input', scope).forEach(function (i) { i.removeAttribute('aria-invalid'); });
+        var req = [ids.org, ids.name, ids.phone, ids.email, ids.state, ids.city, ids.lang];
         var bad = req.filter(function (id) { return !val(id); });
-        if (bad.length) { bad.forEach(function (id) { $('#' + id).setAttribute('aria-invalid', 'true'); }); err.textContent = 'Please fill in all required fields.'; $('#' + bad[0]).focus(); return; }
-        if (val('f-phone').length !== 10) { $('#f-phone').setAttribute('aria-invalid', 'true'); err.textContent = 'Phone number must be exactly 10 digits.'; $('#f-phone').focus(); return; }
-        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(val('f-email'))) { $('#f-email').setAttribute('aria-invalid', 'true'); err.textContent = 'Please enter a valid email address.'; $('#f-email').focus(); return; }
-        var tier = $('#f-tier').value;
-        var note = tier ? '[Demo request] ' : '[Demo request. Plan not decided] ';
-        var msg = (note + val('f-msg')).trim().slice(0, 1000);
-        btn.disabled = true; btn.textContent = 'Sending…'; err.textContent = '';
-        fetch(LP_API_BASE + '/plan-inquiries', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            requested_tier: tier || 'foundation', billing_period: $('#f-period').value,
-            hospital_name: val('f-hospital'), contact_name: val('f-name'), contact_phone: '+91' + val('f-phone'),
-            contact_email: val('f-email'), state: val('f-state'), city: val('f-city'),
-            preferred_language: val('f-lang'), message: msg
-          })
+        if (bad.length) { bad.forEach(function (id) { $('#' + id).setAttribute('aria-invalid', 'true'); }); errEl.textContent = 'Please fill in all required fields.'; $('#' + bad[0]).focus(); return false; }
+        if (val(ids.phone).length !== 10) { $('#' + ids.phone).setAttribute('aria-invalid', 'true'); errEl.textContent = 'Phone number must be exactly 10 digits.'; $('#' + ids.phone).focus(); return false; }
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(val(ids.email))) { $('#' + ids.email).setAttribute('aria-invalid', 'true'); errEl.textContent = 'Please enter a valid email address.'; $('#' + ids.email).focus(); return false; }
+        return true;
+      }
+      function sendInquiry(payload) {
+        return fetch(LP_API_BASE + '/plan-inquiries', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
         }).then(function (res) {
-          if (res.ok) { $('#inqBody').hidden = true; var ok = $('#inqOk'); ok.hidden = false; ok.focus(); return; }
+          if (res.ok) return;
           if (res.status === 429) throw new Error('Too many requests from this device. Please try again in a while.');
           return res.json().catch(function () { return {}; }).then(function (d) {
             throw new Error(typeof d.detail === 'string' ? d.detail : 'Something went wrong. Please try again.');
           });
-        }).catch(function (x) { err.textContent = x.message || 'Something went wrong. Please try again.'; })
+        });
+      }
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (!checkContact({ org: 'f-hospital', name: 'f-name', phone: 'f-phone', email: 'f-email', state: 'f-state', city: 'f-city', lang: 'f-lang' }, err, form)) return;
+        var tier = $('#f-tier').value;
+        var note = tier ? '[Demo request] ' : '[Demo request. Plan not decided] ';
+        var msg = (note + val('f-msg')).trim().slice(0, 1000);
+        btn.disabled = true; btn.textContent = 'Sending…'; err.textContent = '';
+        sendInquiry({
+          requested_tier: tier || 'foundation', billing_period: 'yearly',
+          hospital_name: val('f-hospital'), contact_name: val('f-name'), contact_phone: '+91' + val('f-phone'),
+          contact_email: val('f-email'), state: val('f-state'), city: val('f-city'),
+          preferred_language: val('f-lang'), message: msg
+        }).then(function () { $('#inqBody').hidden = true; var ok = $('#inqOk'); ok.hidden = false; ok.focus(); })
+          .catch(function (x) { err.textContent = x.message || 'Something went wrong. Please try again.'; })
           .then(function () { btn.disabled = false; btn.textContent = "Send. We'll reach out"; });
+      });
+
+      // Enterprise modal: same endpoint, validation, error display and success state as the form above
+      var entForm = $('#entForm'), entErr = $('#entErr'), entBtn = $('#entBtn'), entBody = $('#entBody'), entOk = $('#entOk');
+      $('#e-phone').addEventListener('input', function (e) { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10); });
+      ['e-branches', 'e-doctors'].forEach(function (id) { $('#' + id).addEventListener('input', function (e) { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 5); }); });
+      function entReset() {
+        if (!entOk.hidden) entForm.reset();
+        entBody.hidden = false; entOk.hidden = true; entErr.textContent = '';
+        $$('input', entForm).forEach(function (i) { i.removeAttribute('aria-invalid'); });
+      }
+      entBack.addEventListener('click', function (e) {
+        if (e.target === entBack || e.target.closest('[data-ent-close]')) pmClose();
+      });
+      entForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (!checkContact({ org: 'e-org', name: 'e-name', phone: 'e-phone', email: 'e-email', state: 'e-state', city: 'e-city', lang: 'e-lang' }, entErr, entForm)) return;
+        var head = '[Enterprise requirements] Branches: ' + (val('e-branches') || 'not given') + '. Doctors: ' + (val('e-doctors') || 'not given') + '. Requirements: ';
+        var msg = (head + val('e-req')).trim().slice(0, 1000);
+        entBtn.disabled = true; entBtn.textContent = 'Sending…'; entErr.textContent = '';
+        sendInquiry({
+          requested_tier: 'enterprise', billing_period: 'yearly',
+          hospital_name: val('e-org'), contact_name: val('e-name'), contact_phone: '+91' + val('e-phone'),
+          contact_email: val('e-email'), state: val('e-state'), city: val('e-city'),
+          preferred_language: val('e-lang'), message: msg
+        }).then(function () { entBody.hidden = true; entOk.hidden = false; entOk.focus(); })
+          .catch(function (x) { entErr.textContent = x.message || 'Something went wrong. Please try again.'; })
+          .then(function () { entBtn.disabled = false; entBtn.textContent = 'Send. We\'ll reach out'; });
       });
 
       // Year, reveal, lazy animations
