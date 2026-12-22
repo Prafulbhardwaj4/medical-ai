@@ -2,6 +2,10 @@
   "framework": null,
   "buildCommand": "node scripts/stamp-version.js",
   "outputDirectory": ".",
+  "redirects": [
+    { "source": "/terms", "destination": "/pages/terms", "permanent": false },
+    { "source": "/privacy", "destination": "/pages/privacy", "permanent": false }
+  ],
   "rewrites": [
     {
       "source": "/",
