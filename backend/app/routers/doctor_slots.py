@@ -15,7 +15,7 @@ from app.utils.timezone import now_ist_naive
 
 router = APIRouter(prefix="/doctor-slots", tags=["doctor-slots"])
 
-MANAGER_ROLES = {UserRole.admin, UserRole.sub_admin, UserRole.super_admin, UserRole.receptionist}
+MANAGER_ROLES = {UserRole.admin, UserRole.super_admin, UserRole.receptionist}
 REGEN_WINDOW_DAYS = 60
 
 

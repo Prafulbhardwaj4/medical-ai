@@ -126,7 +126,7 @@ def test_inactive_hospital_rejected_with_plain_message(p9db):
     p9db.commit()
     with pytest.raises(HTTPException) as e:
         get_current_doctor(creds, p9db)
-    assert e.value.status_code == 401 and "deactivated" in e.value.detail
+    assert e.value.status_code == 401 and e.value.detail == "Could not validate credentials"
 
 
 def test_token_older_than_password_change_rejected(p9db):

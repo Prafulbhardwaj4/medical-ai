@@ -24,17 +24,17 @@ NEAR_EXPIRY_DAYS = 30  # named constant so the near-expiry cutoff is easy to adj
 
 
 def require_admin(current_doctor: Doctor):
-    if current_doctor.role.value not in ["admin", "sub_admin"]:
+    if current_doctor.role.value not in ["admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
 
 def require_admin_or_pharmacy(current_doctor: Doctor):
     # Pharmacy staff run the catalog day to day: they can create and edit medicines
     # (price, GST, pack size, brands, NPPA ceiling...) and manage stock. Two things are
-    # reserved for admin / sub-admin: DEACTIVATING a medicine (require_admin, below) and
+    # reserved for admin: DEACTIVATING a medicine (require_admin, below) and
     # CHANGING a medicine's drug schedule (update_medicine) - lowering Schedule X/H1 to OTC
     # would silently remove controlled-drug protections.
-    if current_doctor.role.value not in ["admin", "sub_admin", "pharmacy"]:
+    if current_doctor.role.value not in ["admin", "pharmacy"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
 
@@ -347,7 +347,7 @@ def update_medicine(
     if not (payload.generic_name or "").strip():
         raise HTTPException(status_code=400, detail="Generic name is required")
 
-    if schedule != (medicine.schedule or "otc") and current_doctor.role.value not in ("admin", "sub_admin"):
+    if schedule != (medicine.schedule or "otc") and current_doctor.role.value not in ("admin",):
         raise HTTPException(status_code=403, detail="Only an admin can change a medicine's drug schedule. Ask your hospital admin.")
 
     _audited_fields = ["generic_name", "brand_names", "category", "dosage_forms", "strength", "schedule",

@@ -19,7 +19,7 @@ router = APIRouter(prefix="/admin/tests", tags=["tests"])
 
 
 def require_admin(current_doctor: Doctor):
-    if current_doctor.role.value not in ["admin", "sub_admin"]:
+    if current_doctor.role.value not in ["admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
 

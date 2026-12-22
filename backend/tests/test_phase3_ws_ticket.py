@@ -13,6 +13,10 @@ from app.utils.auth import get_current_doctor, now_ist_naive
 from app.models.hospital import Hospital
 from app.models.doctor import Doctor, UserRole
 from app.models.patient import Patient
+from app.models.plan import Plan
+from app.utils import credit_engine as ce
+from datetime import timedelta
+from plan_helpers import plan_kwargs
 
 
 @pytest.fixture()
@@ -51,9 +55,12 @@ def env(monkeypatch):
     engine.dispose()
 
 
-def _world(db, tier="scale"):
-    h = Hospital(name="H", hospital_code="HC1", tier=tier, billing_cycle_start=now_ist_naive())
+def _world(db, code="consultation"):
+    now = now_ist_naive()
+    h = Hospital(name="H", hospital_code="HC1", plan_start_date=now, plan_end_date=now + timedelta(days=365),
+                 **plan_kwargs(db, "hospital", code))
     db.add(h); db.flush()
+    ce.grant_plan_credits(db, h, now=now)
     users = {}
     for role in ("doctor", "nurse", "receptionist"):
         d = Doctor(name=role, email=f"{role}@x.in", phone="9", specialization="GP",
@@ -81,7 +88,7 @@ def test_only_doctors_get_a_ticket(env):
 
 def test_ticket_refused_when_scribe_not_allowed(env):
     db, state, client = env
-    h, users, p = _world(db, tier="foundation")
+    h, users, p = _world(db, code="basic")
     state["user_id"] = users["doctor"].id
     res = client.post(f"/consultations/ws-ticket/{p.id}")
     assert res.status_code == 402
@@ -119,12 +126,13 @@ def test_connect_rechecks_credit_and_hospital(env):
     db, state, client = env
     h, users, p = _world(db)
     t = _ticket(client, state, users, p)
-    h.tier = "foundation"
+    orig_plan = h.plan_id
+    h.plan_id = db.query(Plan).filter_by(facility_type="hospital", code="basic").one().id
     db.commit()
     with client.websocket_connect(f"/consultations/ws/transcribe/{p.id}?ticket={t}") as ws:
         msg = ws.receive_json()
-    assert msg["type"] == "blocked" and msg["reason"] == "not_included_in_tier"
-    h.tier = "scale"
+    assert msg["type"] == "blocked" and msg["reason"] == "not_included_in_plan"
+    h.plan_id = orig_plan
     db.commit()
     t2 = _ticket(client, state, users, p)
     h.is_active = False

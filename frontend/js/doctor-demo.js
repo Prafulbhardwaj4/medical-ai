@@ -1,4 +1,4 @@
-// Guided "demo patient" walkthrough for doctor/sub_admin onboarding.
+// Guided "demo patient" walkthrough for doctor onboarding.
 // Spans three real pages (dashboard.html -> patient.html ->
 // consultation.html) with a fake patient that never touches a real API
 // call and is never registered anywhere — the ?demo=1 query param is the
@@ -239,9 +239,9 @@ function runDoctorDemoConsultation() {
     <button class="btn btn-outline btn-sm" onclick="exitDoctorDemo()">Exit Demo</button>`;
   document.querySelector(".steps")?.before(banner);
 
-  const foundation = typeof isFoundationTier === "function" && isFoundationTier();
+  const noScribe = typeof planLacks === "function" && planLacks("scribe_dictation_or_consultation");
 
-  if (foundation) {
+  if (noScribe) {
     document.getElementById("steps").style.display = "none";
     document.getElementById("panel-2-title").textContent = "Consultation Details";
     document.getElementById("panel-2-ai-badge").style.display = "none";
@@ -318,7 +318,7 @@ function _fillDemoReviewPanel() {
 function _runDemoReviewTour(cameFromRecording) {
   const introDescription = cameFromRecording
     ? "ScribeKare just structured the whole consultation from that transcript — vitals, complaint, diagnosis, and medicines, all filled in automatically."
-    : "On the Foundation plan, AI Scribe isn't included, so consultations are entered directly here instead of via recording — same fields, just typed in by hand.";
+    : "On this plan, AI Scribe isn't included, so consultations are entered directly here instead of via recording — same fields, just typed in by hand.";
   const steps = [
     { target_selector: "#vitals-section", placement: "bottom", scrollBlock: "start", device: "both",
       title: "Vitals", description: introDescription },

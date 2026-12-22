@@ -668,7 +668,7 @@
     const doc = getDoctor();
     renderAdminNav('medicine-catalog');
     const _msSuper = !!(doc && doc.role === "super_admin" && Number(new URLSearchParams(window.location.search).get("hospital_id")) > 0);
-    if (!_msSuper && (!doc || !["admin", "sub_admin", "pharmacy"].includes(doc.role))) window.location.href = "dashboard.html";
+    if (!_msSuper && (!doc || !["admin", "pharmacy"].includes(doc.role))) window.location.href = "dashboard.html";
     if (!requireAuth()) throw new Error("Not authenticated");
     fillTopbar();
 
@@ -684,7 +684,7 @@
       document.querySelector('.sidebar').prepend(backLink);
     }
 
-    if (["admin", "sub_admin", "pharmacy"].includes(getDoctor()?.role)) {
+    if (["admin", "pharmacy"].includes(getDoctor()?.role)) {
       document.getElementById('notif-bell-btn').style.display = '';
       loadNotifUnreadCount();
       setInterval(loadNotifUnreadCount, 30000);

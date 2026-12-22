@@ -149,8 +149,6 @@
                     style="background:var(--teal);color:white;border-color:var(--teal)">All</button>
                 <button class="btn btn-outline btn-sm" onclick="setStaffFilter('doctor')"
                     id="sf-doctor">Doctors</button>
-                <button class="btn btn-outline btn-sm" onclick="setStaffFilter('sub_admin')" id="sf-sub_admin">Sub
-                    Admins</button>
                 <button class="btn btn-outline btn-sm" onclick="setStaffFilter('receptionist')"
                     id="sf-receptionist">Receptionists</button>
                 <button class="btn btn-outline btn-sm" onclick="setStaffFilter('nurse')" id="sf-nurse">Nurses</button>
@@ -164,7 +162,7 @@
                 style="display:none;margin-bottom:16px">
                 <option value="all">All Staff</option>
                 <option value="doctor">Doctors</option>
-                <option value="sub_admin">Sub Admins</option>
+            
                 <option value="receptionist">Receptionists</option>
                 <option value="nurse">Nurses</option>
                 <option value="lab">Lab Staff</option>
@@ -200,7 +198,6 @@
                     <select class="form-control" id="hist-role" onchange="onHistRoleChange()">
                         <option value="all">All Staff</option>
                         <option value="doctor">Doctors</option>
-                        <option value="sub_admin">Sub Admins</option>
                         <option value="receptionist">Receptionists</option>
                         <option value="nurse">Nurses</option>
                         <option value="lab">Lab Staff</option>
@@ -235,11 +232,11 @@
     <script>
         const doc = getDoctor();
         renderAdminNav('attendance');
-        if (!doc || !["admin", "sub_admin"].includes(doc.role)) window.location.href = "dashboard.html";
+        if (!doc || !["admin"].includes(doc.role)) window.location.href = "dashboard.html";
         if (!requireAuth()) throw new Error("Not authenticated");
         fillTopbar();
 
-        if (["admin", "sub_admin"].includes(doc?.role)) {
+        if (["admin"].includes(doc?.role)) {
             document.getElementById('notif-bell-btn').style.display = '';
             loadNotifUnreadCount();
             setInterval(loadNotifUnreadCount, 30000);
@@ -335,7 +332,7 @@
         let allStaff = [];
         function setStaffFilter(f) {
             staffFilter = f;
-            ['all', 'doctor', 'sub_admin', 'receptionist', 'nurse', 'lab', 'pharmacy'].forEach(x => {
+            ['all', 'doctor', 'receptionist', 'nurse', 'lab', 'pharmacy'].forEach(x => {
                 const btn = document.getElementById(`sf-${x}`);
                 if (!btn) return;
                 btn.className = x === f ? 'btn btn-sm' : 'btn btn-outline btn-sm';
@@ -353,7 +350,7 @@
         }
         function renderStaffList() {
             const list = staffFilter === 'all' ? allStaff : allStaff.filter(d => d.role === staffFilter);
-            const roleLabels = { doctor: 'Doctor', sub_admin: 'Sub Admin', nurse: 'Nurse', receptionist: 'Receptionist', lab: 'Lab Staff', pharmacy: 'Pharmacist' };
+            const roleLabels = { doctor: 'Doctor', nurse: 'Nurse', receptionist: 'Receptionist', lab: 'Lab Staff', pharmacy: 'Pharmacist' };
             document.getElementById('attendance-list').innerHTML = list.length ? list.map(d => `
           <div class="att-staff-row" style="display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid var(--border);gap:10px;flex-wrap:wrap">
             <div style="min-width:0">

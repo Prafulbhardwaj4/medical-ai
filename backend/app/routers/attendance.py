@@ -42,7 +42,7 @@ def my_leave_today(
     db: Session = Depends(get_db),
     current_doctor: Doctor = Depends(get_current_doctor),
 ):
-    on_leave = current_doctor.role.value in ("doctor", "sub_admin") and _on_leave_today(db, current_doctor.id)
+    on_leave = current_doctor.role.value in ("doctor",) and _on_leave_today(db, current_doctor.id)
     return {"on_leave": on_leave, "message": LEAVE_FIRST_MESSAGE if on_leave else None}
 
 
@@ -135,7 +135,7 @@ def mark_attendance(
     if status not in VALID_STATUSES:
         raise HTTPException(status_code=400, detail=f"status must be one of {', '.join(VALID_STATUSES)}")
 
-    if status == "present" and current_doctor.role.value in ("doctor", "sub_admin") and _on_leave_today(db, current_doctor.id):
+    if status == "present" and current_doctor.role.value in ("doctor",) and _on_leave_today(db, current_doctor.id):
         raise HTTPException(status_code=400, detail=LEAVE_FIRST_MESSAGE)
 
     location = (payload.location or "").strip().lower() or None
@@ -168,7 +168,7 @@ def mark_attendance(
             valid_doctors = {d.id for d in db.query(Doctor.id).filter(
                 Doctor.id.in_(doctor_ids),
                 Doctor.hospital_id == current_doctor.hospital_id,
-                Doctor.role.in_([UserRole.doctor, UserRole.sub_admin])
+                Doctor.role.in_([UserRole.doctor, UserRole.admin])
             ).all()}
             if len(valid_doctors) != len(doctor_ids):
                 raise HTTPException(status_code=404, detail="One or more selected doctors were not found")
@@ -247,12 +247,12 @@ def attendance_today(
     db: Session = Depends(get_db),
     current_doctor: Doctor = Depends(get_current_doctor)
 ):
-    if current_doctor.role.value not in ["admin", "sub_admin", "super_admin", "doctor", "nurse", "assistant", "receptionist", "lab", "pharmacy", "radiology"]:
+    if current_doctor.role.value not in ["admin", "super_admin", "doctor", "nurse", "assistant", "receptionist", "lab", "pharmacy", "radiology"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
     staff = db.query(Doctor).filter(
         Doctor.hospital_id == current_doctor.hospital_id,
-        Doctor.role.in_([UserRole.doctor, UserRole.sub_admin, UserRole.nurse, UserRole.assistant, UserRole.receptionist, UserRole.lab, UserRole.pharmacy, UserRole.radiology]),
+        Doctor.role.in_([UserRole.doctor, UserRole.admin, UserRole.nurse, UserRole.assistant, UserRole.receptionist, UserRole.lab, UserRole.pharmacy, UserRole.radiology]),
         Doctor.is_active == True
     ).all()
 
@@ -309,7 +309,7 @@ def attendance_history(
     db: Session = Depends(get_db),
     current_doctor: Doctor = Depends(get_current_doctor)
 ):
-    if current_doctor.role.value not in ["admin", "sub_admin"]:
+    if current_doctor.role.value not in ["admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
     try:

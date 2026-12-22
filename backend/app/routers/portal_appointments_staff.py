@@ -34,8 +34,8 @@ from app.utils.phone import normalize_phone
 
 router = APIRouter(prefix="/portal-appointments-staff", tags=["portal-appointments-staff"])
 
-_STAFF_ROLES = ["admin", "sub_admin", "receptionist"]
-_APPT_VIEW_ROLES = ["admin", "sub_admin", "receptionist", "doctor", "nurse", "assistant"]
+_STAFF_ROLES = ["admin", "receptionist"]
+_APPT_VIEW_ROLES = ["admin", "receptionist", "doctor", "nurse", "assistant"]
 
 
 def _doctor_on_leave(db, appt) -> bool:
@@ -552,7 +552,7 @@ def new_patient_prefill(
     db: Session = Depends(get_db),
     current_doctor: Doctor = Depends(get_current_doctor)
 ):
-    if current_doctor.role.value not in ["admin", "sub_admin", "receptionist"]:
+    if current_doctor.role.value not in ["admin", "receptionist"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
     appt = db.query(Appointment).filter(

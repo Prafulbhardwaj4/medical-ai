@@ -3,8 +3,7 @@
 # Design decisions (kept here, not in chat):
 # - Read-only. Every endpoint is super_admin only and rate-limited.
 # - Counts, sums and plan mix are computed in SQL (GROUP BY / COUNT / SUM). Per-hospital date maths
-#   (billing cycle, pilot phase) runs only on NARROW column tuples, pre-filtered in SQL to hospitals
-#   that can possibly matter. No ORM Hospital objects are loaded, except the handful of active pilots.
+#   (plan end, trial end) runs only on the few hospitals that can possibly matter, pre-filtered in SQL.
 # - PRIVACY: nothing here selects, returns or searches patient names, phones or clinical data.
 #   HospitalLead.contact_phone belongs to a patient account, so leads are searched by hospital
 #   name / city / state / location only and the phone is never returned.
@@ -13,45 +12,39 @@
 # - All dates are naive IST (same as the database). The frontend formats them as IST.
 # - Links are plain hash routes understood by frontend/js/superadmin-shell.js.
 from datetime import timedelta
-from types import SimpleNamespace
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Query, Request
-from sqlalchemy import and_, func, or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.audit_log import AuditLog
 from app.models.doctor import Doctor
+from app.models.credits import HospitalWallet, TopupRequest
 from app.models.hospital import Hospital
 from app.models.hospital_lead import HospitalLead
+from app.models.plan import Plan
 from app.models.plan_inquiry import PlanInquiry
 from app.models.subscription_payment import SubscriptionPayment
 from app.models.suggestion import Suggestion
-from app.models.superadmin_event import SuperAdminEvent  # noqa: F401  (kept for parity with admin.py imports)
 from app.models.upgrade_request import UpgradeRequest
-from app.utils.ai_scribe_gate import get_ai_scribe_status, has_ai_scribe_at_all
-from app.utils.billing_cycle import (
-    effective_ai_scribe_cap,
-    get_billing_cycle_info,
-    monthly_equivalent_price,
-)
-from app.utils.pilot import PILOT_TIERS, pilot_state
+from app.utils.plan_labels import plan_label
+from app.utils.hospital_status import NOTICE_DAYS, plan_phase
 from app.utils.rate_limit import limiter
 from app.utils.roles import require_super_admin
-from app.utils.timezone import ist_today, now_ist_naive
+from app.utils.timezone import now_ist_naive
 
 router = APIRouter(prefix="/admin/sa", tags=["superadmin-overview"])
 
 # Audit rows a Super Admin may see here. Everything patient-related is deliberately absent.
 _AUDIT_TARGETS = ("hospital", "doctor", "hospital_lead", "upgrade_request", "plan_inquiry")
 
-_RENEW_LOOKAHEAD_DAYS = 7
+_RENEW_LOOKAHEAD_DAYS = NOTICE_DAYS  # plans ending within 15 days
 _SEV_RANK = {"critical": 0, "warning": 1, "info": 2}
 _KIND_RANK = {
-    "pilot_expired": 0, "pilot_deadline": 1, "billing_overdue": 2, "billing_grace": 3,
-    "pilot_grace": 4, "pilot_cap": 5, "scribe_cap": 6, "billing_ending": 7,
-    "deactivated": 8, "scribe_near": 9,
+    "plan_overdue": 0, "plan_grace": 1, "trial_ending": 2, "plan_ending": 3,
+    "credits_low": 4, "topup_request": 5, "deactivated": 6,
 }
 
 
@@ -94,7 +87,6 @@ def sa_overview(
     current_doctor: Doctor = Depends(require_super_admin),
 ):
     now = now_ist_naive()
-    today = ist_today()
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     prev_month_start = (month_start - timedelta(days=1)).replace(day=1)
 
@@ -103,16 +95,16 @@ def sa_overview(
     active_h = db.query(func.count(Hospital.id)).filter(Hospital.is_active == True).scalar() or 0  # noqa: E712
     new_h = db.query(func.count(Hospital.id)).filter(Hospital.created_at >= month_start).scalar() or 0
 
-    plan_mix, mrr = {}, 0
-    mix_rows = (
-        db.query(Hospital.tier, Hospital.billing_period, func.count(Hospital.id))
+    plan_mix = {}
+    for ftype, code, cnt in (
+        db.query(Hospital.facility_type, Plan.code, func.count(Hospital.id))
+        .outerjoin(Plan, Plan.id == Hospital.plan_id)
         .filter(Hospital.is_active == True)  # noqa: E712
-        .group_by(Hospital.tier, Hospital.billing_period)
+        .group_by(Hospital.facility_type, Plan.code)
         .all()
-    )
-    for tier, bp, cnt in mix_rows:
-        plan_mix[tier] = plan_mix.get(tier, 0) + cnt
-        mrr += monthly_equivalent_price(SimpleNamespace(tier=tier, billing_period=bp or "monthly")) * cnt
+    ):
+        key = plan_label(ftype, code)
+        plan_mix[key] = plan_mix.get(key, 0) + cnt
 
     staff_total = db.query(func.count(Doctor.id)).filter(Doctor.hospital_id.isnot(None)).scalar() or 0
     staff_active = (
@@ -133,6 +125,8 @@ def sa_overview(
     coll_month, coll_month_n = _collected(month_start)
     coll_prev, _ = _collected(prev_month_start, month_start)
     coll_total, _ = _collected()
+    coll_year, _ = _collected(now - timedelta(days=365))
+    mrr = round(coll_year / 12.0, 2)  # yearly plans: collected over the last 12 months, spread per month
 
     # ---- Needs attention + renewals + AI usage ----
     items, renewals, scribe_rows = [], [], []
@@ -144,56 +138,34 @@ def sa_overview(
             "link": link or f"#/hospital/{hid}",
         })
 
-    # Paid hospitals whose cycle can end within the look-ahead window (SQL superset, exact maths below).
+    # Paid plans ending within 15 days, or already past their end (grace / overdue).
     la = now + timedelta(days=_RENEW_LOOKAHEAD_DAYS)
-    narrow = (
-        Hospital.id, Hospital.name, Hospital.tier, Hospital.billing_period, Hospital.billing_cycle_start,
-        Hospital.plan_end_date, Hospital.ai_scribe_yearly_allowance, Hospital.ai_scribe_consultations_used,
-    )
-    cycle_rows = (
-        db.query(*narrow)
-        .filter(
-            Hospital.is_active == True,  # noqa: E712
-            Hospital.billing_cycle_start.isnot(None),
-            Hospital.tier.notin_(PILOT_TIERS),
-            or_(
-                and_(Hospital.billing_period == "yearly", Hospital.plan_end_date.isnot(None), Hospital.plan_end_date <= la),
-                and_(Hospital.billing_period == "yearly", Hospital.plan_end_date.is_(None),
-                     Hospital.billing_cycle_start <= now - timedelta(days=330)),
-                and_(or_(Hospital.billing_period.is_(None), Hospital.billing_period != "yearly"),
-                     Hospital.billing_cycle_start <= now - timedelta(days=28 - _RENEW_LOOKAHEAD_DAYS)),
-            ),
-        )
-        .all()
-    )
     renewal_ids = []
-    for r in cycle_rows:
-        info = get_billing_cycle_info(r)
-        if not info:
-            continue
-        end, deact = info["cycle_end"], info["deactivation_at"]
-        if now >= deact:
-            add("critical", "billing_overdue", r.id, r.name, "Past grace, deactivation pending",
-                f"Cycle ended {_fmt_date(end)}; not renewed.", end)
+    for h in (
+        db.query(Hospital)
+        .filter(Hospital.is_active == True, Hospital.is_trial == False,  # noqa: E712
+                Hospital.plan_end_date.isnot(None), Hospital.plan_end_date <= la)
+        .all()
+    ):
+        end = h.plan_end_date
+        phase = plan_phase(h, now)
+        if phase == "ended":
+            add("critical", "plan_overdue", h.id, h.name, "Past grace, deactivation pending",
+                f"Plan ended {_fmt_date(end)}; not renewed.", end)
             status = "overdue"
         elif end <= now:
-            add("critical", "billing_grace", r.id, r.name, "In grace period",
-                f"Cycle ended {_fmt_date(end)}; deactivates {_fmt_date(deact)}.", end)
+            add("critical", "plan_grace", h.id, h.name, "In grace days",
+                f"Plan ended {_fmt_date(end)}; scribe stopped, other features still work.", end)
             status = "grace"
-        elif (end - now) <= timedelta(days=2):
-            add("warning", "billing_ending", r.id, r.name, "Billing cycle ending soon",
-                f"Cycle ends {_fmt_date(end)}.", end)
-            status = "due_soon"
-        elif end <= la:
-            status = "upcoming"
         else:
-            continue
-        renewal_ids.append(r.id)
+            days = (end.date() - now.date()).days
+            add("warning", "plan_ending", h.id, h.name, "Plan ending soon", f"Plan ends {_fmt_date(end)} ({days} days).", end)
+            status = "due_soon" if days <= 2 else "upcoming"
+        renewal_ids.append(h.id)
         renewals.append({
-            "hospital_id": r.id, "hospital_name": r.name, "tier": r.tier,
-            "billing_period": r.billing_period or "monthly", "cycle_end": _iso(end), "status": status,
-            "expected_amount": monthly_equivalent_price(r) if (r.billing_period or "monthly") != "yearly" else None,
-            "last_paid_amount": None, "last_paid_at": None,
+            "hospital_id": h.id, "hospital_name": h.name, "tier": plan_label(h.facility_type),
+            "billing_period": "yearly", "cycle_end": _iso(end), "status": status,
+            "expected_amount": None, "last_paid_amount": None, "last_paid_at": None,
         })
 
     if renewal_ids:
@@ -213,50 +185,31 @@ def sa_overview(
                     rn["last_paid_at"] = _iso(p.created_at)
     renewals.sort(key=lambda x: x["cycle_end"] or "")
 
-    # AI scribe on paid plans: reached / near limit (narrow tuples, only tiers that have a numeric cap).
-    for r in (
-        db.query(*narrow)
-        .filter(Hospital.is_active == True, Hospital.tier.in_(("growth", "scale")),  # noqa: E712
-                Hospital.ai_scribe_consultations_used > 0)
+    # Free trials that end within 2 days.
+    for h in db.query(Hospital).filter(Hospital.is_active == True, Hospital.is_trial == True,  # noqa: E712
+                                       Hospital.trial_ends_at.isnot(None),
+                                       Hospital.trial_ends_at <= now + timedelta(days=2)).all():
+        add("warning", "trial_ending", h.id, h.name, "Free trial ending", f"Trial ends {_fmt_date(h.trial_ends_at)}.", h.trial_ends_at)
+
+    # Credits: 10% or less left in the yearly pool (only scribe plans have a pool).
+    for hid, hname, left, total in (
+        db.query(Hospital.id, Hospital.name, HospitalWallet.pool_remaining_units, HospitalWallet.pool_total_units)
+        .join(HospitalWallet, HospitalWallet.hospital_id == Hospital.id)
+        .filter(Hospital.is_active == True, HospitalWallet.pool_total_units > 0,  # noqa: E712
+                HospitalWallet.pool_remaining_units * 10 <= HospitalWallet.pool_total_units)
         .all()
     ):
-        if not has_ai_scribe_at_all(r.tier):
-            continue
-        cap = effective_ai_scribe_cap(r)
-        if not cap:
-            continue
-        used = r.ai_scribe_consultations_used or 0
-        pct = round(used * 100.0 / cap, 1)
-        if pct >= 80:
-            scribe_rows.append({"hospital_id": r.id, "hospital_name": r.name, "kind": "monthly" if (r.billing_period or "monthly") != "yearly" else "yearly",
-                                "used": used, "cap": cap, "percent": pct})
-            if used >= cap:
-                add("warning", "scribe_cap", r.id, r.name, "AI scribe limit reached", f"{used} of {cap} used on this plan.")
-            else:
-                add("info", "scribe_near", r.id, r.name, "AI scribe near limit", f"{used} of {cap} used ({pct}%).")
+        used_pct = round((total - left) * 100.0 / total, 1)
+        scribe_rows.append({"hospital_id": hid, "hospital_name": hname, "kind": "credits",
+                            "used": (total - left) // 60, "cap": total // 60, "percent": used_pct})
+        add("warning", "credits_low", hid, hname, "Credits almost finished", f"{left // 60} of {total // 60} credits left.")
 
-    # Active pilots (a handful): phase, deadline, weekly limit.
-    for h in db.query(Hospital).filter(Hospital.is_active == True, Hospital.tier.in_(PILOT_TIERS)).all():  # noqa: E712
-        st = pilot_state(h, today)
-        if not st:
-            continue
-        label = st["label"]
-        if st["phase"] == "expired" or st["deactivate_now"]:
-            add("critical", "pilot_expired", h.id, h.name, f"{label} expired, deactivation due",
-                f"Deadline was {_fmt_date(st['end'])}.")
-        elif st["phase"] == "grace":
-            add("critical", "pilot_grace", h.id, h.name, f"{label} in grace period",
-                f"Scribe stopped; deactivates {_fmt_date(st['deactivation'])}.")
-        elif st["end"] and st["end"] == today:
-            add("critical", "pilot_deadline", h.id, h.name, f"{label} deadline is today", "Decide: convert to a paid plan or let it end.")
-        if st["phase"] == "active":
-            used = get_ai_scribe_status(db, h)["used"]
-            cap = st["weekly_cap"]
-            scribe_rows.append({"hospital_id": h.id, "hospital_name": h.name, "kind": "pilot_week",
-                                "used": used, "cap": cap, "percent": round(used * 100.0 / cap, 1) if cap else 0,
-                                "week": st["week"], "total_weeks": st["total_weeks"]})
-            if cap and used >= cap:
-                add("warning", "pilot_cap", h.id, h.name, f"{label} weekly scribe limit reached", f"{used} of {cap} this week.")
+    # Top-up requests waiting for the super admin.
+    for req, hname in (
+        db.query(TopupRequest, Hospital.name).join(Hospital, Hospital.id == TopupRequest.hospital_id)
+        .filter(TopupRequest.status == "pending").order_by(TopupRequest.created_at.desc()).limit(20).all()
+    ):
+        add("info", "topup_request", req.hospital_id, hname, "Top-up requested", f"{req.credits:,} credits (Rs {req.price:,}).", req.created_at)
 
     # Recently deactivated hospitals (manual or automatic) that are still inactive.
     seen_deact = set()
@@ -288,7 +241,7 @@ def sa_overview(
         "plan_inquiries": {
             "new": _count(PlanInquiry, PlanInquiry.status, "new"),
             "latest": [
-                {"id": x.id, "label": x.hospital_name, "sub": f"{x.requested_tier} - {x.city}", "created_at": _iso(x.created_at)}
+                {"id": x.id, "label": x.hospital_name, "sub": f"{plan_label(x.requested_facility_type, x.requested_plan_code)} - {x.city}", "created_at": _iso(x.created_at)}
                 for x in db.query(PlanInquiry).filter(PlanInquiry.status == "new").order_by(PlanInquiry.created_at.desc()).limit(3).all()
             ],
         },
@@ -302,7 +255,7 @@ def sa_overview(
         "upgrade_requests": {
             "new": _count(UpgradeRequest, UpgradeRequest.status, "new"),
             "latest": [
-                {"id": u.id, "hospital_id": u.hospital_id, "label": hn, "sub": u.requested_tier, "created_at": _iso(u.created_at)}
+                {"id": u.id, "hospital_id": u.hospital_id, "label": hn, "sub": plan_label(u.requested_facility_type, u.requested_plan_code), "created_at": _iso(u.created_at)}
                 for u, hn in db.query(UpgradeRequest, Hospital.name)
                 .join(Hospital, Hospital.id == UpgradeRequest.hospital_id)
                 .filter(UpgradeRequest.status == "new").order_by(UpgradeRequest.created_at.desc()).limit(3).all()
@@ -408,7 +361,7 @@ def sa_search(
     ]
 
     out["inquiries"] = [
-        {"id": x.id, "label": x.hospital_name, "sub": f"{x.contact_name} - {x.requested_tier} - {x.status}",
+        {"id": x.id, "label": x.hospital_name, "sub": f"{x.contact_name} - {plan_label(x.requested_facility_type, x.requested_plan_code)} - {x.status}",
          "hospital_id": None, "hospital_name": None, "link": f"#/plan-inquiries?id={x.id}"}
         for x in db.query(PlanInquiry)
         .filter(or_(PlanInquiry.hospital_name.ilike(pat, escape="\\"), PlanInquiry.contact_name.ilike(pat, escape="\\"),
@@ -418,24 +371,24 @@ def sa_search(
     ]
 
     out["requests"] = [
-        {"id": u.id, "label": f"Upgrade to {u.requested_tier}", "sub": f"{u.contact_name} - {u.status}",
+        {"id": u.id, "label": f"Upgrade to {plan_label(u.requested_facility_type, u.requested_plan_code)}", "sub": f"{u.contact_name} - {u.status}",
          "hospital_id": u.hospital_id, "hospital_name": hn, "link": f"#/upgrade-requests?id={u.id}"}
         for u, hn in db.query(UpgradeRequest, Hospital.name)
         .join(Hospital, Hospital.id == UpgradeRequest.hospital_id)
         .filter(or_(Hospital.name.ilike(pat, escape="\\"), UpgradeRequest.contact_name.ilike(pat, escape="\\"),
                     UpgradeRequest.contact_phone.ilike(pat, escape="\\"), UpgradeRequest.contact_email.ilike(pat, escape="\\"),
-                    UpgradeRequest.requested_tier.ilike(pat, escape="\\")))
+                    UpgradeRequest.requested_facility_type.ilike(pat, escape="\\")))
         .order_by(UpgradeRequest.created_at.desc()).limit(limit).all()
     ]
 
     pay_cond = [Hospital.name.ilike(pat, escape="\\"), Hospital.hospital_code.ilike(pat, escape="\\"),
-                SubscriptionPayment.tier.ilike(pat, escape="\\"), SubscriptionPayment.note.ilike(pat, escape="\\")]
+                SubscriptionPayment.payment_reference.ilike(pat, escape="\\"), SubscriptionPayment.note.ilike(pat, escape="\\")]
     if q.isdigit() and len(q) <= 9:
         pay_cond.append(SubscriptionPayment.amount == float(q))
     out["payments"] = [
-        {"id": p.id, "label": f"{p.tier} {p.billing_period} payment", "sub": _fmt_date(p.created_at),
+        {"id": p.id, "label": f"Year {p.year_number} plan payment", "sub": _fmt_date(p.created_at),
          "amount": float(p.amount), "created_at": _iso(p.created_at),
-         "hospital_id": p.hospital_id, "hospital_name": hn, "link": f"#/hospital/{p.hospital_id}/payments"}
+         "hospital_id": p.hospital_id, "hospital_name": hn, "link": f"#/hospital/{p.hospital_id}/invoices"}
         for p, hn in db.query(SubscriptionPayment, Hospital.name)
         .join(Hospital, Hospital.id == SubscriptionPayment.hospital_id)
         .filter(or_(*pay_cond))

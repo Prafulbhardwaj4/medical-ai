@@ -239,6 +239,8 @@ def create_refund(body: RefundIn, db: Session = Depends(get_db), current_doctor:
         )
         db.add(note)
         db.commit()
+        from app.services.note_freeze import freeze_note_now
+        freeze_note_now(db, note)  # frozen text from the moment it is issued
         credit_note_number = note.note_number
 
     return {"message": "Refund recorded", "id": refund.id, "status": refund.status, "credit_note_number": credit_note_number}

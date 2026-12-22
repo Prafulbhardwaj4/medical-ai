@@ -1,0 +1,316 @@
+{
+ "clinic:basic": {
+  "code": "basic",
+  "facility_type": "clinic",
+  "features": [
+   "clinic_analytics",
+   "doctor_portal",
+   "nurse_portal",
+   "patient_portal",
+   "receptionist_portal",
+   "staff_attendance",
+   "whatsapp"
+  ],
+  "roles": [
+   "admin",
+   "doctor",
+   "nurse",
+   "receptionist"
+  ],
+  "scribe_mode": "none"
+ },
+ "clinic:consultation": {
+  "code": "consultation",
+  "facility_type": "clinic",
+  "features": [
+   "clinic_analytics",
+   "doctor_portal",
+   "lab",
+   "nurse_portal",
+   "patient_portal",
+   "pharmacy",
+   "receptionist_portal",
+   "scribe_consultation",
+   "staff_attendance",
+   "staff_chat",
+   "whatsapp"
+  ],
+  "roles": [
+   "admin",
+   "doctor",
+   "lab",
+   "nurse",
+   "pharmacy",
+   "receptionist"
+  ],
+  "scribe_mode": "consultation"
+ },
+ "clinic:dictation": {
+  "code": "dictation",
+  "facility_type": "clinic",
+  "features": [
+   "clinic_analytics",
+   "doctor_portal",
+   "lab",
+   "nurse_portal",
+   "patient_portal",
+   "pharmacy",
+   "receptionist_portal",
+   "scribe_dictation",
+   "staff_attendance",
+   "staff_chat",
+   "whatsapp"
+  ],
+  "roles": [
+   "admin",
+   "doctor",
+   "lab",
+   "nurse",
+   "pharmacy",
+   "receptionist"
+  ],
+  "scribe_mode": "dictation"
+ },
+ "clinic:plus": {
+  "code": "plus",
+  "facility_type": "clinic",
+  "features": [
+   "clinic_analytics",
+   "doctor_portal",
+   "lab",
+   "nurse_portal",
+   "patient_portal",
+   "pharmacy",
+   "receptionist_portal",
+   "staff_attendance",
+   "staff_chat",
+   "whatsapp"
+  ],
+  "roles": [
+   "admin",
+   "doctor",
+   "lab",
+   "nurse",
+   "pharmacy",
+   "receptionist"
+  ],
+  "scribe_mode": "none"
+ },
+ "hospital:basic": {
+  "code": "basic",
+  "facility_type": "hospital",
+  "features": [
+   "assistant_portal",
+   "bloodbank_soon",
+   "clinic_analytics",
+   "discharge_whatsapp",
+   "doctor_portal",
+   "ipd",
+   "lab",
+   "maternity_soon",
+   "nurse_portal",
+   "ot_soon",
+   "patient_portal",
+   "pharmacy",
+   "radiology_soon",
+   "receptionist_portal",
+   "referral",
+   "setup_support",
+   "staff_attendance",
+   "staff_chat",
+   "templates",
+   "whatsapp"
+  ],
+  "roles": [
+   "admin",
+   "assistant",
+   "doctor",
+   "lab",
+   "nurse",
+   "pharmacy",
+   "receptionist"
+  ],
+  "scribe_mode": "none"
+ },
+ "hospital:consultation": {
+  "code": "consultation",
+  "facility_type": "hospital",
+  "features": [
+   "assistant_portal",
+   "bloodbank_soon",
+   "clinic_analytics",
+   "discharge_whatsapp",
+   "doctor_portal",
+   "ipd",
+   "lab",
+   "maternity_soon",
+   "nurse_portal",
+   "ot_soon",
+   "patient_portal",
+   "pharmacy",
+   "radiology_soon",
+   "receptionist_portal",
+   "referral",
+   "scribe_consultation",
+   "setup_support",
+   "staff_attendance",
+   "staff_chat",
+   "templates",
+   "whatsapp"
+  ],
+  "roles": [
+   "admin",
+   "assistant",
+   "doctor",
+   "lab",
+   "nurse",
+   "pharmacy",
+   "receptionist"
+  ],
+  "scribe_mode": "consultation"
+ },
+ "hospital:dictation": {
+  "code": "dictation",
+  "facility_type": "hospital",
+  "features": [
+   "assistant_portal",
+   "bloodbank_soon",
+   "clinic_analytics",
+   "discharge_whatsapp",
+   "doctor_portal",
+   "ipd",
+   "lab",
+   "maternity_soon",
+   "nurse_portal",
+   "ot_soon",
+   "patient_portal",
+   "pharmacy",
+   "radiology_soon",
+   "receptionist_portal",
+   "referral",
+   "scribe_dictation",
+   "setup_support",
+   "staff_attendance",
+   "staff_chat",
+   "templates",
+   "whatsapp"
+  ],
+  "roles": [
+   "admin",
+   "assistant",
+   "doctor",
+   "lab",
+   "nurse",
+   "pharmacy",
+   "receptionist"
+  ],
+  "scribe_mode": "dictation"
+ },
+ "nursing_home:basic": {
+  "code": "basic",
+  "facility_type": "nursing_home",
+  "features": [
+   "assistant_portal",
+   "bloodbank_soon",
+   "clinic_analytics",
+   "discharge_whatsapp",
+   "doctor_portal",
+   "ipd",
+   "lab",
+   "maternity_soon",
+   "nurse_portal",
+   "ot_soon",
+   "patient_portal",
+   "pharmacy",
+   "radiology_soon",
+   "receptionist_portal",
+   "referral",
+   "staff_attendance",
+   "staff_chat",
+   "templates",
+   "whatsapp"
+  ],
+  "roles": [
+   "admin",
+   "assistant",
+   "doctor",
+   "lab",
+   "nurse",
+   "pharmacy",
+   "receptionist"
+  ],
+  "scribe_mode": "none"
+ },
+ "nursing_home:consultation": {
+  "code": "consultation",
+  "facility_type": "nursing_home",
+  "features": [
+   "assistant_portal",
+   "bloodbank_soon",
+   "clinic_analytics",
+   "discharge_whatsapp",
+   "doctor_portal",
+   "ipd",
+   "lab",
+   "maternity_soon",
+   "nurse_portal",
+   "ot_soon",
+   "patient_portal",
+   "pharmacy",
+   "radiology_soon",
+   "receptionist_portal",
+   "referral",
+   "scribe_consultation",
+   "staff_attendance",
+   "staff_chat",
+   "templates",
+   "whatsapp"
+  ],
+  "roles": [
+   "admin",
+   "assistant",
+   "doctor",
+   "lab",
+   "nurse",
+   "pharmacy",
+   "receptionist"
+  ],
+  "scribe_mode": "consultation"
+ },
+ "nursing_home:dictation": {
+  "code": "dictation",
+  "facility_type": "nursing_home",
+  "features": [
+   "assistant_portal",
+   "bloodbank_soon",
+   "clinic_analytics",
+   "discharge_whatsapp",
+   "doctor_portal",
+   "ipd",
+   "lab",
+   "maternity_soon",
+   "nurse_portal",
+   "ot_soon",
+   "patient_portal",
+   "pharmacy",
+   "radiology_soon",
+   "receptionist_portal",
+   "referral",
+   "scribe_dictation",
+   "staff_attendance",
+   "staff_chat",
+   "templates",
+   "whatsapp"
+  ],
+  "roles": [
+   "admin",
+   "assistant",
+   "doctor",
+   "lab",
+   "nurse",
+   "pharmacy",
+   "receptionist"
+  ],
+  "scribe_mode": "dictation"
+ }
+}

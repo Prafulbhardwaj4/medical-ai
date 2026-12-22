@@ -19,7 +19,9 @@ import os
 from app.schemas.patient import PatientCreate, PatientOut, PatientSummary, CheckinCreate, CheckinOut, DoctorLite, NurseNoteCreate, PaymentMethodIn, PatientMergeIn, ReasonIn
 from sqlalchemy import or_
 from app.utils.auth import get_current_doctor, ist_today, ist_day_bounds
-from app.utils.roles import require_roles
+from app.utils.roles import require_roles, effective_role
+from app.utils.phone import normalize_phone
+from app.services import phone_change as phone_change_svc
 from app.utils.timezone import now_ist_naive
 from app.utils.audit import log_action, log_record_access
 from app.models.attendance import AttendanceRecord
@@ -44,8 +46,8 @@ from app.models.radiology_order import RadiologyOrder
 router = APIRouter(prefix="/patients", tags=["patients"])
 
 
-FRONT_DESK_ROLES = ("receptionist", "admin", "sub_admin")
-CLINICAL_FRONT_ROLES = ("receptionist", "admin", "sub_admin", "doctor", "nurse", "assistant")
+FRONT_DESK_ROLES = ("receptionist", "admin")
+CLINICAL_FRONT_ROLES = ("receptionist", "admin", "doctor", "nurse", "assistant")
 
 
 def _require_roles(current_doctor: Doctor, roles) -> None:
@@ -340,7 +342,7 @@ def merge_duplicate_patients(
     person and merge their clinical history. Requires phone confirmation
     with the patient first (no reliable automatic way to verify identity
     otherwise)."""
-    if current_doctor.role.value not in ["receptionist", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["receptionist", "admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
     raise HTTPException(
         status_code=410,
@@ -506,7 +508,7 @@ def hospital_doctors(
     from app.models.attendance_coverage import AttendanceCoverage
     doctors = db.query(Doctor).filter(
         Doctor.hospital_id == current_doctor.hospital_id,
-        Doctor.role.in_([UserRole.doctor, UserRole.sub_admin]),
+        Doctor.role.in_([UserRole.doctor, UserRole.admin]),
         Doctor.is_active == True
     ).all()
 
@@ -560,7 +562,7 @@ def doctors_in_room(
     doctors = db.query(Doctor).filter(
         Doctor.id.in_(status_by_doctor.keys()),
         Doctor.hospital_id == current_doctor.hospital_id,
-        Doctor.role.in_([UserRole.doctor, UserRole.sub_admin]),
+        Doctor.role.in_([UserRole.doctor, UserRole.admin]),
         Doctor.is_active == True
     ).all()
 
@@ -820,7 +822,7 @@ def send_to_nurse(
         Checkin.patient_id == patient_id,
         Checkin.visit_date == ist_today()
     )
-    if current_doctor.role.value == "doctor":
+    if effective_role(current_doctor) == "doctor":
         _q = _q.filter(Checkin.doctor_id == current_doctor.id)  # multi-doctor visit: act on MY check-in
     checkin = _q.order_by(desc(Checkin.created_at)).first()
     if not checkin:
@@ -864,7 +866,7 @@ def send_to_nurse_postconsult(
         Checkin.patient_id == patient_id,
         Checkin.visit_date == ist_today()
     )
-    if current_doctor.role.value == "doctor":
+    if effective_role(current_doctor) == "doctor":
         _q = _q.filter(Checkin.doctor_id == current_doctor.id)
     checkin = _q.order_by(desc(Checkin.created_at)).first()
     if not checkin:
@@ -906,7 +908,7 @@ def refer_to_doctor(
     Referrals are fee-free: the referral check-in carries consultation_fee=0 and
     is marked paid, because it continues the same paid OPD visit.
     """
-    if current_doctor.role.value != "doctor":
+    if effective_role(current_doctor) != "doctor":
         raise HTTPException(status_code=403, detail="Only a doctor can refer a patient")
 
     patient = db.query(Patient).filter(
@@ -1022,7 +1024,7 @@ def send_back_for_vitals(
         Checkin.patient_id == patient_id,
         Checkin.visit_date == ist_today()
     )
-    if current_doctor.role.value == "doctor":
+    if effective_role(current_doctor) == "doctor":
         _q = _q.filter(Checkin.doctor_id == current_doctor.id)
     checkin = _q.order_by(desc(Checkin.created_at)).first()
     if not checkin:
@@ -1074,9 +1076,9 @@ def get_hospital_radiology_templates(
     current_doctor: Doctor = Depends(get_current_doctor)
 ):
     from app.models.radiology_template import RadiologyTemplate
-    from app.utils.tier_gate import hospital_has_tier
+    from app.utils.plan_gate import hospital_has_feature
     from app.config import settings
-    if not settings.RADIOLOGY_ENABLED or not hospital_has_tier(db, current_doctor.hospital_id, "enterprise"):
+    if not settings.RADIOLOGY_ENABLED or not hospital_has_feature(db, current_doctor.hospital_id, "radiology"):
         return []
     items = db.query(RadiologyTemplate).filter(
         RadiologyTemplate.hospital_id == current_doctor.hospital_id,
@@ -1147,6 +1149,10 @@ def update_patient(
     ).first()
     if not patient:
         raise HTTPException(status_code=404, detail="Patient not found")
+    if effective_role(current_doctor) == "admin":
+        raise HTTPException(status_code=403, detail="Hospital admins cannot edit patient details. Switch to Doctor view.")
+    if normalize_phone(payload.phone) != normalize_phone(patient.phone or ""):
+        phone_change_svc.require_verified(db, current_doctor, "patient", patient.id, payload.phone, payload.phone_change_id)
     _fields = ("name", "phone", "age", "blood_group", "gender", "abha_number", "address")
     _before = {k: getattr(patient, k) for k in _fields}
     patient.name = payload.name
@@ -1276,7 +1282,7 @@ def checkin_patient(
         Doctor.id == payload.doctor_id,
         Doctor.hospital_id == current_doctor.hospital_id,
         Doctor.is_active == True,  # noqa: E712
-        Doctor.role.in_([UserRole.doctor, UserRole.sub_admin])
+        Doctor.role.in_([UserRole.doctor, UserRole.admin])
     ).first()
     if not doctor:
         raise HTTPException(status_code=404, detail="Doctor not found or no longer active")
@@ -1392,7 +1398,7 @@ def checkin_patient(
                 Doctor.id == extra.doctor_id,
                 Doctor.hospital_id == current_doctor.hospital_id,
                 Doctor.is_active == True,  # noqa: E712
-                Doctor.role.in_([UserRole.doctor, UserRole.sub_admin])
+                Doctor.role.in_([UserRole.doctor, UserRole.admin])
             ).first()
             if not extra_doctor or extra_doctor.id == doctor.id:
                 continue  # skip silently rather than failing the whole visit over one bad row
@@ -1876,7 +1882,7 @@ def skip_next_patient(
     weren't present when called. Callable by the doctor or the assistant
     covering them; either way it's the same flag on the same checkin, so
     both views update together."""
-    if current_doctor.role.value not in ("doctor", "nurse", "assistant"):
+    if effective_role(current_doctor) not in ("doctor", "nurse", "assistant"):
         raise HTTPException(status_code=403, detail="Not authorized")
 
     checkin = db.query(Checkin).filter(
@@ -1895,7 +1901,7 @@ def reception_pending_payments(
     db: Session = Depends(get_db),
     current_doctor: Doctor = Depends(get_current_doctor)
 ):
-    if current_doctor.role.value not in ["receptionist", "pharmacy", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["receptionist", "pharmacy", "admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
     today = ist_today()
@@ -2693,7 +2699,7 @@ def get_patient_documents(
 
     consultations = db.query(Consultation).filter(
         Consultation.patient_id == patient_id,
-        Consultation.pdf_path != None,
+        Consultation.token_number != None,
         Consultation.is_voided == False
     ).order_by(Consultation.created_at.desc()).all()
 
@@ -2765,20 +2771,19 @@ def download_prescription_staff(
         consultation.token_number or f"consult-{consultation.id}",
         consultation.verify_hash or ""
     )
-    consultation.pdf_path = pdf_path
     from app.utils.audit import stage_action
     stage_action(db, current_doctor, "prescription_pdf_downloaded", "consultation", consultation.id,
                  f"{patient.name} · {consultation.token_number or consultation.id}")
     db.commit()
 
-    from fastapi.responses import FileResponse
-    return FileResponse(pdf_path, media_type="application/pdf", filename=os.path.basename(pdf_path))
+    from app.utils.pdf_response import pdf_response
+    return pdf_response(pdf_path, f"{consultation.token_number or consultation.id}.pdf")
 
 
 # ---------- Manual duplicate-patient merge tool (interim stopgap) ----------
 
 def _require_reception_staff(current_doctor: Doctor):
-    if current_doctor.role.value not in ["receptionist", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["receptionist", "admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
 
@@ -2870,13 +2875,13 @@ def cancel_merge_request(request_id: int, db: Session = Depends(get_db), current
 
 @router.post("/merge-requests/{request_id}/execute")
 def execute_merge_request(request_id: int, db: Session = Depends(get_db), current_doctor: Doctor = Depends(get_current_doctor)):
-    """The actual, irreversible merge — restricted to admin/sub_admin even
+    """The actual, irreversible merge — restricted to admin even
     though flagging/confirming is open to reception, since this repoints
     history across the whole record. The duplicate is never hard-deleted:
     every table below gets its patient_id repointed to the primary, then
     the duplicate row itself is soft-marked is_active=False with
     merged_into_id set, so it stays in the DB for audit history."""
-    if current_doctor.role.value not in ["admin", "sub_admin"]:
+    if current_doctor.role.value not in ["admin"]:
         raise HTTPException(status_code=403, detail="Only an admin can execute a patient merge")
     req = db.query(PatientMergeRequest).filter(PatientMergeRequest.id == request_id, PatientMergeRequest.hospital_id == current_doctor.hospital_id).first()
     if not req:
@@ -2947,7 +2952,7 @@ def list_patient_allergies(patient_id: int, current_doctor: Doctor = Depends(req
 
 @router.post("/{patient_id}/allergies")
 def add_patient_allergy(patient_id: int, body: PatientAllergyIn, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["doctor", "nurse", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["doctor", "nurse", "admin"]:
         raise HTTPException(status_code=403, detail="Not authorized to record an allergy")
     patient = db.query(Patient).filter(Patient.id == patient_id, Patient.hospital_id == current_doctor.hospital_id).first()
     if not patient:
@@ -2968,7 +2973,7 @@ def add_patient_allergy(patient_id: int, body: PatientAllergyIn, current_doctor:
 
 @router.patch("/{patient_id}/allergies/{allergy_id}/retract")
 def retract_patient_allergy(patient_id: int, allergy_id: int, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["doctor", "nurse", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["doctor", "nurse", "admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
     allergy = db.query(PatientAllergy).filter(PatientAllergy.id == allergy_id, PatientAllergy.patient_id == patient_id).first()
     if not allergy:

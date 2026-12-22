@@ -239,6 +239,14 @@
                         <div class="stat-value" id="stat-total">—</div>
                         <div class="stat-sub" id="stat-month">— this month</div>
                     </div>
+                    <div class="stat-card" id="wallet-card" style="display:none">
+                        <div class="stat-label">Scribe Credits</div>
+                        <div class="stat-value" id="wallet-left">—</div>
+                        <div class="stat-sub" id="wallet-sub"></div>
+                        <div id="wallet-low" style="display:none;margin-top:6px;font-size:12px;font-weight:600;color:#b91c1c">Low balance: only 10% of your credits are left.</div>
+                        <div id="wallet-pending" style="display:none;margin-top:6px;font-size:12px;color:var(--slate)"></div>
+                        <button class="btn btn-outline btn-sm" id="wallet-topup-btn" style="margin-top:10px" onclick="openTopupModal()">Top-up</button>
+                    </div>
                     <div class="stat-card" id="scribe-card" style="display:none">
                         <div class="stat-label">AI Scribe Usage</div>
                         <div class="stat-value" id="stat-scribe">—</div>
@@ -711,7 +719,7 @@
         if (!requireAuth()) throw new Error();
         fillTopbar();
 
-        if (["admin", "sub_admin", "pharmacy"].includes(getDoctor()?.role)) {
+        if (["admin", "pharmacy"].includes(getDoctor()?.role)) {
             document.getElementById('notif-bell-btn').style.display = '';
             loadNotifUnreadCount();
             setInterval(loadNotifUnreadCount, 30000);
@@ -1476,6 +1484,47 @@
             return `<table class="data-table responsive-cards"><thead><tr>${headers}</tr></thead><tbody>${rows}</tbody></table>`;
         }
 
+        let walletData = null;
+        const fmtCredits = n => Number(n).toLocaleString("en-IN");
+        async function loadWalletCard() {
+            if (getDoctor()?.role !== "admin") return;
+            try {
+                const w = await api("GET", "/credits/wallet", null, false, true);
+                walletData = w;
+                const card = document.getElementById("wallet-card");
+                if (!w || !w.included) { card.style.display = "none"; return; }
+                card.style.display = "";
+                document.getElementById("wallet-left").textContent = fmtCredits(w.credits_left);
+                const end = w.plan_year_end ? new Date(w.plan_year_end).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—";
+                document.getElementById("wallet-sub").textContent = `Used this month: ${fmtCredits(w.used_this_month)} · ${w.is_trial ? "Trial ends" : "Plan year ends"} ${end}`;
+                document.getElementById("wallet-low").style.display = w.low_balance ? "" : "none";
+                const pend = document.getElementById("wallet-pending");
+                pend.style.display = w.pending_topup ? "" : "none";
+                if (w.pending_topup) pend.textContent = `Top-up of ${fmtCredits(w.pending_topup.credits)} credits requested. Waiting for your service team.`;
+                document.getElementById("wallet-topup-btn").style.display = w.pending_topup || w.is_trial ? "none" : "";
+            } catch (e) { document.getElementById("wallet-card").style.display = "none"; }
+        }
+        function openTopupModal() {
+            if (!walletData || !walletData.packs) return;
+            document.getElementById("topup-err").textContent = "";
+            document.getElementById("topup-options").innerHTML = walletData.packs.map((p, i) => `
+                <label style="display:flex;align-items:center;gap:10px;padding:10px 0;cursor:pointer">
+                    <input type="radio" name="topup-size" value="${p.size}" ${i === 0 ? "checked" : ""}>
+                    <span><strong>${fmtCredits(p.credits)} credits</strong> · ₹${fmtCredits(p.price)} + GST</span>
+                </label>`).join("");
+            openModal("modal-topup");
+        }
+        async function sendTopupRequest() {
+            const size = document.querySelector('input[name="topup-size"]:checked')?.value;
+            if (!size) return;
+            try {
+                await api("POST", "/credits/topup-request", { size });
+                closeModal("modal-topup");
+                toast("Top-up request sent.", "success");
+                loadWalletCard();
+            } catch (e) { document.getElementById("topup-err").textContent = e.message; }
+        }
+
         function statItem(label, value) {
             return `<div class="stat-row-item"><span>${label}</span><span>${value}</span></div>`;
         }
@@ -1535,7 +1584,7 @@
                 document.getElementById("stat-total").textContent = ov.total_consultations;
                 document.getElementById("stat-month").textContent = `${ov.month_consultations} this month`;
 
-                const sc = d.ai_scribe;
+                const sc = null; loadWalletCard();  // the wallet card below replaces the old usage card
                 const scribeCard = document.getElementById("scribe-card");
                 if (sc && sc.included) {
                     scribeCard.style.display = "";
@@ -2096,6 +2145,20 @@
     </script>
 
     <!-- Revenue History Modal -->
+    <div class="modal-overlay" id="modal-topup">
+        <div class="modal" style="max-width:420px">
+            <div class="modal-header">
+                <h2>Top-up credits</h2><button class="modal-close" onclick="closeModal('modal-topup')">&times;</button>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Choose a size</label>
+                <div id="topup-options"></div>
+            </div>
+            <div class="err-msg" id="topup-err"></div>
+            <button class="btn btn-primary" style="width:100%" onclick="sendTopupRequest()">Send request</button>
+        </div>
+    </div>
+
     <div class="modal-overlay" id="modal-flag-duplicate">
         <div class="modal" style="max-width:480px">
             <div class="modal-header">

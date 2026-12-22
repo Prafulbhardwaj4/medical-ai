@@ -6,6 +6,7 @@ import json
 
 import os
 from fastapi.responses import FileResponse
+from app.utils.pdf_response import pdf_response
 from app.database import get_db
 from app.models.doctor import Doctor, UserRole
 from app.models.radiology_order import RadiologyOrder
@@ -20,13 +21,13 @@ from app.utils.audit import log_action
 from app.routers.attendance import require_present
 from app.services.pdf_service import generate_radiology_report_pdf
 
-from app.utils.tier_gate import require_tier, require_radiology_enabled
+from app.utils.plan_gate import require_feature, require_radiology_enabled
 
-router = APIRouter(prefix="/radiology", tags=["radiology"], dependencies=[Depends(require_radiology_enabled), Depends(require_tier("scale", "Radiology / Imaging"))])
+router = APIRouter(prefix="/radiology", tags=["radiology"], dependencies=[Depends(require_radiology_enabled), Depends(require_feature("radiology", "Radiology / Imaging"))])
 
 
 def require_radiology(current_doctor: Doctor):
-    if current_doctor.role.value not in ["radiology", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["radiology", "admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
 
@@ -430,7 +431,7 @@ def get_radiology_reports_history(
 def get_radiology_report_pdf(
     order_id: int,
     db: Session = Depends(get_db),
-    current_doctor: Doctor = Depends(require_roles("doctor", "nurse", "receptionist", "assistant", "admin", "sub_admin", "radiology"))
+    current_doctor: Doctor = Depends(require_roles("doctor", "nurse", "receptionist", "assistant", "admin", "radiology"))
 ):
     order = db.query(RadiologyOrder).filter(
         RadiologyOrder.id == order_id,
@@ -461,4 +462,4 @@ def get_radiology_report_pdf(
         order=order, patient=patient, ordering_doctor=ordering_doctor,
         radiology_staff=radiology_staff, hospital=current_doctor.hospital
     )
-    return FileResponse(filepath, media_type="application/pdf", filename=os.path.basename(filepath))
+    return pdf_response(filepath, f"radiology_report_{order.id}.pdf")

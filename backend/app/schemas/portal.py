@@ -180,7 +180,7 @@ class PortalSuggestionIn(SafeTextModel):
 
 
 class SaveTemplateIn(BaseModel):
-    doctor_id: Optional[int] = None  # required if caller is admin/sub_admin/super_admin/receptionist
+    doctor_id: Optional[int] = None  # required if caller is admin/super_admin/receptionist
     weekdays: List[int] = Field(min_length=1, max_length=7)   # 0=Monday ... 6=Sunday
     morning_times: List[str] = Field(default=[], max_length=48)
     afternoon_times: List[str] = Field(default=[], max_length=48)

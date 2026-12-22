@@ -13,7 +13,9 @@ class UpgradeRequest(Base):
     id = Column(Integer, primary_key=True, index=True)
     hospital_id = Column(Integer, ForeignKey("hospitals.id"), nullable=False)
     requested_by_id = Column(Integer, ForeignKey("doctors.id"), nullable=False)
-    requested_tier = Column(String, nullable=False)  # tier key, e.g. "growth"
+    requested_facility_type = Column(String, nullable=False)  # clinic | nursing_home | hospital | enterprise
+    requested_plan_code = Column(String, nullable=True)
+    forwarded_by_id = Column(Integer, ForeignKey("doctors.id"), nullable=True)  # main doctor/admin who sent a staff member's inquiry on
     message = Column(Text, nullable=True)
     contact_name = Column(String, nullable=False)
     contact_phone = Column(String, nullable=False)

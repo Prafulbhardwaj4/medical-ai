@@ -1,6 +1,7 @@
 """Batch C: radiology flag, short transcript, 402 messages, single Alembic head, clinic_name, coverage-status, logging."""
 import logging
 import os
+from datetime import timedelta
 
 import pytest
 from alembic.config import Config
@@ -12,15 +13,15 @@ from app.models.consultation import Consultation
 from app.models.doctor import Doctor
 from app.models.hospital import Hospital
 from app.utils.ai_scribe_gate import get_ai_scribe_status
-from app.utils.auth import now_ist_naive
+from plan_helpers import plan_kwargs, scribe_hospital
 
 BACKEND = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 
 # ---------- radiology flag ----------
-def test_radiology_routes_404_when_flag_off(client, make_hospital, make_user, auth_headers, monkeypatch):
+def test_radiology_routes_404_when_flag_off(client, db, make_hospital, make_user, auth_headers, monkeypatch):
     monkeypatch.setattr(settings, "RADIOLOGY_ENABLED", False)
-    h = make_hospital("Scale H", tier="scale")
+    h = make_hospital("Scale H", **plan_kwargs(db))
     rad = make_user(h, "radiology")
     admin = make_user(h, "admin")
     assert client.get("/radiology/queue", headers=auth_headers(rad)).status_code == 404
@@ -32,16 +33,20 @@ def test_radiology_routes_still_401_for_anonymous_when_flag_off(client, monkeypa
     assert client.get("/radiology/queue").status_code == 401
 
 
-def test_radiology_routes_work_when_flag_on(client, make_hospital, make_user, auth_headers, monkeypatch):
+def test_radiology_stays_refused_in_every_plan_even_when_flag_on(client, db, make_hospital, make_user, auth_headers, monkeypatch):
     monkeypatch.setattr(settings, "RADIOLOGY_ENABLED", True)
-    h = make_hospital("Scale H", tier="scale")
+    h = make_hospital("Scale H", **plan_kwargs(db))
     rad = make_user(h, "radiology")
-    assert client.get("/radiology/queue", headers=auth_headers(rad)).status_code == 200
+    for ftype, code in (("clinic", "plus"), ("nursing_home", "basic"), ("hospital", "consultation")):
+        hh = make_hospital(f"{ftype}-{code}", **plan_kwargs(db, ftype, code))
+        rr = make_user(hh, "radiology")
+        r = client.get("/radiology/queue", headers=auth_headers(rr))
+        assert r.status_code == 403 and "not included" in r.json()["detail"]
 
 
-def test_ipd_imaging_order_and_catalogs_off(client, make_hospital, make_user, auth_headers, monkeypatch):
+def test_ipd_imaging_order_and_catalogs_off(client, db, make_hospital, make_user, auth_headers, monkeypatch):
     monkeypatch.setattr(settings, "RADIOLOGY_ENABLED", False)
-    h = make_hospital("Scale H", tier="scale")
+    h = make_hospital("Scale H", **plan_kwargs(db))
     doctor = make_user(h, "doctor")
     body = {"study_name": "USG abdomen", "study_type": "ultrasound", "price": 500, "is_reproductive_age_woman": True}
     r = client.post("/admissions/does-not-matter/radiology-orders", json=body, headers=auth_headers(doctor))
@@ -50,8 +55,8 @@ def test_ipd_imaging_order_and_catalogs_off(client, make_hospital, make_user, au
     assert client.get("/patients/hospital-radiology-templates", headers=auth_headers(doctor)).json() == []
 
 
-def test_doctor_payload_exposes_radiology_flag(client, make_hospital, make_user, auth_headers, monkeypatch):
-    h = make_hospital("H", tier="scale")
+def test_doctor_payload_exposes_radiology_flag(client, db, make_hospital, make_user, auth_headers, monkeypatch):
+    h = make_hospital("H", **plan_kwargs(db))
     doctor = make_user(h, "doctor")
     monkeypatch.setattr(settings, "RADIOLOGY_ENABLED", False)
     assert client.get("/auth/me", headers=auth_headers(doctor)).json()["radiology_enabled"] is False
@@ -66,7 +71,7 @@ def test_flag_defaults_to_off():
 # ---------- short transcript ----------
 @pytest.mark.parametrize("text", ["", "   ", "ok", "fever two days"])
 def test_structure_rejects_short_transcript_before_llm(client, db, make_hospital, make_user, make_patient, auth_headers, monkeypatch, text):
-    h = make_hospital("Growth H", tier="growth", billing_cycle_start=now_ist_naive())
+    h = scribe_hospital(db, make_hospital, "clinic", "dictation")
     doctor = make_user(h, "doctor")
     patient = make_patient(h)
     c = Consultation(patient_id=patient.id, doctor_id=doctor.id, raw_transcript=text or None)
@@ -81,27 +86,28 @@ def test_structure_rejects_short_transcript_before_llm(client, db, make_hospital
     assert "too short" in r.json()["detail"]
 
 
-# ---------- 402 messages ----------
+# ---------- scribe-blocked messages ----------
 def test_scribe_blocked_reasons_always_have_a_message(db, make_hospital):
-    foundation = make_hospital("F", tier="foundation")
-    no_cycle = make_hospital("N", tier="growth")  # no billing_cycle_start
-    for h in (foundation, no_cycle):
+    basic = make_hospital("B", **plan_kwargs(db, "clinic", "basic"))      # plan has no scribe
+    nothing = make_hospital("N")                                              # no plan at all
+    for h in (basic, nothing):
         s = get_ai_scribe_status(db, h)
         assert s["allowed"] is False
         assert isinstance(s["message"], str) and len(s["message"]) > 10, s["reason"]
-    ended = make_hospital("E", tier="growth")
-    ended.billing_cycle_start = now_ist_naive().replace(year=now_ist_naive().year - 2)
+    ended = scribe_hospital(db, make_hospital, "clinic", "dictation", name="E")
+    ended.plan_end_date = ended.plan_start_date - timedelta(days=1)
     db.commit()
     s = get_ai_scribe_status(db, ended)
-    assert s["reason"] == "cycle_ended" and s["message"]
+    assert s["reason"] == "period_not_active" and s["message"]
 
 
-def test_scribe_cap_reached_has_a_message(db, make_hospital):
-    h = make_hospital("C", tier="growth", billing_cycle_start=now_ist_naive())
-    h.ai_scribe_consultations_used = 10 ** 6
+def test_scribe_credits_finished_has_a_message(db, make_hospital):
+    from app.models.credits import HospitalWallet
+    h = scribe_hospital(db, make_hospital, "clinic", "dictation")
+    db.query(HospitalWallet).filter_by(hospital_id=h.id).update({"pool_remaining_units": 0})
     db.commit()
     s = get_ai_scribe_status(db, h)
-    assert s["reason"] == "cap_reached" and s["message"]
+    assert s["reason"] == "credits_finished" and s["message"]
 
 
 # ---------- alembic ----------
@@ -141,7 +147,7 @@ def test_failed_pdf_refresh_after_edit_is_logged(client, db, make_hospital, make
     from app.models.checkin import Checkin
     from app.utils.auth import ist_today
 
-    h = make_hospital("Growth H", tier="growth", billing_cycle_start=now_ist_naive())
+    h = scribe_hospital(db, make_hospital, "clinic", "dictation")
     doctor = make_user(h, "doctor")
     patient = make_patient(h)
     db.add(Checkin(patient_id=patient.id, doctor_id=doctor.id, hospital_id=h.id, visit_date=ist_today(), token_number=1, issue_category="General", created_by=doctor.id))

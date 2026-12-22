@@ -29,20 +29,6 @@ def _who(l):
 def _details(l):
     return None if _is_platform(l) else l.details
 
-LOGGED_ACTIONS = [
-    "account_created", "account_activated", "account_deactivated", "account_updated",
-    "role_changed",
-    "patient_created", "patient_updated", "patient_checked_in",
-    "vitals_recorded", "post_consult_task_completed",
-    "prescription_confirmed", "consultation_voided",
-    "payment_collected", "payment_reverted",
-    "test_fee_paid", "test_fees_collected", "test_fees_collected_anyday",
-    "medicine_created", "medicine_updated", "medicine_deactivated",
-    "medicine_stock_added", "medicine_fees_collected",
-    "emergency_intake", "emergency_admission",
-    "test_result_saved", "test_result_edited_after_completion",
-]  # kept for reference only - the audit screen now shows EVERY hospital-scoped action
-
 # Category filter: action-name patterns (SQL LIKE). Super-admin actions stay hidden.
 CATEGORY_PATTERNS = {
     "accounts": ["account_%", "role_%", "password_%", "staff_%"],
@@ -73,7 +59,7 @@ def get_audit_logs(
     db: Session = Depends(get_db),
     current_doctor: Doctor = Depends(get_current_doctor)
 ):
-    if current_doctor.role.value not in ["admin", "sub_admin"]:
+    if current_doctor.role.value not in ["admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
     page = max(1, page)
@@ -141,7 +127,7 @@ def list_audit_actions(
     current_doctor: Doctor = Depends(get_current_doctor)
 ):
     """Every action name this hospital has logged, for the Event Type filter."""
-    if current_doctor.role.value not in ["admin", "sub_admin"]:
+    if current_doctor.role.value not in ["admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
     rows = (
         db.query(AuditLog.action)
@@ -162,7 +148,7 @@ def export_audit_logs(
     import csv, io
     from fastapi.responses import Response
     from sqlalchemy import or_ as _or
-    if current_doctor.role.value not in ["admin", "sub_admin"]:
+    if current_doctor.role.value not in ["admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
     q = db.query(AuditLog).filter(
         AuditLog.hospital_id == current_doctor.hospital_id
@@ -197,7 +183,7 @@ def get_audit_summary(
     db: Session = Depends(get_db),
     current_doctor: Doctor = Depends(get_current_doctor)
 ):
-    if current_doctor.role.value not in ["admin", "sub_admin"]:
+    if current_doctor.role.value not in ["admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
     from sqlalchemy import func as _func

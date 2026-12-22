@@ -1,4 +1,4 @@
-/* "Add from master list" for the hospital Medicine Catalog (admin, sub_admin, pharmacy; super_admin on behalf of a hospital).
+/* "Add from master list" for the hospital Medicine Catalog (admin, pharmacy; super_admin on behalf of a hospital).
    Talks to /admin/master-select/medicines/*. Every value that came from the server or from a spreadsheet goes
    through sanitize() (api.js) before it reaches innerHTML, and every button uses data-action plus ONE
    delegated listener, so nothing from a cell ever lands in an inline onclick. */

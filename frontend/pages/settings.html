@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ScribeKare — Settings</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <script src="../js/api.js"></script>
+  <style>
+    .settings-wrap { max-width: 560px; margin: 0 auto; padding: 40px 20px; }
+    .settings-back { background: none; border: none; color: var(--teal); font-size: 14px; cursor: pointer; padding: 0; margin-bottom: 18px; }
+    .settings-title { margin: 0 0 20px; color: var(--navy); }
+    .settings-option { display: flex; align-items: center; justify-content: space-between; width: 100%; text-align: left;
+      padding: 16px 18px; margin-bottom: 12px; background: var(--white); border: 1.5px solid var(--border);
+      border-radius: var(--radius-lg); cursor: pointer; font-size: 15px; font-weight: 600; color: var(--navy); }
+    .settings-option:hover { border-color: var(--teal); }
+    .settings-option small { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 400; color: var(--slate); }
+  </style>
+</head>
+
+<body>
+  <main class="settings-wrap">
+    <button type="button" class="settings-back" onclick="history.length > 1 ? history.back() : (window.location.href = 'login.html')">&larr; Back</button>
+    <h1 class="settings-title">Settings</h1>
+    <button type="button" class="settings-option" onclick="Legal.open('privacy')">
+      <span>Privacy Policy<small>How information is used and protected</small></span><span aria-hidden="true">&rsaquo;</span>
+    </button>
+    <button type="button" class="settings-option" onclick="Legal.open('terms')">
+      <span>Terms of Service<small>The terms for using ScribeKare</small></span><span aria-hidden="true">&rsaquo;</span>
+    </button>
+  </main>
+</body>
+
+</html>

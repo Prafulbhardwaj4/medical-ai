@@ -3,11 +3,13 @@
 // Mounts its trigger button in the topbar, between the doctor name
 // block and the profile icon. Auto-detects the current user's role:
 //   - a single-thread "Chat with Admin" view (doctor/receptionist/nurse/lab/pharmacy)
-//   - a "Staff Chats" thread-list view (admin/sub_admin)
+//   - a "Staff Chats" thread-list view (admin)
 
 (function () {
-  const ADMIN_ROLES = ["admin", "sub_admin"];
-  const STAFF_ROLES = ["doctor", "receptionist", "nurse", "assistant", "lab", "pharmacy"];
+  // Chat is part of some plans only; plan-ui.js hides the button, this keeps the locked look and skips calls the server would refuse.
+  const _chatNotInPlan = () => typeof planLacks === "function" && planLacks("staff_chat");
+  const ADMIN_ROLES = ["admin"];
+  const STAFF_ROLES = ["doctor", "nurse", "assistant", "lab", "pharmacy"];   // the receptionist has no chat
 
   let currentThreadStaffId = null;
   let inBroadcastMode = false; 
@@ -29,7 +31,7 @@
       </svg>
       <span class="chat-header-badge" id="chat-header-badge">0</span>
     `;
-    if (typeof isFoundationTier === "function" && isFoundationTier()) {
+    if (_chatNotInPlan()) {
       trigger.classList.add("nav-locked");
     }
 
@@ -72,7 +74,7 @@
     }
 
     trigger.addEventListener("click", () => {
-      if (typeof isFoundationTier === "function" && isFoundationTier()) {
+      if (_chatNotInPlan()) {
         if (typeof openUpgradeModal === "function") openUpgradeModal();
         return;
       }
@@ -110,7 +112,7 @@
   }
 
   async function refreshUnreadBadge() {
-    if (typeof isFoundationTier === "function" && isFoundationTier()) return;  // chat is Growth+, server would 403
+    if (_chatNotInPlan()) return;  // not in this plan, the server would answer 403
     try {
       const data = await api("GET", "/chat/unread-count", null, false, true);
       const badge = document.getElementById("chat-header-badge");
@@ -412,7 +414,7 @@
   setInterval(() => {
     const trigger = document.getElementById("chat-header-btn");
     if (!trigger) return;
-    const shouldBeLocked = typeof isFoundationTier === "function" && isFoundationTier();
+    const shouldBeLocked = _chatNotInPlan();
     trigger.classList.toggle("nav-locked", shouldBeLocked);
   }, 2000);
 })();

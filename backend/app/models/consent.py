@@ -50,7 +50,7 @@ def record_patient_consent(
     current_doctor: Doctor = Depends(get_current_doctor),
 ):
     """Staff ticks 'patient informed' (e.g. before AI recording). Stores who, when, which notice version."""
-    if current_doctor.role.value not in ("doctor", "sub_admin", "admin", "nurse", "receptionist", "assistant"):
+    if current_doctor.role.value not in ("doctor", "admin", "nurse", "receptionist", "assistant"):
         raise HTTPException(status_code=403, detail="Not authorized")
     patient = db.query(Patient).filter(
         Patient.id == patient_id, Patient.hospital_id == current_doctor.hospital_id

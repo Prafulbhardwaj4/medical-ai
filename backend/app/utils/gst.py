@@ -48,7 +48,7 @@ def _hsn_for(item_type: str, hospital, medicine_hsn: str = None) -> str:
     return hospital.hsn_charge or None  # consumable / procedure / other / professional_fee / OPD charge
 
 
-def apply_gst(items: list, hospital) -> tuple:
+def apply_gst(items: list, hospital, is_ipd: bool = False) -> tuple:
     """Returns (items_with_tax, subtotal, gst_total, grand_total).
 
     Each returned item keeps its original keys and gains: gst_rate,
@@ -86,6 +86,8 @@ def apply_gst(items: list, hospital) -> tuple:
             else:
                 taxable = round(line_total, 2)
                 tax = round(taxable * rate / 100, 2) if rate else 0.0
+        elif item["type"] == "medicine" and is_ipd:
+            rate, taxable, tax = 0.0, 0.0, 0.0  # medicines given to an admitted patient are part of the exempt care
         elif item["type"] == "medicine":
             rate = item.get("_medicine_gst_percent") or 0.0
             taxable = line_total if rate else 0.0
@@ -108,6 +110,7 @@ def apply_gst(items: list, hospital) -> tuple:
             "cgst_amount": round(tax / 2, 2),
             "sgst_amount": round(tax / 2, 2),
             "total_with_tax": round(line_total + tax, 2),
+            "no_itc": item["type"] == "room" and tax > 0,  # room rent GST is charged without input tax credit
         })
 
     subtotal = round(subtotal, 2)

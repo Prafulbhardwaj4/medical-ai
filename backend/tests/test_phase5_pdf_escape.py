@@ -1,3 +1,4 @@
+import io
 import json
 from datetime import datetime
 from types import SimpleNamespace
@@ -11,8 +12,9 @@ EVIL_NAME = "<b>"
 EVIL_IMG = "<img src=http://x/y.png>"
 
 
-def _pdf_text(path: str) -> str:
-    with pdfplumber.open(path) as pdf:
+def _pdf_text(data: bytes) -> str:
+    assert isinstance(data, (bytes, bytearray))
+    with pdfplumber.open(io.BytesIO(data)) as pdf:
         return "\n".join((page.extract_text() or "") for page in pdf.pages)
 
 

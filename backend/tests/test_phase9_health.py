@@ -70,8 +70,6 @@ def test_boot_tasks_follow_the_flags(monkeypatch, tutorial, catalog):
     monkeypatch.setattr(settings, "MASTER_CATALOG_AUTOLOAD_ON_BOOT", catalog)
     monkeypatch.setattr(main, "_seed_tutorial_content", lambda: calls.append("tutorial"))
     monkeypatch.setattr(main, "_seed_master_catalog", lambda: calls.append("catalog"))
-    monkeypatch.setattr(main, "_backfill_billing_period", lambda: calls.append("backfill"))
     main._run_boot_tasks()
     assert ("tutorial" in calls) == tutorial
     assert ("catalog" in calls) == catalog
-    assert "backfill" in calls

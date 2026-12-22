@@ -10,6 +10,7 @@ from app.utils.auth import get_current_doctor
 from app.utils.rate_limit import limiter
 from app.utils.route_limits import reset_route_limits
 from app.models.hospital import Hospital
+from plan_helpers import plan_kwargs
 from app.models.doctor import Doctor, UserRole
 from app.models.patient import Patient
 from app.models.audit_log import AuditLog
@@ -42,7 +43,7 @@ def env():
     app.dependency_overrides[get_current_doctor] = _current
     limiter.reset()
     reset_route_limits()
-    h = Hospital(name="H", hospital_code="HC1", tier="scale")
+    h = Hospital(name="H", hospital_code="HC1", **plan_kwargs(db))
     db.add(h); db.flush()
     users = {}
     for i, r in enumerate(["admin", "doctor", "receptionist"]):

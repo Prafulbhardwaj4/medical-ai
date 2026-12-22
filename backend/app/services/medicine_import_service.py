@@ -24,7 +24,7 @@ from app.utils.auth import ist_today
 from app.utils.timezone import now_ist_naive
 
 PREVIEW_MINUTES = 30
-SCHEDULE_CHANGERS = ("admin", "sub_admin", "super_admin")   # same rule as update_medicine
+SCHEDULE_CHANGERS = ("admin", "super_admin")   # same rule as update_medicine
 KIND = "medicines"
 _CASCADE = ["schedule", "gst_percent", "hsn_code", "nppa_ceiling_price"]   # what update_medicine copies to brands
 

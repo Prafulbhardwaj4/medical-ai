@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response
+from app.utils.pdf_response import pdf_response
 from sqlalchemy.orm import Session
 from sqlalchemy import or_, func
 from sqlalchemy.exc import IntegrityError
@@ -21,10 +22,6 @@ from app.models.opd_charge import OpdCharge
 from app.models.hospital_medicine import HospitalMedicine
 from app.models.admission import Admission, AdmissionCharge
 from app.models.admission_deposit import AdmissionDeposit
-from app.models.upgrade_request import UpgradeRequest
-from app.models.notification import Notification
-from pydantic import BaseModel
-from typing import Optional
 from app.models.refund import Refund
 from app.models.day_end_close import DayEndClose
 from app.models.credit_debit_note import CreditDebitNote
@@ -45,88 +42,8 @@ from app.utils.qr_hash import hash_equals
 
 router = APIRouter(prefix="/billing", tags=["billing"])
 
-TIER_CATALOG_PY = [
-    {"key": "foundation", "label": "Foundation"},
-    {"key": "growth", "label": "Growth"},
-    {"key": "scale", "label": "Scale"},
-    {"key": "enterprise", "label": "Enterprise"},
-]
-
-
-class UpgradeNudgeIn(BaseModel):
-    tier: str
-
-
-class UpgradeRequestIn(BaseModel):
-    tier: str
-    message: Optional[str] = None
-
-
-@router.post("/request-upgrade-nudge")
-def request_upgrade_nudge(
-    body: UpgradeNudgeIn,
-    db: Session = Depends(get_db),
-    current_doctor: Doctor = Depends(get_current_doctor)
-):
-    """A non-admin staff member taps 'Ask Admin to Upgrade' in the tier
-    gate modal — this is just an internal nudge, no real request is filed
-    with super admin yet. target_doctor_id is left None so every admin/
-    sub_admin at the hospital sees it (see notifications.py's admin
-    visibility rule)."""
-    if body.tier not in [t["key"] for t in TIER_CATALOG_PY]:
-        raise HTTPException(status_code=400, detail="Invalid plan")
-    tier_label = next((t["label"] for t in TIER_CATALOG_PY if t["key"] == body.tier), body.tier)
-    role_labels = current_doctor.role.value.replace("_", " ").title()
-    db.add(Notification(
-        hospital_id=current_doctor.hospital_id,
-        source_key=f"upgrade_nudge:{current_doctor.id}:{now_ist_naive().isoformat()}",
-        type="upgrade_request_internal",
-        severity="info",
-        title="Staff requested a plan upgrade",
-        message=f"{current_doctor.title} {current_doctor.name} ({role_labels}) wants to upgrade this hospital to the {tier_label} plan.",
-        target_doctor_id=None,
-        link_type="upgrade",
-    ))
-    db.commit()
-    return {"message": "Sent to your hospital admin."}
-
-
-@router.post("/request-upgrade")
-def request_upgrade(
-    body: UpgradeRequestIn,
-    db: Session = Depends(get_db),
-    current_doctor: Doctor = Depends(get_current_doctor)
-):
-    """The hospital admin actually submits an upgrade request — this is
-    the real lead that reaches super admin's Upgrade Requests tab."""
-    if current_doctor.role.value not in ["admin", "sub_admin"]:
-        raise HTTPException(status_code=403, detail="Not authorized")
-    if body.tier not in [t["key"] for t in TIER_CATALOG_PY]:
-        raise HTTPException(status_code=400, detail="Invalid plan")
-    if len((body.message or "")) > 1000:
-        raise HTTPException(status_code=400, detail="Message is too long")
-    if db.query(UpgradeRequest).filter(
-        UpgradeRequest.hospital_id == current_doctor.hospital_id,
-        UpgradeRequest.requested_tier == body.tier,
-        UpgradeRequest.status.in_(["new", "contacted"]),
-    ).first():
-        raise HTTPException(status_code=400, detail="You already have an open request for this plan — our team will reach out shortly")
-
-    db.add(UpgradeRequest(
-        hospital_id=current_doctor.hospital_id,
-        requested_by_id=current_doctor.id,
-        requested_tier=body.tier,
-        message=(body.message or "").strip() or None,
-        contact_name=f"{current_doctor.title} {current_doctor.name}",
-        contact_phone=current_doctor.phone,
-        contact_email=current_doctor.email,
-    ))
-    db.commit()
-    return {"message": "Request sent — our team will reach out shortly."}
-
-
 def require_billing_staff(current_doctor: Doctor):
-    if current_doctor.role.value not in ["receptionist", "pharmacy", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["receptionist", "pharmacy", "admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
 
@@ -309,13 +226,14 @@ def finalize_invoice(
             invoice.place_of_supply = hospital.state
         if not invoice.verify_hash:
             invoice.verify_hash = generate_verify_hash(invoice.id, invoice.hospital_id)
+        from app.services import documents as _docs
+        _docs.mark_stale(f"inv:{invoice.id}")  # same-visit bill changed: freeze the new version
         pdf_path = generate_invoice_pdf(
             invoice.id, hospital, items, grand_total, patient, consulting_doctor,
             receipt_number=invoice.receipt_number, place_of_supply=invoice.place_of_supply,
             subtotal=subtotal, gst_total=gst_total, verify_hash=invoice.verify_hash, is_duplicate=False,
             token_number=checkin.token_number,
         )
-        invoice.pdf_path = pdf_path
         db.commit()
         db.refresh(invoice)
         log_action(
@@ -352,7 +270,6 @@ def finalize_invoice(
         subtotal=subtotal, gst_total=gst_total, verify_hash=invoice.verify_hash, is_duplicate=False,
         token_number=checkin.token_number,
     )
-    invoice.pdf_path = pdf_path
 
     checkin.is_finalized = True
     checkin.invoice_id = invoice.id
@@ -462,11 +379,8 @@ def download_invoice_pdf(
         subtotal=invoice.subtotal, gst_total=invoice.gst_total, verify_hash=invoice.verify_hash, is_duplicate=True,
         token_number=checkin_for_doctor.token_number if checkin_for_doctor else None,
     )
-    if invoice.pdf_path != pdf_path:
-        invoice.pdf_path = pdf_path
-        db.commit()
 
-    return FileResponse(pdf_path, media_type="application/pdf", filename=os.path.basename(pdf_path), headers={"Cache-Control": "no-store"})
+    return pdf_response(pdf_path, f"invoice_{invoice.receipt_number or invoice.id}.pdf")
 
 @router.get("/invoices")
 def list_invoices(
@@ -476,7 +390,7 @@ def list_invoices(
     db: Session = Depends(get_db),
     current_doctor: Doctor = Depends(get_current_doctor)
 ):
-    if current_doctor.role.value not in ["admin", "sub_admin"]:
+    if current_doctor.role.value not in ["admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
     query = db.query(Invoice).filter(Invoice.hospital_id == current_doctor.hospital_id)
@@ -589,6 +503,8 @@ def create_credit_debit_note(
     db.add(note)
     db.commit()
     db.refresh(note)
+    from app.services.note_freeze import freeze_note_now
+    freeze_note_now(db, note)  # frozen text from the moment it is issued
 
     patient = db.query(Patient).filter(Patient.id == invoice.patient_id).first()
     log_action(
@@ -640,7 +556,7 @@ def download_credit_debit_note_pdf(
     hospital = db.query(Hospital).filter(Hospital.id == current_doctor.hospital_id).first()
     pdf_path = generate_credit_debit_note_pdf(note, invoice, hospital, patient)
     log_record_access(db, current_doctor, "credit_debit_note_downloaded", "credit_debit_note", note.id, f"Note {note.id}")
-    return FileResponse(pdf_path, media_type="application/pdf", filename=f"{note.note_number}.pdf")
+    return pdf_response(pdf_path, f"{note.note_number}.pdf")
 
 
 @router.get("/verify/{invoice_id}")
@@ -781,7 +697,7 @@ def list_pending_waivers(
     db: Session = Depends(get_db),
     current_doctor: Doctor = Depends(get_current_doctor)
 ):
-    if current_doctor.role.value not in ["admin", "sub_admin"]:
+    if current_doctor.role.value not in ["admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
     waivers = db.query(WaiverRequest).filter(
         WaiverRequest.hospital_id == current_doctor.hospital_id,
@@ -813,7 +729,7 @@ def approve_waiver(
     db: Session = Depends(get_db),
     current_doctor: Doctor = Depends(get_current_doctor)
 ):
-    if current_doctor.role.value not in ["admin", "sub_admin"]:
+    if current_doctor.role.value not in ["admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
     waiver = db.query(WaiverRequest).filter(
         WaiverRequest.id == waiver_id,
@@ -839,7 +755,7 @@ def reject_waiver(
     db: Session = Depends(get_db),
     current_doctor: Doctor = Depends(get_current_doctor)
 ):
-    if current_doctor.role.value not in ["admin", "sub_admin"]:
+    if current_doctor.role.value not in ["admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
     waiver = db.query(WaiverRequest).filter(
         WaiverRequest.id == waiver_id,
@@ -885,7 +801,7 @@ def revenue_history_daily(
     db: Session = Depends(get_db),
     current_doctor: Doctor = Depends(get_current_doctor)
 ):
-    if current_doctor.role.value not in ["admin", "sub_admin"]:
+    if current_doctor.role.value not in ["admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
     from_d, to_d = _clamp_daily_range(from_date, to_date)
@@ -979,7 +895,7 @@ def export_revenue_history_daily(
     db: Session = Depends(get_db),
     current_doctor: Doctor = Depends(get_current_doctor)
 ):
-    if current_doctor.role.value not in ["admin", "sub_admin"]:
+    if current_doctor.role.value not in ["admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
     data = revenue_history_daily(from_date, to_date, db, current_doctor)
     rows = [["Date", "Billed (pre-tax, by invoice date)", "Collected (by payment date, net of refunds and waivers)", "Invoices"]]
@@ -1002,7 +918,7 @@ def export_day_end_summary(
     db: Session = Depends(get_db),
     current_doctor: Doctor = Depends(get_current_doctor)
 ):
-    if current_doctor.role.value not in ["receptionist", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["receptionist", "admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
     data = day_end_summary(date, db, current_doctor)
     rows = [["Date", "Section", "Item", "Amount (Rs)"]]
@@ -1037,7 +953,7 @@ def revenue_history_monthly(
     db: Session = Depends(get_db),
     current_doctor: Doctor = Depends(get_current_doctor)
 ):
-    if current_doctor.role.value not in ["admin", "sub_admin"]:
+    if current_doctor.role.value not in ["admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
     from_d, to_d = _clamp_monthly_range(from_month, to_month)
@@ -1150,7 +1066,7 @@ def day_end_summary(
     """§9 — system-logged collections for the day, broken out by mode and
     category, for reception to check their actual cash/card/UPI in hand
     against. Cash refunds issued that day are netted out of the cash total."""
-    if current_doctor.role.value not in ["receptionist", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["receptionist", "admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
     if date is None:  # only auto-catch-up when viewing "today" — avoid recursion when auto-closing past days calls this same function

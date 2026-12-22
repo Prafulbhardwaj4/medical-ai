@@ -110,14 +110,16 @@ const ADMIN_NAV_ITEMS = [
   },
   {
     key: "radiology-templates",
+    feature: "radiology_soon",
     href: "#",
-    label: "Radiology Templates",
+    label: "Radiology",
     icon: 'M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2V9z M9 22V12h6v10',
-    onclick: "toast('Radiology Templates -- Coming Soon','info');return false;",
+    onclick: "toast('Radiology -- Coming soon','info');return false;",
     inMobileMenu: true,
   },
   {
     key: "hiv-results",
+    hidden: true,   // HIV is not built: hidden in every plan
     href: "#",
     label: "HIV Results",
     icon: 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z',
@@ -163,6 +165,22 @@ const ADMIN_NAV_ITEMS = [
   },
 ];
 
+// "Coming soon" buttons (not built yet). Shown only where the plan lists them; each one only shows a toast.
+(function () {
+  const icon = 'M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2M19 21H5m0 0H3m9-9h.01';
+  const soon = [
+    ["maternity", "maternity_soon", "Maternity"],
+    ["ot", "ot_soon", "OT / Surgery"],
+    ["bloodbank", "bloodbank_soon", "Blood Bank"],
+  ].map(([key, feature, label]) => ({
+    key, feature, label, icon, href: "#",
+    onclick: `toast('${label} -- Coming soon','info');return false;`,
+    inMobileMenu: true,
+  }));
+  const at = ADMIN_NAV_ITEMS.findIndex((i) => i.key === "audit");
+  ADMIN_NAV_ITEMS.splice(at < 0 ? ADMIN_NAV_ITEMS.length : at, 0, ...soon);
+})();
+
 function _adminSvg(pathD, size) {
   const s = size || 20;
   return `<svg width="${s}" height="${s}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="${pathD}" /></svg>`;
@@ -185,12 +203,19 @@ function _adminItemNav(item, opts, forMobile) {
   return { id: "", href: item.href, onclick: "" };
 }
 
+let _adminNavArgs = null;
+// The plan arrives after the page has drawn the menu: draw it again once it is known.
+window.addEventListener("planui:ready", () => { if (_adminNavArgs) renderAdminNav(..._adminNavArgs); });
+
 function renderAdminNav(activeKey, opts) {
+  _adminNavArgs = [activeKey, opts];
+  try { sessionStorage.removeItem("ms_act_as"); } catch (e) { }   // admin pages always run in admin view
   opts = opts || {};
   const doc = (typeof getDoctor === "function") ? getDoctor() : null;
   const billingOn = !!(doc && doc.billing_enabled);
-  const radiologyOn = !!(doc && doc.radiology_enabled === true);
-  const visibleItems = ADMIN_NAV_ITEMS.filter((it) => (!it.requiresBilling || billingOn) && (it.key !== "radiology-templates" || radiologyOn));
+  // Items with a `feature` show only when the hospital's plan includes it (hidden until the plan is known).
+  const planOk = (it) => !it.feature || (window.PlanUI && PlanUI.known() && PlanUI.has(it.feature));
+  const visibleItems = ADMIN_NAV_ITEMS.filter((it) => !it.hidden && planOk(it) && (!it.requiresBilling || billingOn));
 
   // ---- Sidebar ----
   const sidebarEl = document.getElementById("app-sidebar");

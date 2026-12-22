@@ -58,8 +58,9 @@ def test_ws_ticket_refused_without_consent(monkeypatch):
 def test_ws_ticket_issued_with_consent(monkeypatch):
     monkeypatch.setattr(consents, "has_recording_consent", lambda db, pid: True)
     monkeypatch.setattr(consultations, "get_ai_scribe_status", lambda db, hospital: {"allowed": True, "reason": None})
+    monkeypatch.setattr(consultations, "scribe_mode", lambda db, hospital: "consultation")
     doctor = SimpleNamespace(id=1, hospital_id=1, role=SimpleNamespace(value="doctor"))
-    out = consultations.create_ws_ticket(5, current_doctor=doctor, db=_DB(SimpleNamespace(id=5, is_active=True, tier="scale")))
+    out = consultations.create_ws_ticket(5, current_doctor=doctor, db=_DB(SimpleNamespace(id=5, is_active=True, plan_id=1)))
     assert out["ticket"]
 
 

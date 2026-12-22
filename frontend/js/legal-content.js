@@ -32,7 +32,7 @@ window.LEGAL_DOCS = {
             "“Service” means the {{brand}} hospital management system: its modules, the patient portal, the AI scribe, public verification pages, and related onboarding and support.",
             "“Hospital Data” means all information the Hospital or its Authorised Users enter into, or create through, the Service, including Patient Data.",
             "“Patient Data” means information about patients, including health information.",
-            "“Plan” means the subscription tier the Hospital has chosen, as shown on our Plans page or in its order."
+            "“Plan” means the subscription plan the Hospital has chosen, as shown on our Plans page or in its order."
           ] },
           "Clicking to accept, signing in or using the Service is a valid way to agree to these Terms under the Information Technology Act, 2000."
         ] },
@@ -68,7 +68,7 @@ window.LEGAL_DOCS = {
           { note: "Warnings in the Service, such as price-ceiling alerts, expiry blocks and critical-result flags, are aids for the Hospital’s staff. They do not replace professional judgement or the Hospital’s own checks." }
         ] },
         { title: "AI scribe", blocks: [
-          "The AI scribe, available on Growth and higher Plans, listens to a consultation in Hindi, English or a mix of both and drafts a consultation note. The doctor reviews, edits and confirms the note. The AI never finalises anything on its own.",
+          "The AI scribe, available on Plans that include it, listens to a consultation in Hindi, English or a mix of both and drafts a consultation note. The doctor reviews, edits and confirms the note. The AI never finalises anything on its own.",
           { ul: [
             "AI output can contain mistakes or leave things out. The doctor must check every draft before confirming it, and is responsible for the final note and prescription.",
             "The AI scribe does not diagnose, treat or give medical advice. It must not be used in place of clinical judgement.",

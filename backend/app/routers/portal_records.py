@@ -1,0 +1,124 @@
+"""Patient portal: one list of a patient's documents (prescriptions, test reports, invoices), newest first.
+Every row says how to Export it; the export routes already exist in portal_dashboard.py and build the PDF in memory."""
+import json
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.models.checkin import Checkin
+from app.models.doctor import Doctor
+from app.models.hospital import Hospital
+from app.models.invoice import Invoice
+from app.models.patient import Patient
+from app.models.portal import PatientAccount
+from app.models.test_order import TestOrder
+from app.routers.portal_dashboard import _confirmed_visits_query, _owned_patient_ids
+from app.utils.portal_auth import get_current_patient_account
+
+router = APIRouter(prefix="/portal/records", tags=["portal-records"])
+KINDS = ("prescription", "report", "invoice")
+EXPORT = "/portal/dashboard"
+
+
+def _json(text, default):
+    try:
+        v = json.loads(text) if text else default
+        return v if v is not None else default
+    except Exception:
+        return default
+
+
+def _result_rows(order) -> list:
+    data, snap = _json(order.result_data, {}), _json(order.result_snapshot, {})
+    meta = {r.get("name"): r for r in (snap.get("rows") or []) if isinstance(r, dict)} if isinstance(snap, dict) else {}
+    if not isinstance(data, dict):
+        return []
+    if "value" in data:
+        m = meta.get(order.test_name) or (next(iter(meta.values())) if meta else {})
+        return [{"name": order.test_name, "value": data.get("value", ""), "unit": m.get("unit", ""), "range": m.get("range", "")}]
+    return [{"name": k, "value": v, "unit": (meta.get(k) or {}).get("unit", ""), "range": (meta.get(k) or {}).get("range", "")}
+            for k, v in data.items() if k != "notes" and v not in (None, "")]
+
+
+@router.get("")
+def list_records(
+    patient_id: Optional[int] = None,
+    kind: Optional[str] = None,
+    limit: int = 300,
+    account: PatientAccount = Depends(get_current_patient_account),
+    db: Session = Depends(get_db),
+):
+    owned = _owned_patient_ids(account)
+    if patient_id is not None:
+        if patient_id not in owned:
+            raise HTTPException(status_code=404, detail="Profile not found")
+        ids = {patient_id}
+    else:
+        ids = owned
+    if kind and kind not in KINDS:
+        raise HTTPException(status_code=400, detail="Unknown record type")
+    limit = max(1, min(limit, 500))
+    patients = {p.id: p for p in db.query(Patient).filter(Patient.id.in_(owned)).all()} if owned else {}
+    profiles = [{"id": p.id, "name": p.name} for p in patients.values()]
+    if not ids:
+        return {"profiles": profiles, "records": []}
+    hospitals = {h.id: h.name for h in db.query(Hospital).filter(
+        Hospital.id.in_({p.hospital_id for p in patients.values()})).all()}
+    records = []
+
+    def base(pid, day):
+        p = patients.get(pid)
+        return {"patient_id": pid, "patient_name": p.name if p else "", "hospital_name": hospitals.get(p.hospital_id, "") if p else "",
+                "date": day.isoformat() if day else None}
+
+    if kind in (None, "prescription"):
+        rows = _confirmed_visits_query(db, ids).order_by(Checkin.visit_date.desc(), Checkin.id.desc()).limit(limit).all()
+        docs = {d.id: d for d in db.query(Doctor).filter(Doctor.id.in_({k.doctor_id for _, k in rows if k.doctor_id})).all()} if rows else {}
+        for c, k in rows:
+            meds = _json(k.medicines, [])
+            if not meds:
+                continue
+            d = docs.get(k.doctor_id)
+            records.append({**base(c.patient_id, c.visit_date), "kind": "prescription", "key": f"rx{k.id}",
+                            "title": "Prescription", "subtitle": f"Token {c.token_number}" + (f" · {d.title} {d.name}" if d else ""),
+                            "details": {"diagnosis": k.diagnosis, "chief_complaint": k.chief_complaint, "medicines": meds,
+                                        "advice": k.advice, "followup": k.followup},
+                            "export": f"{EXPORT}/prescriptions/{k.id}/pdf"})
+
+    if kind in (None, "report"):
+        orders = db.query(TestOrder).filter(TestOrder.patient_id.in_(ids), TestOrder.status == "verified_released") \
+            .order_by(TestOrder.verified_at.desc()).limit(limit * 3).all()
+        groups = {}
+        for o in orders:
+            if o.consultation_id:
+                key, export = f"c{o.consultation_id}", f"{EXPORT}/consultations/{o.consultation_id}/tests/report"
+            elif o.admission_id:
+                batch = o.order_batch_id or f"__single_{o.id}"
+                key, export = f"a{o.admission_id}:{batch}", f"{EXPORT}/admissions/{o.admission_id}/reports/{batch}/pdf"
+            else:
+                key, export = f"o{o.id}", None
+            g = groups.setdefault(key, {"orders": [], "export": export})
+            g["orders"].append(o)
+        for key, g in groups.items():
+            first = g["orders"][0]
+            day = max((o.verified_at for o in g["orders"] if o.verified_at), default=None)
+            n = len(g["orders"])
+            records.append({**base(first.patient_id, day.date() if day else None), "kind": "report", "key": f"lab{key}",
+                            "title": "Test report", "subtitle": f"{n} test{'s' if n != 1 else ''}",
+                            "details": {"tests": [{"test_name": o.test_name, "results": _result_rows(o),
+                                                   "notes": (_json(o.result_data, {}) or {}).get("notes", "") if isinstance(_json(o.result_data, {}), dict) else ""}
+                                                  for o in g["orders"]]},
+                            "export": g["export"]})
+
+    if kind in (None, "invoice"):
+        for inv in db.query(Invoice).filter(Invoice.patient_id.in_(ids)).order_by(Invoice.generated_at.desc()).limit(limit).all():
+            items = _json(inv.items_json, [])
+            records.append({**base(inv.patient_id, inv.generated_at.date() if inv.generated_at else None), "kind": "invoice",
+                            "key": f"inv{inv.id}", "title": "Invoice", "subtitle": f"Receipt {inv.receipt_number or inv.id}",
+                            "details": {"items": items, "grand_total": inv.grand_total},
+                            "export": f"{EXPORT}/invoices/{inv.id}/pdf"})
+
+    records.sort(key=lambda r: (r["date"] or "", r["key"]), reverse=True)
+    return {"profiles": profiles, "records": records[:limit]}

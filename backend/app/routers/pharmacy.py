@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import Optional
 from app.database import get_db
 from app.models.doctor import Doctor
+from app.utils.plan_gate import require_feature
 from app.models.patient import Patient
 from app.models.consultation import Consultation
 from app.models.medicine_order import MedicineOrder
@@ -26,7 +27,7 @@ from app.utils.inventory import sellable_stock, line_total, ipd_out_of_stock
 from app.routers.attendance import require_present
 from app.routers.refunds import VALID_CHANNELS
 
-router = APIRouter(prefix="/pharmacy", tags=["pharmacy"])
+router = APIRouter(prefix="/pharmacy", tags=["pharmacy"], dependencies=[Depends(require_feature("pharmacy", "Pharmacy"))])
 
 
 def _consultation_for_token(db: Session, token_number: str, current_doctor: Doctor):
@@ -48,7 +49,7 @@ def _consultation_for_token(db: Session, token_number: str, current_doctor: Doct
 
 
 def require_pharmacy(current_doctor: Doctor):
-    if current_doctor.role.value not in ["pharmacy", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["pharmacy", "admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
 
@@ -1486,7 +1487,7 @@ def authorize_schedule_x_repeat(
     """Doctor sign-off required before a Schedule X repeat can be dispensed —
     locked to the original prescriber (via the order's consultation), since
     an unlocked narcotic-repeat authorization defeats the point of requiring
-    sign-off at all. admin/sub_admin can still override for genuine
+    sign-off at all. admin can still override for genuine
     unavailability (doctor transferred/off duty/resigned), but that path
     logs under a distinct action so it's never silently indistinguishable
     from the normal same-prescriber case in the audit trail."""
@@ -1507,7 +1508,7 @@ def authorize_schedule_x_repeat(
     is_admin_override = False
     if current_doctor.id == prescriber_id:
         pass  # normal case — original prescriber authorizing their own order
-    elif current_doctor.role.value in ["admin", "sub_admin"]:
+    elif current_doctor.role.value in ["admin"]:
         is_admin_override = True
     else:
         prescriber = db.query(Doctor).filter(Doctor.id == prescriber_id).first() if prescriber_id else None
@@ -1632,7 +1633,7 @@ def schedule_x_register(
 def schedule_x_status_for_consultation(
     consultation_id: int,
     db: Session = Depends(get_db),
-    current_doctor: Doctor = Depends(require_roles("doctor", "nurse", "assistant", "admin", "sub_admin"))
+    current_doctor: Doctor = Depends(require_roles("doctor", "nurse", "assistant", "admin"))
 ):
     """Doctor-facing visibility into this consultation's Schedule X orders —
     lets a doctor see and authorize a repeat from their own patient-history

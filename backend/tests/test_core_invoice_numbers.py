@@ -13,6 +13,7 @@ from sqlalchemy.orm import sessionmaker
 from app.database import Base
 from app.models.hospital import Hospital
 from app.models.invoice_sequence import InvoiceSequence
+from app.models.plan import Plan
 from app.utils.receipts import next_note_number, next_receipt_number
 
 PG_URL = os.environ.get("MEDSCRIBE_TEST_PG_URL", "")
@@ -40,7 +41,7 @@ def test_concurrent_requests_never_get_the_same_number():
         conn.execute(text("DROP SCHEMA IF EXISTS conc_test CASCADE"))
         conn.execute(text("CREATE SCHEMA conc_test"))
     engine = create_engine(PG_URL, pool_size=20, max_overflow=20, connect_args={"options": "-csearch_path=conc_test"})
-    tables = [Hospital.__table__, InvoiceSequence.__table__]
+    tables = [Plan.__table__, Hospital.__table__, InvoiceSequence.__table__]  # hospitals references plans
     Base.metadata.create_all(engine, tables=tables)
     Session = sessionmaker(bind=engine)
     setup = Session()

@@ -151,6 +151,16 @@ STEPS = [
      "description": "Your account settings — and you can replay this tutorial from here any time.",
      "placement": "bottom"},
 
+    # ═══ patient / my-appointments.html — "my-appointments" page ═══
+    {"role": "patient", "page": "my-appointments", "device": "both", "step_order": 1,
+     "target_selector": "[data-tutorial-id='my-appointments-wizard-card']", "title": "Book a New Appointment",
+     "description": "Follow these steps — pick your state and city, choose a hospital and doctor, then a time that works for you.",
+     "placement": "bottom"},
+    {"role": "patient", "page": "my-appointments", "device": "both", "step_order": 2,
+     "target_selector": "[data-tutorial-id='my-appointments-list-btn']", "title": "My Appointments",
+     "description": "See all your booked appointments, past and upcoming, here.",
+     "placement": "left"},
+
     # ═══ pharmacy / pharmacy.html — "pharmacy-catalog" page (Medicine Catalog
     # tab) — uses a DEMO medicine row (injected only while this tutorial is
     # active — see maybeRunCatalogTutorial/demoMedicineRowHtml in pharmacy.html)

@@ -1,17 +1,21 @@
-import importlib.util
 import os
 
 import pytest
 import sqlalchemy as sa
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
 from sqlalchemy.pool import StaticPool
 
 import app.main  # noqa: F401  (importing the app registers every model)
 from app.database import Base
 
 HERE = os.path.dirname(__file__)
-INDEX_MIGRATION = os.path.join(HERE, "..", "migrations", "versions", "d5f9b2e8a314_hot_path_indexes.py")
+HOT_INDEXES = [
+    ("patients", "ix_patients_hospital_id"), ("portal_appointments", "ix_portal_appointments_hospital_status_time"),
+    ("checkins", "ix_checkins_hospital_visit_date"), ("audit_logs", "ix_audit_logs_hospital_created_at"),
+    ("test_orders", "ix_test_orders_hospital_status"), ("admissions", "ix_admissions_hospital_status"),
+    ("admissions", "uq_admission_bed_active"), ("notifications", "ix_notifications_source_key"),
+    ("invoices", "ix_invoices_hospital_id"), ("consultations", "ix_consultations_patient_id"),
+    ("consultations", "ix_consultations_doctor_id"), ("tutorial_progress", "ix_tutorial_progress_subject_role_page"),
+]
 
 
 def _fresh_engine():
@@ -20,47 +24,25 @@ def _fresh_engine():
     return engine
 
 
-def _upgrade(engine):
-    spec = importlib.util.spec_from_file_location("p9_hot_indexes", INDEX_MIGRATION)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    with engine.begin() as conn:
-        with Operations.context(MigrationContext.configure(conn)):
-            mod.upgrade()
-    return mod
-
 
 def _index_names(engine, table):
     return {i["name"] for i in sa.inspect(engine).get_indexes(table)}
 
 
-def test_index_migration_creates_hot_path_indexes_and_is_repeatable():
+def test_models_declare_the_hot_path_indexes():
     engine = _fresh_engine()
-    mod = _upgrade(engine)
-    _upgrade(engine)
-    for name, table, cols in mod.INDEXES:
+    for table, name in HOT_INDEXES:
         assert name in _index_names(engine, table), name
 
-
-def test_index_migration_skips_missing_tables():
-    engine = sa.create_engine("sqlite://", poolclass=StaticPool)
-    _upgrade(engine)  # no tables at all: nothing happens, no error
-
-
-def test_index_migration_chains_after_the_day_end_migration():
+def test_initial_migration_is_the_root():
     from scripts.check_alembic_head import script_directory
     script = script_directory()
-    rev = script.get_revision("d5f9b2e8a314")
-    assert rev.down_revision == "d3b7e1f90a64"
-    assert script.get_revision("d3b7e1f90a64") is not None
+    assert script.get_revision("0001").down_revision is None
 
 
-def test_list_missing_indexes_sees_then_stops_listing():
+def test_list_missing_indexes_finds_the_hot_paths_covered():
     from scripts.list_missing_indexes import find_missing
     engine = _fresh_engine()
-    before = find_missing(sa.inspect(engine))
-    assert ("patients", "hospital_id") in before["foreign_keys"]
-    _upgrade(engine)
     after = find_missing(sa.inspect(engine))
     assert ("patients", "hospital_id") not in after["foreign_keys"]
     assert ("portal_appointments", "hospital_id") not in after["foreign_keys"]
@@ -73,7 +55,7 @@ def test_check_alembic_head_compare():
     assert compare(script, heads)[0] in ("ok", "multiple_heads")
     if len(heads) == 1:
         assert compare(script, heads)[0] == "ok"
-        status, message = compare(script, ["b9d2f6308e1c"])
+        status, message = compare(script, [])
         assert status == "behind" and "behind by" in message
         assert compare(script, ["zzzzzzzzzzzz"])[0] == "ahead"
 

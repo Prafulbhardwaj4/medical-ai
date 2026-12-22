@@ -9,12 +9,11 @@
 
   var SA = window.SA = window.SA || {};
   var ROUTES = {
-    home: 'Overview', hospitals: 'Hospitals', overview: 'Revenue & plans', analytics: 'Platform analytics',
+    home: 'Hospitals', analytics: 'Platform analytics & revenue', company: 'Company & GST',
     'master-catalogs': 'Master catalogs', suggestions: 'Suggestions', 'upgrade-requests': 'Upgrade requests',
-    'hospital-leads': 'Hospital leads', 'plan-inquiries': 'Plan inquiries', activity: 'Activity'
+    'hospital-leads': 'Leads & contact requests', 'plan-inquiries': 'Plan inquiries', activity: 'Audit log'
   };
-  var NEW_SECTIONS = ['home', 'activity'];
-  var DETAIL_PANE = { overview: 'info', staff: 'info', payments: 'info', requests: 'info', activity: 'info', notes: 'info', billing: 'aiscribe', ai: 'aiscribe' };
+  var NEW_SECTIONS = ['home', 'hospital', 'activity', 'company'];
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var routing = false;
 
@@ -89,26 +88,10 @@
       box.append(p.href && i < parts.length - 1 ? a(p.href, null, p.label) : h('span', 'sa-here', p.label));
     });
   }
-  function crumbsFor(route) { setCrumbs(route === 'home' ? [{ label: 'Overview' }] : [{ label: ROUTES[route] || route }]); }
-
-  function applyHospitalParams(params) {
-    var st = params.get('status');
-    if ((st === 'active' || st === 'inactive' || st === 'all') && typeof setHospitalFilter === 'function') {
-      var b = document.getElementById('filter-btn-' + st);
-      if (b) setHospitalFilter(st, b);
-    }
-    var q = params.get('q');
-    var inp = document.getElementById('hospital-search');
-    if (q !== null && inp) { inp.value = q; if (typeof renderHospitalsList === 'function') renderHospitalsList(); }
-  }
+  function crumbsFor(route) { setCrumbs([{ label: ROUTES[route] || route }]); }
 
   function openHospital(id, tab) {
-    var p = Promise.resolve(window.openDetail(id));
-    p.then(function () {
-      var name = (typeof currentHospitalData !== 'undefined' && currentHospitalData) ? currentHospitalData.name : ('Hospital #' + id);
-      setCrumbs([{ label: 'Hospitals', href: '#/hospitals' }, { label: name }]);
-      if (tab && typeof SA.openTab === 'function') SA.openTab(tab); else if (tab && DETAIL_PANE[tab] && typeof setDetailPane === 'function') setDetailPane(DETAIL_PANE[tab]);
-    });
+    if (SA.hospitalPage) return SA.hospitalPage.open(id, tab);
   }
 
   function apply() {
@@ -118,56 +101,46 @@
       if (r.route === 'hospital') {
         var id = parseInt(r.id, 10);
         if (id > 0) {
-          window.showSection('hospitals');
-          setCrumbs([{ label: 'Hospitals', href: '#/hospitals' }, { label: 'Hospital #' + id }]);
+          window.showSection('hospital');
+          setCrumbs([{ label: 'Hospitals', href: '#/home' }, { label: 'Hospital #' + id }]);
           openHospital(id, r.tab);
           return;
         }
-        r.route = 'hospitals';
+        r.route = 'home';
       }
+      if (r.route === 'hospitals' || r.route === 'overview') r.route = 'home';   // old links
       if (!ROUTES[r.route]) r.route = 'home';
       window.showSection(r.route);
-      if (r.route === 'hospitals') applyHospitalParams(r.params);
     } finally { routing = false; }
   }
 
   // ---------------------------------------------------------------- wrap the old navigation functions
   var origShow = window.showSection;
   window.showSection = function (name) {
+    if (name === 'hospitals' || name === 'overview') name = 'home';     // old calls land on the new Hospitals home
+    var shown = name;
+    if (name === 'hospital') name = 'home';                              // the sidebar stays on Hospitals
     if (!ROUTES[name]) return origShow(name);
     origShow(name);   // hides the old sections, sets the active nav + bottom-nav item, runs old loaders
     NEW_SECTIONS.forEach(function (n) {
       var el = document.getElementById('section-' + n);
-      if (el) el.style.display = n === name ? 'block' : 'none';
+      if (el) el.style.display = n === shown ? 'block' : 'none';
     });
-    if (name === 'home' && SA.home) SA.home.load();
-    if (name === 'activity' && SA.activity) SA.activity.load();
-    if (!routing) pushHash('#/' + name);
-    crumbsFor(name);
+    if (shown === 'home' && SA.home) SA.home.load();
+    if (shown === 'activity' && SA.activity) SA.activity.load();
+    if (shown === 'company' && SA.company) SA.company.load();
+    if (shown === 'analytics' && SA.analytics) SA.analytics.load();
+    if (!routing) pushHash('#/' + shown);
+    if (shown !== 'hospital') crumbsFor(shown);
     if (typeof closeSidebar === 'function') closeSidebar();
     window.scrollTo(0, 0);
   };
-
-  var origOpen = window.openDetail;
-  if (typeof origOpen === 'function') {
-    window.openDetail = function (id) {
-      if (!routing) pushHash('#/hospital/' + Number(id));
-      return origOpen(id);
-    };
-  }
-  var origClose = window.closeDetail;
-  if (typeof origClose === 'function') {
-    window.closeDetail = function () {
-      origClose();
-      pushHash(typeof SA.hospitalsHash === 'function' ? SA.hospitalsHash() : '#/hospitals');
-      crumbsFor('hospitals');
-    };
-  }
 
   // ---------------------------------------------------------------- shell DOM
   var ICON = {
     home: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6',
     activity: 'M13 10V3L4 14h7v7l9-11h-7z',
+    company: 'M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4',
     bell: 'M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9',
     user: 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z'
   };
@@ -187,21 +160,18 @@
     nav.dataset.saShell = '1';
     var by = {};
     nav.querySelectorAll('a.nav-item[id^="nav-"]').forEach(function (el) { by[el.id.slice(4)] = el; });
-    by.home = navItem('nav-home', 'Home', 'home', { route: 'home' });
-    by.activity = navItem('nav-activity', 'Activity', 'activity', { route: 'activity' });
+    by.home = navItem('nav-home', 'Hospitals', 'home', { route: 'home' });
+    by.activity = navItem('nav-activity', 'Audit log', 'activity', { route: 'activity' });
+    by.company = navItem('nav-company', 'Company & GST', 'company', { route: 'company' });
     by['@notifications'] = navItem('nav-notifications-action', 'Notifications', 'bell', { action: 'notifications' });
     by['@account'] = navItem('nav-account-action', 'My account & security', 'user', { action: 'account' });
-    if (by.overview) setLabel(by.overview, 'Revenue & plans');
-    if (by.analytics) setLabel(by.analytics, 'Platform analytics');
+    if (by.analytics) setLabel(by.analytics, 'Platform analytics & revenue');
+    if (by['hospital-leads']) setLabel(by['hospital-leads'], 'Leads & contact requests');
 
     var groups = [
-      ['Overview', ['home', '@notifications']],
-      ['Hospitals', ['hospitals']],
-      ['Money', ['overview']],
-      ['Requests & leads', ['upgrade-requests', 'hospital-leads', 'plan-inquiries', 'suggestions']],
-      ['Activity', ['activity']],
-      ['Platform analytics', ['analytics']],
-      ['Master catalogs', ['master-catalogs']],
+      ['Hospitals', ['home', '@notifications']],
+      ['Requests', ['hospital-leads', 'upgrade-requests', 'plan-inquiries']],
+      ['More', ['analytics', 'master-catalogs', 'suggestions', 'activity', 'company']],
       ['Settings & security', ['@account']]
     ];
     nav.textContent = '';
@@ -231,7 +201,7 @@
     if (!btn) return;
     btn.id = 'tab-btn-home';
     btn.setAttribute('onclick', "showSection('home')");
-    setLabel(btn, 'Home');
+    setLabel(btn, 'Hospitals');
   }
 
   function buildContainers() {
@@ -251,7 +221,7 @@
   }
 
   // ---------------------------------------------------------------- public API + start
-  SA.h = h; SA.a = a; SA.go = go; SA.parse = parse; SA.pushHash = pushHash;
+  SA.h = h; SA.a = a; SA.go = go; SA.parse = parse; SA.pushHash = pushHash; SA.setCrumbs = setCrumbs;
   SA.fmtDate = fmtDate; SA.fmtDateTime = fmtDateTime; SA.inr = inr;
   SA.hospLink = hospLink; SA.skeleton = skeleton; SA.errorBox = errorBox;
   SA.esc = (typeof sanitize === 'function') ? sanitize : function (s) { return String(s == null ? '' : s); };

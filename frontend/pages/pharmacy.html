@@ -60,27 +60,6 @@
         display: none !important;
       }
     }
-
-    @media (min-width: 901px) {
-      #pharm-attendance-card {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 16px;
-      }
-
-      #pharm-attendance-card .card-header {
-        margin-bottom: 0;
-        padding-bottom: 0;
-        border-bottom: none;
-        flex: 0 0 auto;
-      }
-
-      #pharm-attendance-card .staff-att-actions {
-        flex: 0 0 auto;
-      }
-    }
   </style>
 </head>
 
@@ -262,24 +241,7 @@
 
     <main class="main-content">
       <div class="mobile-section" id="section-attendance">
-        <div class="card att-card" id="pharm-attendance-card">
-          <div class="card-header" style="margin-bottom:0">
-            <h2>Today's Status</h2>
-          </div>
-          <div class="staff-att-status">
-            <span class="badge badge-grey" id="pharm-attendance-badge">Not marked</span>
-          </div>
-          <div class="staff-att-actions">
-            <div id="pharm-off-duty-time-line" style="display:none;font-size:13px;color:var(--slate)"></div>
-            <button class="btn btn-primary" id="pharm-btn-present" onclick="markPharmAttendance('present')">Mark
-              Present</button>
-            <button class="btn btn-outline" id="pharm-btn-break" onclick="markPharmAttendance('on_break')"
-              style="display:none">On Break</button>
-            <button class="btn btn-outline" id="pharm-btn-offduty" onclick="markPharmAttendance('off_duty')"
-              style="display:none;color:var(--danger);border-color:var(--danger)">Off Duty</button>
-          </div>
-        </div>
-      </div>
+        <div id="staff-attendance"></div>
 
       <div id="pharmacy-home-view" class="mobile-section active">
         <div class="card" id="pharm-queue-card">
@@ -900,6 +862,7 @@
   <div id="toast"></div>
   <script src="../config.js"></script>
   <script src="../js/api.js"></script>
+  <script src="../js/staff-attendance.js"></script>
   <script src="../js/tier-catalog.js"></script>
   <script src="../js/upgrade-gate.js"></script>
   <script src="../js/chat-widget.js"></script>
@@ -1001,7 +964,7 @@
       }
     }
 
-    if (["admin", "sub_admin", "pharmacy"].includes(getDoctor()?.role)) {
+    if (["admin", "pharmacy"].includes(getDoctor()?.role)) {
       document.getElementById('notif-bell-btn').style.display = '';
       loadNotifUnreadCount();
       setInterval(loadNotifUnreadCount, 30000);
@@ -1105,77 +1068,13 @@
       } catch (e) { }
     }
 
-    let pharmCurrentStatus = 'not_marked';
     let queueData = [];
     let currentRxToken = null;
     let currentRxHash = null;
 
-    async function loadPharmAttendance() {
-      try {
-        const data = await api("GET", "/doctors/attendance/my-status");
-        renderPharmBadge(data.status);
-        renderOffDutyTimeLine('pharm-off-duty-time-line', data.expected_off_duty_at);
-      } catch (e) { }
-    }
-
-    function renderPharmBadge(status) {
-      pharmCurrentStatus = status;
-      const badge = document.getElementById('pharm-attendance-badge');
-      const btnPresent = document.getElementById('pharm-btn-present');
-      const btnBreak = document.getElementById('pharm-btn-break');
-      const btnOffDuty = document.getElementById('pharm-btn-offduty');
-      document.getElementById('pharm-off-duty-time-line').style.display = (status === 'present' || status === 'on_break') ? '' : 'none';
-      if (status === 'present') {
-        badge.className = 'badge badge-green'; badge.textContent = 'Present';
-        btnPresent.style.display = 'none'; btnBreak.style.display = ''; btnOffDuty.style.display = '';
-      } else if (status === 'on_break') {
-        badge.className = 'badge badge-amber'; badge.textContent = 'On Break';
-        btnPresent.textContent = 'Resume'; btnPresent.style.display = ''; btnBreak.style.display = 'none'; btnOffDuty.style.display = '';
-      } else if (status === 'off_duty') {
-        badge.className = 'badge badge-red'; badge.textContent = 'Off Duty';
-        btnPresent.textContent = 'Mark Present'; btnPresent.style.display = ''; btnBreak.style.display = 'none'; btnOffDuty.style.display = 'none';
-      } else {
-        badge.className = 'badge badge-grey'; badge.textContent = 'Not marked';
-        btnPresent.textContent = 'Mark Present'; btnPresent.style.display = ''; btnBreak.style.display = 'none'; btnOffDuty.style.display = 'none';
-      }
-    }
-
-    function isPharmPresent() {
-      const badge = document.getElementById('pharm-attendance-badge');
-      return badge && (badge.textContent === 'Present' || badge.textContent === 'On Break');
-    }
-
-    async function markPharmAttendance(status) {
-      try {
-        const wasAlreadyPresent = pharmCurrentStatus === status;
-        const alreadyActive = pharmCurrentStatus === "present" || pharmCurrentStatus === "on_break";
-        let expected_off_duty_at;
-        if (status === 'present' && !alreadyActive) {
-          expected_off_duty_at = await openOffDutyTimeModal();
-          if (!expected_off_duty_at) return;
-        }
-        await markAttendanceCommon(status, null, { expected_off_duty_at }, alreadyActive);
-        renderPharmBadge(status);
-        if (status === 'present' || status === 'on_break') {
-          try {
-            const s = await api("GET", "/doctors/attendance/my-status", null, false, true);
-            renderOffDutyTimeLine('pharm-off-duty-time-line', s.expected_off_duty_at);
-          } catch (e) { }
-        }
-        if (!wasAlreadyPresent) {
-          const labels = { present: "Marked present.", on_break: "On break.", off_duty: "Marked off duty." };
-          toast(labels[status] || "Status updated.", "success");
-        }
-      } catch (e) { toast(e.message, "error"); }
-    }
-
-    async function loadQueue() {
-      try {
-        queueData = await api("GET", "/pharmacy/queue");
-        renderQueue();
-      } catch (e) { toast(e.message, "error"); }
-      loadAdmissionPharmQueue();
-    }
+    const pharmAtt = StaffAttendance.mount('staff-attendance', { prefix: 'pharm' });
+    function loadPharmAttendance() { return pharmAtt.load(); }
+    function isPharmPresent() { return pharmAtt.isPresent(); }
 
     let admissionPharmQueueData = [];
 

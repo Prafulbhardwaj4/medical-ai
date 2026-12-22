@@ -1,0 +1,9 @@
+/* Hospitals home, hospital page, charts. Uses the existing theme variables only. */
+.sa-charts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+@media (max-width: 900px) { .sa-charts { grid-template-columns: 1fr; } }
+.sa-chart-box { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 12px 14px; min-width: 0; }
+.sa-chart { position: relative; height: 190px; margin-top: 6px; }
+#section-hospital details summary { cursor: pointer; font-weight: 700; color: var(--navy); margin: 12px 0 8px; }
+#section-hospital .form-row, .modal .form-row { display: flex; gap: 12px; flex-wrap: wrap; }
+#section-hospital .form-row > *, .modal .form-row > * { flex: 1 1 200px; min-width: 0; }
+.modal .form-group { margin-bottom: 12px; }

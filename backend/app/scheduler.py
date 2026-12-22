@@ -17,64 +17,25 @@ from app.database import SessionLocal
 from app.models.hospital import Hospital
 from app.models.day_end_close import DayEndClose
 from app.utils.timezone import ist_today, now_ist, now_ist_naive
-from app.utils.billing_cycle import is_past_grace
-from app.utils.pilot import PILOT_TIERS
+from app.utils.hospital_status import run_status_sweep
 from app.utils.audit import log_action
 
 logger = logging.getLogger("scheduler")
 
-
-def run_billing_deactivation_sweep_for_all_hospitals():
-    """Item 4/7: once a hospital's grace window has fully passed with no
-    renewal, the whole account is deactivated. Runs once daily alongside
-    the midnight day-end close — day-level granularity is fine here since
-    every date in the spec (cycle-end, grace-end, deactivation date) is
-    itself a whole day, not a specific time. The AI-Scribe-stops-at-
-    cycle-end part is enforced live on every /structure call via
-    is_ai_scribe_period_active, independent of this sweep."""
+def run_status_sweep_for_all_hospitals():
+    """Nightly: trial/plan-end deactivation and the 15-day plan-end notice (logic in utils/hospital_status.py)."""
     db = SessionLocal()
     try:
-        now = now_ist_naive()
-        hospitals = db.query(Hospital).filter(
-            Hospital.is_active == True,  # noqa: E712
-            Hospital.billing_cycle_start.isnot(None),
-            Hospital.tier.notin_(PILOT_TIERS),  # pilots have their own lifecycle, not the monthly cycle
-        ).all()
-        deactivated = []
-        for hospital in hospitals:
-            if is_past_grace(hospital, now):
-                hospital.is_active = False
-                logger.info(f"Auto-deactivated hospital {hospital.id} ({hospital.name}) — grace window passed with no renewal.")
-                deactivated.append(hospital)
-        db.commit()
-        for hospital in deactivated:
-            log_action(
-                db, None,
-                action="hospital_auto_deactivated",
-                target_type="hospital", target_id=hospital.id, target_label=hospital.name,
-                details="Grace window passed with no renewal",
-                hospital_id=hospital.id
-            )
-    finally:
-        db.close()
-
-
-def run_pilot_lifecycle_sweep_for_all_hospitals():
-    """Nightly (00:00 IST): deadline-day notification, and deactivation once the pilot grace period is over.
-    All logic lives in app/utils/pilot_lifecycle.py; request-time enforcement uses the same function."""
-    from app.utils.pilot_lifecycle import run_pilot_lifecycle_sweep
-
-    db = SessionLocal()
-    try:
-        n = run_pilot_lifecycle_sweep(db)
-        if n:
-            logger.info(f"Pilot sweep deactivated {n} hospital(s) after their grace period.")
+        result = run_status_sweep(db)
+        from app.utils.credit_engine import expire_ended_wallets
+        expire_ended_wallets(db)  # leftover credits expire at plan-year end
+        if result["deactivated"] or result["notified"]:
+            logger.info(f"Status sweep: {result}")
     except Exception as e:
         db.rollback()
-        logger.warning(f"Pilot lifecycle sweep failed: {e}")
+        logger.warning(f"Status sweep failed: {e}")
     finally:
         db.close()
-
 
 GENERATED_PDF_MAX_AGE_DAYS = 3
 
@@ -288,9 +249,7 @@ def start_scheduler():
 def _startup_catchup():
     """Runs in a worker thread at startup: catches up on whatever was missed while the server was down."""
     run_midnight_close_for_all_hospitals()  # any day missed while the server was down
-    from app.utils.usage_history import finalize_usage_snapshots_for_all_hospitals
-    finalize_usage_snapshots_for_all_hospitals()  # store ended months/cycles not stored yet (add-only)
-    run_pilot_lifecycle_sweep_for_all_hospitals()  # a pilot deadline missed while the server was down
+    run_status_sweep_for_all_hospitals()  # a trial or plan end missed while the server was down
     purge_generated_files()
 
 
@@ -309,11 +268,8 @@ def _midnight_work():
     """The nightly jobs, run in a worker thread so the event loop keeps serving requests."""
     purge_generated_files()
     run_midnight_close_for_all_hospitals()
-    run_billing_deactivation_sweep_for_all_hospitals()
     run_retention_jobs()
-    run_pilot_lifecycle_sweep_for_all_hospitals()
-    from app.utils.usage_history import finalize_usage_snapshots_for_all_hospitals
-    finalize_usage_snapshots_for_all_hospitals()
+    run_status_sweep_for_all_hospitals()
 
 
 async def _scheduler_leader_main():

@@ -1,28 +1,17 @@
 import asyncio
 import contextlib
 import datetime
-import importlib.util
 import os
 import threading
 
 import pytest
 import sqlalchemy as sa
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
 from sqlalchemy.exc import IntegrityError
 
 from app import scheduler
 from app.config import settings
+from app.database import Base
 from app.routers import billing
-
-MIGRATION = os.path.join(os.path.dirname(__file__), "..", "migrations", "versions", "c4e8a1d7f203_day_end_closes_unique.py")
-
-
-def _load_migration():
-    spec = importlib.util.spec_from_file_location("p9_day_end_unique", MIGRATION)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def _engine_with_closes(rows):
@@ -36,29 +25,11 @@ def _engine_with_closes(rows):
                          {"h": hid, "d": day})
     return engine
 
-
-def _run_upgrade(engine):
-    mod = _load_migration()
-    with engine.begin() as conn:
-        with Operations.context(MigrationContext.configure(conn)):
-            mod.upgrade()
-
-
-def test_migration_stops_on_duplicates_and_deletes_nothing():
-    day = datetime.date(2026, 11, 1)
-    engine = _engine_with_closes([(1, day), (1, day), (2, day)])
-    with pytest.raises(RuntimeError) as err:
-        _run_upgrade(engine)
-    assert "hospital 1" in str(err.value) and "ids 1, 2" in str(err.value)
-    with engine.connect() as conn:
-        assert conn.execute(sa.text("SELECT COUNT(*) FROM day_end_closes")).scalar() == 3
-
-
-def test_migration_adds_unique_rule_when_clean():
+def test_model_allows_one_close_per_hospital_per_day():
     day = datetime.date(2026, 11, 1)
     engine = _engine_with_closes([(1, day), (2, day)])
-    _run_upgrade(engine)
-    _run_upgrade(engine)  # safe to run twice
+    index = next(i for i in Base.metadata.tables["day_end_closes"].indexes if i.name == "uq_day_end_closes_hospital_date")
+    index.create(engine)
     with engine.begin() as conn:
         with pytest.raises(IntegrityError):
             conn.execute(sa.text("INSERT INTO day_end_closes (hospital_id, close_date) VALUES (1, :d)"), {"d": day})

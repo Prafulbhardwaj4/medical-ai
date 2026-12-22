@@ -4998,7 +4998,7 @@
           </details>
           <details>
             <summary>Which plan should we choose?</summary>
-            <div class="ans">Clinic is for one doctor with a receptionist and compounder. Nursing Home is for up to 3
+            <div class="ans">Clinic is for one doctor with a receptionist and nurse. Nursing Home is for up to 3
               doctors and adds admissions, wards and staff chat. Hospitals is for 4 to 6 doctors and about 250 patients
               a day. Enterprise is for hospital groups and large organisations, priced on demand. Clinic, Nursing Home
               and Hospitals each have plans with or without the AI scribe. Tell us about your hospital in the contact
@@ -5442,7 +5442,7 @@
         var msg = (note + val('f-msg')).trim().slice(0, 1000);
         btn.disabled = true; btn.textContent = 'Sending…'; err.textContent = '';
         sendInquiry({
-          requested_tier: tier || 'foundation', billing_period: 'yearly',
+          requested_tier: tier || 'clinic_basic', billing_period: 'yearly',
           hospital_name: val('f-hospital'), contact_name: val('f-name'), contact_phone: '+91' + val('f-phone'),
           contact_email: val('f-email'), state: val('f-state'), city: val('f-city'),
           preferred_language: val('f-lang'), message: msg

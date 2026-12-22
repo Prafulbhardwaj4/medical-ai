@@ -1879,7 +1879,10 @@ tbody tr:hover {
   }
 }
 
-/* Shared "Today's Status" attendance block — same on every staff page */
+/* Shared "Today's Status" attendance block — same on every staff page (drawn by js/staff-attendance.js) */
+#staff-attendance {
+  margin-bottom: 20px;
+}
 .staff-att-status {
   text-align: center;
   padding: 24px 0 20px;

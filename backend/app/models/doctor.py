@@ -7,7 +7,6 @@ import enum
 class UserRole(enum.Enum):
     super_admin = "super_admin"
     admin = "admin"
-    sub_admin = "sub_admin"
     doctor = "doctor"
     receptionist = "receptionist"
     nurse = "nurse"
@@ -46,6 +45,7 @@ class Doctor(Base):
     hospital_id = Column(Integer, ForeignKey("hospitals.id"), nullable=True)
     is_active = Column(Boolean, default=True, nullable=False)
     created_by = Column(Integer, ForeignKey("doctors.id"), nullable=True)
+    is_main_doctor = Column(Boolean, default=False, nullable=False)  # the admin account = doctor 1; only this account gets the Switch to Doctor button
     consultation_fee = Column(Float, nullable=True)
     professional_fee_per_admission = Column(Float, nullable=True)  # visiting/empanelled consultant's own fee for IPD care — distinct from the OPD consultation_fee and from the hospital's facility/room charges; blank = not applicable (e.g. in-house/salaried doctor)
     visit_fee = Column(Float, nullable=True)
@@ -64,8 +64,8 @@ class Doctor(Base):
         return self.hospital.billing_enabled if self.hospital else False
 
     @property
-    def hospital_tier(self):
-        return self.hospital.tier if self.hospital else "foundation"
+    def facility_type(self):
+        return self.hospital.facility_type if self.hospital else None
 
     @property
     def radiology_enabled(self):

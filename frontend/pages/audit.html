@@ -341,7 +341,7 @@
   <script>
     const doc = getDoctor();
     renderAdminNav('audit');
-    if (!doc || !["admin", "sub_admin"].includes(doc.role)) {
+    if (!doc || !["admin"].includes(doc.role)) {
       window.location.href = doc?.role === "super_admin" ? "superadmin.html" : "dashboard.html";
     }
 
@@ -406,7 +406,6 @@
     const ROLE_LABELS = {
       super_admin: "Super Admin",
       admin: "Admin",
-      sub_admin: "Sub Admin",
       doctor: "Doctor",
       system: "System"
     };
@@ -596,7 +595,7 @@
     loadActionOptions();
     fillTopbar();
 
-    if (["admin", "sub_admin"].includes(doc?.role)) {
+    if (["admin"].includes(doc?.role)) {
       document.getElementById('notif-bell-btn').style.display = '';
       loadNotifUnreadCount();
       setInterval(loadNotifUnreadCount, 30000);

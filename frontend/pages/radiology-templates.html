@@ -256,11 +256,11 @@
   <script>
     const doc = getDoctor();
     renderAdminNav('radiology-templates');
-    if (!doc || !["admin", "sub_admin"].includes(doc.role)) window.location.href = "dashboard.html";
+    if (!doc || !["admin"].includes(doc.role)) window.location.href = "dashboard.html";
     if (!requireAuth()) throw new Error("Not authenticated");
     fillTopbar();
 
-    if (["admin", "sub_admin", "pharmacy"].includes(getDoctor()?.role)) {
+    if (["admin", "pharmacy"].includes(getDoctor()?.role)) {
       document.getElementById('notif-bell-btn').style.display = '';
       loadNotifUnreadCount();
       setInterval(loadNotifUnreadCount, 30000);

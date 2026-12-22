@@ -26,7 +26,7 @@ from app.utils.auth import get_current_doctor
 from app.utils.rate_limit import limiter
 from app.utils.timezone import now_ist_naive
 
-# Same roles as the existing test catalog endpoints: admin and sub_admin.
+# Same roles as the existing test catalog endpoints: admin.
 router = APIRouter(prefix="/admin/test-import", tags=["test-import"])
 log = logging.getLogger(__name__)
 

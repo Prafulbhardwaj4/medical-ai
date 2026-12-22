@@ -19,6 +19,7 @@ from app.utils.audit import log_action
 from app.utils.monitoring import record_login_failure, record_lockout
 from app.utils.rate_limit import limiter, FailureThrottle, client_ip
 from app.utils.phone import normalize_phone
+from app.services import phone_change as phone_change_svc
 from app.services.whatsapp_messages import wipe_secrets_for_recipient
 import json
 from pydantic import BaseModel
@@ -131,10 +132,10 @@ def login(request: Request, payload: DoctorLogin, db: Session = Depends(get_db))
     # can't be used to find out which emails exist or which accounts are switched off.
     if not doctor.is_active:
         raise HTTPException(status_code=403, detail="Account is deactivated. Contact your admin.")
-    from app.utils.pilot_lifecycle import ensure_pilot_lifecycle
-    _pilot_expired = ensure_pilot_lifecycle(db, doctor.hospital) if (doctor.hospital_id and doctor.hospital) else False
-    if doctor.hospital_id and doctor.hospital and (not doctor.hospital.is_active or _pilot_expired):
-        raise HTTPException(status_code=403, detail="Your hospital account has been deactivated. Contact support.")
+    from app.utils.hospital_status import ensure_hospital_status
+    if doctor.hospital_id and doctor.hospital and ensure_hospital_status(db, doctor.hospital):
+        # Deactivated hospital: the same message as a wrong password, no mention of trial or deactivation.
+        raise HTTPException(status_code=401, detail="Invalid email or password")
 
     # A temporary password works for 7 days only (checked after the password is proven correct).
     if doctor.must_change_password and doctor.temp_password_expires_at and now_ist_naive() > doctor.temp_password_expires_at:
@@ -519,6 +520,8 @@ def update_me(
     ).first():
         raise HTTPException(status_code=400, detail="Another account at this hospital already uses that phone number")
 
+    if normalize_phone(current_doctor.phone or "") != phone:
+        phone_change_svc.require_verified(db, current_doctor, "staff", current_doctor.id, phone, payload.phone_change_id)
     _new_reg = (payload.registration_number or "").strip()
     if len(_new_reg) > 50:
         raise HTTPException(status_code=400, detail="Registration number is too long")
@@ -530,7 +533,7 @@ def update_me(
     current_doctor.name = name
     current_doctor.phone = phone
     current_doctor.registration_number = _new_reg
-    if current_doctor.role.value == "doctor":
+    if current_doctor.role.value == "doctor" or (current_doctor.role.value == "admin" and current_doctor.is_main_doctor):
         current_doctor.title = "Dr."
     elif payload.title in ("Dr.", "Mr.", "Ms."):
         current_doctor.title = payload.title

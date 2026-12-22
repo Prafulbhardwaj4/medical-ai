@@ -3,7 +3,7 @@
     python scripts/list_duplicate_day_end_closes.py
     python scripts/list_duplicate_day_end_closes.py --database-url "postgresql://user:pass@host/db"
 
-Run it BEFORE deploying the migration c4e8a1d7f203 (one close per hospital per day). Resolve each group by hand,
+The database allows one close per hospital per day; use this on a copy of data from elsewhere. Resolve each group by hand,
 for example keep the row reception counted by hand and delete the auto-closed one. Exit code 1 if duplicates
 exist, 0 if there are none.
 """

@@ -1,5 +1,5 @@
 """Hospital: choose tests from the MASTER list, set the price, done (ticks or a two-column Excel file).
-admin and sub_admin for their own hospital; super_admin on behalf of a hospital (passes hospital_id).
+admin for their own hospital; super_admin on behalf of a hospital (passes hospital_id).
 Not tier-gated. Pharmacy/lab/ordering flows are not touched: the hospital just gets normal test rows."""
 import io
 from app.config import settings
@@ -26,8 +26,8 @@ from app.utils.roles import require_roles
 router = APIRouter(prefix="/admin/master-select/tests", tags=["master-select-tests"])
 log = logging.getLogger(__name__)
 
-# admin and sub_admin (same as the test catalog), plus super_admin on behalf of a hospital.
-_roles = require_roles("admin", "sub_admin", "super_admin")
+# admin (same as the test catalog), plus super_admin on behalf of a hospital.
+_roles = require_roles("admin", "super_admin")
 
 
 class SelectedTest(BaseModel):

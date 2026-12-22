@@ -15,6 +15,7 @@ class PatientMergeIn(BaseModel):
 class PatientCreate(SafeTextModel):
     name: str
     phone: str
+    phone_change_id: Optional[int] = None  # only used when editing: the verified phone-number change
     age: int
     date_of_birth: Optional[date] = None
 

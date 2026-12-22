@@ -37,13 +37,6 @@ def ist_day_bounds_utc(d: date = None):
     return start_ist - IST_OFFSET, end_ist - IST_OFFSET
 
 
-def utc_naive_to_ist_date(dt: datetime):
-    """DEPRECATED — kept only so any stray old import doesn't crash. All
-    naive datetimes in this app are now IST already; use ist_date() or
-    dt.date() directly instead of this."""
-    return ist_date(dt)
-
-
 def ist_date(dt: datetime):
     """Convert a stored datetime to its IST calendar date. Naive datetimes
     are assumed to already be IST wall-clock (this app's storage convention

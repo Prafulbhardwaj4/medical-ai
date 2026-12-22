@@ -10,7 +10,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models.ai_scribe_topup import AiScribeTopup
+from app.models.credits import CreditTopup
 from app.models.audit_log import AuditLog
 from app.models.doctor import Doctor
 from app.models.hospital import Hospital
@@ -18,6 +18,7 @@ from app.models.hospital_lead import HospitalLead
 from app.models.subscription_payment import SubscriptionPayment
 from app.models.suggestion import Suggestion
 from app.models.upgrade_request import UpgradeRequest
+from app.utils.plan_labels import plan_label
 from app.routers.superadmin_overview import _AUDIT_TARGETS, _iso
 from app.utils.audit import log_action
 from app.utils.rate_limit import limiter
@@ -168,15 +169,16 @@ def hospital_payments(
         return best[1] if best else None
 
     topups = (
-        db.query(AiScribeTopup).filter(AiScribeTopup.hospital_id == hospital_id)
-        .order_by(AiScribeTopup.purchased_at.desc()).limit(20).all()
+        db.query(CreditTopup).filter(CreditTopup.hospital_id == hospital_id)
+        .order_by(CreditTopup.created_at.desc()).limit(20).all()
     )
     return {
         "page": page, "page_size": page_size, "total": total, "has_more": page * page_size < total,
         "collected_total": float(collected),
         "items": [
             {
-                "id": p.id, "tier": p.tier, "billing_period": p.billing_period, "amount": float(p.amount),
+                "id": p.id, "plan_id": p.plan_id, "doctors": p.doctors, "year_number": p.year_number, "amount": float(p.amount),
+                "gst_amount": float(p.gst_amount or 0), "payment_mode": p.payment_mode, "payment_reference": p.payment_reference,
                 "period_start": _iso(p.period_start), "period_end": _iso(p.period_end),
                 "collected_by": by, "note": p.note, "created_at": _iso(p.created_at), "audit_id": audit_for(p),
             }
@@ -184,9 +186,9 @@ def hospital_payments(
         ],
         "topups": [
             {
-                "id": t.id, "block_size": t.block_size, "price_paid": float(t.price_paid),
-                "payment_collected": bool(t.payment_collected), "purchased_at": _iso(t.purchased_at),
-                "expires_at": _iso(t.expires_at), "used": t.consultations_used, "granted": t.consultations_granted,
+                "id": t.id, "credits": t.credits, "price_paid": float(t.price or 0),
+                "purchased_at": _iso(t.created_at), "expires_at": _iso(t.expires_at),
+                "credits_left": (t.units_remaining or 0) // 60,
             }
             for t in topups
         ],
@@ -207,7 +209,7 @@ def hospital_requests(
     sugg = db.query(Suggestion).filter(Suggestion.hospital_id == hospital_id).order_by(Suggestion.created_at.desc()).limit(50).all()
     return {
         "upgrade_requests": [
-            {"id": u.id, "requested_tier": u.requested_tier, "status": u.status, "contact_name": u.contact_name,
+            {"id": u.id, "requested_tier": plan_label(u.requested_facility_type, u.requested_plan_code), "status": u.status, "contact_name": u.contact_name,
              "owner": u.owner, "next_follow_up_at": _iso(u.next_follow_up_at), "created_at": _iso(u.created_at)}
             for u in ups
         ],

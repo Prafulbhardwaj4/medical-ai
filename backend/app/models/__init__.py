@@ -41,4 +41,13 @@ from app.models.master_import_preview import MasterImportPreview
 from app.models.whatsapp_message import WhatsappMessage
 from app.models.patient_reset_code import PatientResetCode
 from app.models.staff_reset_code import StaffResetCode
+from app.models.phone_change_code import PhoneChangeCode
 from app.models.superadmin_event import SuperAdminEvent
+from app.models.plan import FacilityLimit, Plan, PlanVariant, PlanFeature, PlanRole, TopupPack
+from app.models.credits import HospitalWallet, CreditTopup, TopupRequest, CreditLedger
+from app.models.document_snapshot import DocumentSnapshot
+from app.models.company import CompanySetting, CompanySequence, SubscriptionDocument
+from app.models import indexes  # noqa: F401  (hot-path and safety indexes)
+
+from app.utils.immutability import register_retention_guards
+register_retention_guards()  # invoices, notes, frozen documents and our own bills are never hard-deleted

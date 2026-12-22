@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
+from app.utils.plan_gate import require_feature
 from sqlalchemy.orm import Session
 from sqlalchemy import or_, and_
 from datetime import date, datetime, timedelta
@@ -24,12 +25,14 @@ from app.utils.order_lifecycle import is_order_expired
 from app.routers.attendance import require_present
 from app.services.pdf_service import generate_test_report_pdf, generate_combined_test_report_pdf
 from fastapi.responses import FileResponse
+from app.utils.pdf_response import pdf_response
 from app.utils.receipts import next_report_number, generate_verify_hash
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 import os
 
-router = APIRouter(prefix="/lab", tags=["lab"])
+router = APIRouter(prefix="/lab", tags=["lab"], dependencies=[Depends(require_feature("lab", "Lab"))])
+public_router = APIRouter(prefix="/lab", tags=["lab"])  # report verification links: no login, so no plan check
 from app.utils.rate_limit import limiter
 from app.utils.qr_hash import hash_equals
 
@@ -37,7 +40,7 @@ VALID_TRANSITIONS = {"sample_collected", "processing", "result_entered"}
 
 
 def require_lab(current_doctor: Doctor):
-    if current_doctor.role.value not in ["lab", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["lab", "admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
 
@@ -72,11 +75,11 @@ def _is_hiv_order(db: Session, order: TestOrder) -> bool:
 
 def _require_hiv_access(db: Session, order: TestOrder, current_doctor: Doctor):
     """Tighter than the general lab-role check — an HIV order additionally
-    requires admin/sub_admin, or a lab-role account explicitly granted
+    requires admin, or a lab-role account explicitly granted
     is_hiv_authorized (Phase 6 item 21)."""
     if not _is_hiv_order(db, order):
         return
-    if current_doctor.role.value in ("admin", "sub_admin"):
+    if current_doctor.role.value in ("admin",):
         return
     if current_doctor.role.value == "lab" and current_doctor.is_hiv_authorized:
         return
@@ -401,9 +404,9 @@ def list_hiv_orders(
     current_doctor: Doctor = Depends(get_current_doctor)
 ):
     """Distinct, restricted view — HIV orders never appear in the general
-    queue (see get_lab_queue's exclusion filter). Only admin/sub_admin or
+    queue (see get_lab_queue's exclusion filter). Only admin or
     an explicitly HIV-authorized lab account can see this at all."""
-    if current_doctor.role.value not in ("admin", "sub_admin") and not (
+    if current_doctor.role.value not in ("admin",) and not (
         current_doctor.role.value == "lab" and current_doctor.is_hiv_authorized
     ):
         raise HTTPException(status_code=403, detail="This view requires HIV-access authorization")
@@ -1092,7 +1095,7 @@ def acknowledge_critical_result(
         raise HTTPException(status_code=400, detail="This order has no active critical-result alert")
 
     doctor_id, _, _ = _resolve_ordering_context(db, order)
-    if current_doctor.role.value not in ("admin", "sub_admin") and current_doctor.id != doctor_id:
+    if current_doctor.role.value not in ("admin",) and current_doctor.id != doctor_id:
         raise HTTPException(status_code=403, detail="Only the ordering doctor or an admin can acknowledge this")
 
     order.critical_ack_at = now_ist_naive()
@@ -1324,7 +1327,7 @@ def verify_and_release_result(
 def get_tat_trace(
     order_id: int,
     db: Session = Depends(get_db),
-    current_doctor: Doctor = Depends(require_roles("lab", "admin", "sub_admin"))
+    current_doctor: Doctor = Depends(require_roles("lab", "admin"))
 ):
     """Stage-by-stage handoff timestamps so a delay is traceable to a
     specific stage rather than one opaque total (Phase 5 item 16)."""
@@ -1445,7 +1448,7 @@ def get_test_report(
     )
 
     log_record_access(db, current_doctor, "lab_report_downloaded", "test_order", order.id, f"Test order {order.id}")
-    return FileResponse(filepath, media_type="application/pdf", filename=os.path.basename(filepath))
+    return pdf_response(filepath, f"test_report_{order.id}.pdf")
 
 
 @router.get("/patient-reports/{patient_id}")
@@ -1759,10 +1762,10 @@ def get_combined_test_report(
     )
 
     log_record_access(db, current_doctor, "lab_report_downloaded", "test_order", orders[0].id, "Test orders " + ",".join(str(o.id) for o in orders))
-    return FileResponse(filepath, media_type="application/pdf", filename=os.path.basename(filepath))
+    return pdf_response(filepath, f"test_report_{orders[0].id}.pdf")
 
 
-@router.get("/verify/{order_id:int}")
+@public_router.get("/verify/{order_id:int}")
 @limiter.limit("10/minute")
 def verify_lab_report(request: Request, order_id: int, hash: str, db: Session = Depends(get_db)):
     """Public, unauthenticated — item 1, same pattern as billing.py's
@@ -1791,7 +1794,7 @@ def verify_lab_report(request: Request, order_id: int, hash: str, db: Session = 
     }
 
 
-@router.get("/verify/combined")
+@public_router.get("/verify/combined")
 @limiter.limit("10/minute")
 def verify_combined_lab_report(request: Request, ids: str, hash: str, db: Session = Depends(get_db)):
     """Public, unauthenticated — combined-report counterpart, same

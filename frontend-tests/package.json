@@ -1,0 +1,7 @@
+{
+  "name": "scribekare-frontend-tests",
+  "private": true,
+  "description": "Node tests for the plain HTML/JS frontend (no build step, kept outside frontend/ so Vercel never sees it). Run: node --test",
+  "scripts": { "test": "node --test" },
+  "devDependencies": { "jsdom": "^26.0.0" }
+}

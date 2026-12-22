@@ -10,15 +10,15 @@ from app.models.radiology_template_section import RadiologyTemplateSection
 from app.utils.auth import get_current_doctor
 from app.utils.audit import log_action
 
-from app.utils.tier_gate import require_tier, require_radiology_enabled
+from app.utils.plan_gate import require_feature, require_radiology_enabled
 
-router = APIRouter(prefix="/admin/radiology-templates", tags=["radiology-templates"], dependencies=[Depends(require_radiology_enabled), Depends(require_tier("scale", "Radiology / Imaging"))])
+router = APIRouter(prefix="/admin/radiology-templates", tags=["radiology-templates"], dependencies=[Depends(require_radiology_enabled), Depends(require_feature("radiology", "Radiology / Imaging"))])
 
 VALID_STUDY_TYPES = ["xray", "ct", "mri", "ultrasound"]
 
 
 def require_admin(current_doctor: Doctor):
-    if current_doctor.role.value not in ["admin", "sub_admin"]:
+    if current_doctor.role.value not in ["admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
 
@@ -28,7 +28,7 @@ def require_admin_or_radiology_read(current_doctor: Doctor):
     template edit changes what every future report in the hospital looks
     like. If you want radiology to fully manage their own templates instead,
     say so and this becomes require_admin everywhere in this file."""
-    if current_doctor.role.value not in ["admin", "sub_admin", "radiology"]:
+    if current_doctor.role.value not in ["admin", "radiology"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
 

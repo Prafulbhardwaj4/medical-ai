@@ -262,16 +262,19 @@
   var GEAR = "<svg width=\"16\" height=\"16\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z\"/></svg>";
   var CHEV = "<svg class=\"lg-chev\" width=\"14\" height=\"14\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M6 9l6 6 6-6\"/></svg>";
 
+  var USER = "<svg width=\"16\" height=\"16\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z\"/></svg>";
+
   function addSettings() {
     var menu = document.getElementById("profile-menu");
     if (!menu) return false;
     if (menu.querySelector("[data-legal-settings]")) return true;
+    var editItem = menu.querySelector('.profile-menu-item[onclick*="openEditDetailsModal"]');   // its icon was the same gear
+    if (editItem && editItem.querySelector("svg")) editItem.querySelector("svg").outerHTML = USER;
     var wrap = el("div", "lg-settings");
     wrap.setAttribute("data-legal-settings", "");
     var head = el("button", "profile-menu-item lg-settings-head");
     head.type = "button";
-    head.setAttribute("aria-expanded", "false");
-    head.innerHTML = GEAR + "<span>Settings</span>" + CHEV;
+    head.innerHTML = GEAR + "<span>Settings</span>";
     var sub = el("div", "lg-settings-sub");
     sub.hidden = true;
     [["privacy", "Privacy Policy"], ["terms", "Terms of Service"]].forEach(function (o) {
@@ -283,10 +286,9 @@
       });
       sub.append(b);
     });
-    head.addEventListener("click", function () {
-      var open = sub.hidden;
-      sub.hidden = !open;
-      head.setAttribute("aria-expanded", open ? "true" : "false");
+    head.addEventListener("click", function () {   // Settings is its own page now: Privacy Policy and Terms of Service live there
+      if (typeof closeProfileMenu === "function") closeProfileMenu();
+      window.location.href = "/pages/settings.html";
     });
     wrap.append(head, sub);
     var danger = menu.querySelector(".profile-menu-item.danger");

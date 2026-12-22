@@ -97,7 +97,7 @@ def list_hospital_doctors(request: Request, hospital_id: int, db: Session = Depe
         or_(
             Doctor.role == UserRole.doctor,
             and_(
-                Doctor.role == UserRole.sub_admin,
+                Doctor.role == UserRole.admin,   # the admin is the main doctor
                 Doctor.specialization.isnot(None),
                 Doctor.specialization != "",
                 Doctor.specialization != "Hospital Admin",
@@ -185,11 +185,9 @@ def bed_availability(request: Request, hospital_id: int, db: Session = Depends(g
     hospital = db.query(Hospital).filter(Hospital.id == hospital_id, Hospital.is_active == True).first()  # noqa: E712
     if not hospital:
         raise HTTPException(status_code=404, detail="Hospital not found")
-    if hospital.tier == "foundation":
-        # Foundation hospitals never have ward/admissions access at all — this
-        # isn't a "not configured yet" gap, the feature just doesn't apply to
-        # this tier, so the frontend hides the row entirely rather than
-        # showing a message that implies something's missing.
+    from app.utils.plan_gate import hospital_has_feature
+    if not hospital_has_feature(db, hospital.id, "ipd"):
+        # Plans without IPD (Clinic) have no beds at all, so the booking screen hides the row.
         return {"status": "not_applicable", "vacant_beds": None, "total_beds": 0}
 
     ward_types = db.query(AdmissionWardType).filter(AdmissionWardType.hospital_id == hospital_id).all()

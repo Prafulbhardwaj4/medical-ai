@@ -28,14 +28,15 @@ from app.utils.notify import (
 
 router = APIRouter(prefix="/referrals", tags=["referrals"])
 
-TIER_ORDER = {"foundation": 0, "growth": 1, "pilot_1": 1, "pilot_2": 1, "scale": 2, "enterprise": 3}  # pilots rank equal to Growth
+from app.utils.plan_gate import hospital_has_feature
 
 
 def _require_scale_or_above(hospital: Hospital):
     """Server-side enforcement of the Scale/Enterprise-only outbound gate —
     the frontend upgrade-gate check is UX only, this is the real gate."""
-    if TIER_ORDER.get(hospital.tier, 1) < TIER_ORDER["scale"]:
-        raise HTTPException(status_code=403, detail="Outbound referral requires the Scale or Enterprise plan")
+    from sqlalchemy.orm import object_session
+    if not hospital_has_feature(object_session(hospital), hospital.id, "referral"):
+        raise HTTPException(status_code=403, detail="Referral to another hospital is not included in your plan.")   
 
 
 def _hospital_or_404(db: Session, hospital_id: int) -> Hospital:
@@ -207,7 +208,7 @@ def get_referral(referral_id: int, current_doctor: Doctor = Depends(require_role
 
 @router.post("/{referral_id}/acknowledge")
 def acknowledge_referral(referral_id: int, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["receptionist", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["receptionist", "admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
     r = db.query(CrossHospitalReferral).filter(CrossHospitalReferral.id == referral_id, CrossHospitalReferral.to_hospital_id == current_doctor.hospital_id).first()
     if not r:
@@ -224,7 +225,7 @@ def acknowledge_referral(referral_id: int, current_doctor: Doctor = Depends(get_
 
 @router.post("/{referral_id}/reject")
 def reject_referral(referral_id: int, body: RejectReferralIn, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["receptionist", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["receptionist", "admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
     if not (body.rejection_note or "").strip():
         raise HTTPException(status_code=400, detail="A note explaining the rejection is required")
@@ -271,7 +272,7 @@ def reject_referral(referral_id: int, body: RejectReferralIn, current_doctor: Do
 
 @router.post("/{referral_id}/reject-and-forward")
 def reject_and_forward_referral(referral_id: int, body: RejectAndForwardIn, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["receptionist", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["receptionist", "admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
     hospital = db.query(Hospital).filter(Hospital.id == current_doctor.hospital_id).first()

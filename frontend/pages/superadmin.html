@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="../css/superadmin-shell.css" />
   <link rel="stylesheet" href="../css/superadmin-360.css" />
   <link rel="stylesheet" href="../css/superadmin-links.css" />
+  <link rel="stylesheet" href="../css/superadmin-hospitals.css" />
   <script src="../js/custom-select.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js" integrity="sha384-dug+JxfBvklEQdJ4AYuBBAIScUz0bVN73xpy273gcAwHjb3qI0fXmuYNaNfdyYJG" crossorigin="anonymous"></script>
   <style>
@@ -938,39 +939,6 @@
     </div>
   </div>
 
-  <div class="modal-overlay" id="lead-hospital-modal">
-    <div class="modal" style="max-width:480px">
-      <div class="modal-header">
-        <h2>Create hospital from lead</h2>
-        <button class="modal-close" onclick="closeModal('lead-hospital-modal')">×</button>
-      </div>
-      <input class="form-control" id="lh-name" placeholder="Hospital name" style="margin-bottom:14px" />
-      <select class="form-control" id="lh-type" style="margin-bottom:14px">
-        <option value="private">Private</option>
-        <option value="government">Government</option>
-      </select>
-      <select class="form-control" id="lh-tier" style="margin-bottom:14px" onchange="refreshPlanPreview('lh')">
-        <option value="foundation" selected>Foundation</option>
-        <option value="growth">Growth</option>
-        <option value="scale">Scale</option>
-        <option value="enterprise">Enterprise</option>
-      </select>
-      <label class="form-label" style="font-size:12.5px;color:var(--slate)">Plan Duration</label>
-      <select class="form-control" id="lh-period" style="margin-bottom:10px" onchange="refreshPlanPreview('lh')">
-        <option value="monthly" selected>Monthly</option>
-        <option value="yearly">Yearly</option>
-      </select>
-      <div id="lh-plan-preview" style="background:#f0faf9;border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.6;color:var(--navy);margin-bottom:14px"></div>
-      <label class="form-label" style="font-size:12.5px;color:var(--slate)">Billing Cycle Start Date</label>
-      <input type="date" class="form-control" id="lh-cycle" style="margin-bottom:14px" />
-      <div class="err-msg" id="lh-err" style="margin-bottom:12px"></div>
-      <div style="display:flex;gap:12px">
-        <button class="btn btn-primary" style="flex:1" onclick="submitLeadHospital()">Create</button>
-        <button class="btn btn-outline" style="flex:1" onclick="closeModal('lead-hospital-modal')">Cancel</button>
-      </div>
-    </div>
-  </div>
-
   <div class="modal-overlay" id="tier-trail-modal">
     <div class="modal" style="max-width:560px;max-height:85vh;display:flex;flex-direction:column;padding:0;overflow:hidden">
       <div style="background:var(--navy);color:#fff;padding:20px 24px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
@@ -1209,13 +1177,11 @@
       document.getElementById(`nav-${name}`).classList.add('active');
       document.querySelectorAll('.bottom-nav-item').forEach(el => el.classList.remove('active'));
       document.getElementById(`tab-btn-${name}`)?.classList.add('active');
-      if (name === 'overview') loadStats();
-      if (name === 'hospitals') loadHospitals();
       if (name === 'upgrade-requests') loadUpgradeRequests();
       if (name === 'suggestions') loadSuggestions();
       if (name === 'hospital-leads') loadHospitalLeads();
       if (name === 'plan-inquiries') loadPlanInquiries();
-      if (name === 'analytics') loadAnalyticsPane(analyticsPane);
+      if (name === 'analytics' && window.SA && SA.analytics) SA.analytics.load();
       if (name === 'master-catalogs' && window.MasterCatalogs) window.MasterCatalogs.open();
     }
 
@@ -1323,38 +1289,7 @@
     function openLeadHospital(id) {
       const l = allHospitalLeads.find(x => x.id === id);
       if (!l) return;
-      leadHospitalCtx = id;
-      document.getElementById('lh-name').value = l.hospital_name;
-      document.getElementById('lh-type').value = 'private';
-      document.getElementById('lh-tier').value = 'foundation';
-      document.getElementById('lh-period').value = 'monthly';
-      refreshPlanPreview('lh');
-      document.getElementById('lh-cycle').value = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-      document.getElementById('lh-err').textContent = '';
-      openModal('lead-hospital-modal');
-    }
-
-    async function submitLeadHospital() {
-      if (!leadHospitalCtx) return;
-      try {
-        const h = await api('POST', `/admin/hospital-leads/${leadHospitalCtx}/create-hospital`, {
-          name: document.getElementById('lh-name').value,
-          hospital_type: document.getElementById('lh-type').value,
-          tier: document.getElementById('lh-tier').value,
-          billing_cycle_start: document.getElementById('lh-cycle').value || null,
-          billing_period: document.getElementById('lh-period').value,
-        });
-        closeModal('lead-hospital-modal');
-        toast(`Hospital created (${h.hospital_code}). Add its admin from the hospital page.`, 'success');
-        loadHospitalLeads();
-      } catch (e) { document.getElementById('lh-err').textContent = e.message; }
-    }
-
-    async function toggleUpgradeRequestStatus(id) {
-      try {
-        await api('PATCH', `/admin/upgrade-requests/${id}/mark-contacted`, {});
-        loadUpgradeRequests();
-      } catch (e) { toast(e.message, 'error'); }
+      window.openCreateHospital({ lead_id: l.id, name: l.hospital_name, state: l.state, city: l.city });
     }
 
     // ── HOSPITAL LEADS ──
@@ -1435,13 +1370,6 @@
       } catch (e) {
         el.innerHTML = `<p style="color:var(--danger)">${sanitize(e.message)}</p>`;
       }
-    }
-
-    async function toggleHospitalLeadStatus(id) {
-      try {
-        await api('PATCH', `/admin/hospital-leads/${id}/mark-contacted`, {});
-        loadHospitalLeads();
-      } catch (e) { toast(e.message, 'error'); }
     }
 
     // ── PLAN INQUIRIES ──
@@ -1578,84 +1506,6 @@
     }
     loadNotifUnreadCount();
     setInterval(loadNotifUnreadCount, 30000);
-
-    async function loadStats() {
-      try {
-        const data = await api('GET', '/admin/stats');
-        document.getElementById('stat-hospitals').textContent = `${data.total_hospitals} / ${data.active_hospitals}`;
-        document.getElementById('stat-revenue').textContent = `Rs.${data.monthly_revenue.toLocaleString('en-IN')}`;
-        document.getElementById('stat-arr').textContent = `Rs.${(data.monthly_revenue * 12).toLocaleString('en-IN')}`;
-        document.getElementById('stat-new-hospitals').textContent = `+${data.new_hospitals_this_month} this month`;
-
-        const tierNames = { foundation: 'Foundation', growth: 'Growth', scale: 'Scale', enterprise: 'Enterprise', pilot_1: 'Pilot 1', pilot_2: 'Pilot 2' };
-        document.getElementById('stat-tier-breakdown').innerHTML = Object.entries(data.hospitals_by_tier || {})
-          .map(([tier, count]) => `<div style="display:flex;justify-content:space-between;font-size:13px"><span style="color:var(--slate)">${tierNames[tier] || tier}</span><strong>${count}</strong></div>`)
-          .join('');
-      } catch (e) {
-        toast('Failed to load stats', 'error');
-      }
-    }
-
-    async function loadRevenueList() {
-      const container = document.getElementById('revenue-list');
-      try {
-        const hospitals = await api('GET', '/admin/hospitals-list');
-        if (!hospitals || hospitals.length === 0) {
-          container.innerHTML = '<p style="color:var(--slate)">No hospitals yet.</p>';
-          renderCharts([]);
-          return;
-        }
-        const details = await Promise.all(hospitals.map(h => api('GET', `/admin/hospital/${h.id}`)));
-        container.innerHTML = details.map(h => `
-          <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid var(--border)">
-            <div>
-              <div style="font-weight:600"><a class="sa-link" href="#/hospital/${Number(h.id)}">${sanitize(h.name)}</a></div>
-              <div style="color:var(--slate);font-size:13px">${sanitize(h.city)} · ${h.doctor_count} doctor${h.doctor_count !== 1 ? 's' : ''}</div>
-            </div>
-            <div style="text-align:right">
-              <div style="font-weight:600;color:var(--teal)">Rs.${(h.monthly_revenue).toLocaleString('en-IN')}/mo</div>
-              <div style="font-size:12px;color:var(--slate)">Rs.${(h.monthly_revenue * 12).toLocaleString('en-IN')}/yr</div>
-            </div>
-          </div>
-        `).join('');
-        renderCharts(details);
-      } catch (e) {
-        container.innerHTML = '<p style="color:var(--slate)">Failed to load.</p>';
-      }
-    }
-
-    function renderCharts(details) {
-      const revCtx = document.getElementById('chart-revenue');
-      const typeCtx = document.getElementById('chart-type');
-      if (!revCtx || !typeCtx || typeof Chart === 'undefined') return;
-
-      const top = [...details].sort((a, b) => b.monthly_revenue - a.monthly_revenue).slice(0, 8);
-      if (revenueChart) revenueChart.destroy();
-      revenueChart = new Chart(revCtx, {
-        type: 'bar',
-        data: {
-          labels: top.map(h => h.name),
-          datasets: [{ label: 'Monthly Revenue (Rs.)', data: top.map(h => h.monthly_revenue), backgroundColor: '#0d9488' }]
-        },
-        options: {
-          responsive: true,
-          plugins: { legend: { display: false } },
-          scales: { y: { beginAtZero: true } }
-        }
-      });
-
-      const privateCount = details.filter(h => h.hospital_type !== 'government').length;
-      const govCount = details.filter(h => h.hospital_type === 'government').length;
-      if (typeChart) typeChart.destroy();
-      typeChart = new Chart(typeCtx, {
-        type: 'doughnut',
-        data: {
-          labels: ['Private', 'Government'],
-          datasets: [{ data: [privateCount, govCount], backgroundColor: ['#0d9488', '#1e3a5f'] }]
-        },
-        options: { responsive: true }
-      });
-    }
 
     // ── PLATFORM ANALYTICS (Phase 1: Hospital & growth) ──
     async function loadPlatformComparison() {
@@ -2155,16 +2005,6 @@
       }
     }
 
-    async function toggleHospitalBilling(hospitalId) {
-      try {
-        const data = await api('PATCH', `/admin/hospitals/${hospitalId}/toggle-billing`);
-        toast(`Billing ${data.billing_enabled ? 'enabled' : 'disabled'}.`, 'success');
-        openDetail(hospitalId);
-      } catch (e) {
-        toast(e.message, 'error');
-      }
-    }
-
     async function updateHospitalTier(hospitalId, tier) {
       const cat = (typeof TIER_CATALOG !== 'undefined') ? TIER_CATALOG : [];
       const order = cat.map(t => t.key);
@@ -2235,6 +2075,7 @@
       document.getElementById('ea-name').value = a.name.replace(/^(Dr\.|Mr\.|Ms\.)\s*/, '');
       document.getElementById('ea-email').value = a.email;
       document.getElementById('ea-phone').value = a.phone;
+      window._eaOldPhone = a.phone || '';
       document.getElementById('edit-account-err').textContent = '';
       document.getElementById('edit-account-modal').classList.add('open');
     }
@@ -2251,7 +2092,12 @@
         err.textContent = 'All fields are required.'; return;
       }
       try {
-        await api('PATCH', `/admin/accounts/${id}`, { name, email, phone, title: document.getElementById('ea-title').value });
+        const body = { name, email, phone, title: document.getElementById('ea-title').value };
+        if (phoneChanged(window._eaOldPhone, phone)) {
+          body.phone_change_id = await askPhoneOtp('staff', Number(id), phone);
+          if (!body.phone_change_id) return;
+        }
+        await api('PATCH', `/admin/accounts/${id}`, body);
         toast('Account updated.', 'success');
         closeEditAccountModal();
         openDetail(currentHospitalId);
@@ -3260,7 +3106,6 @@
     }
 
     // Load overview on start
-    loadStats();
     refreshSuggestionsBadge();
     refreshUpgradeRequestsBadge();
     refreshHospitalLeadsBadge();

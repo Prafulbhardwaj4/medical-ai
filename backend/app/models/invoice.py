@@ -15,8 +15,7 @@ class Invoice(Base):
     subtotal = Column(Float, nullable=True)  # pre-tax amount; null on invoices generated before GST was wired in
     gst_total = Column(Float, nullable=True)
     generated_by = Column(Integer, ForeignKey("doctors.id"), nullable=True)
-    generated_from = Column(String, nullable=True)  # actual stored values: current_doctor.role.value (e.g. "receptionist"/"admin"/"sub_admin"/"pharmacy") or the literal "admission_discharge" — see billing.py::finalize_invoice and admissions.py::discharge_patient
-    pdf_path = Column(String, nullable=True)
+    generated_from = Column(String, nullable=True)  # actual stored values: current_doctor.role.value (e.g. "receptionist"/"admin"/"pharmacy") or the literal "admission_discharge" — see billing.py::finalize_invoice and admissions.py::discharge_patient
     payment_method = Column(String, nullable=True)  # "cash" | "card" | "upi" | "mixed"
     receipt_number = Column(String, unique=True, nullable=True, index=True)
     amount_collected = Column(Float, nullable=True)  # actual cash/card/upi taken at discharge (shortfall vs deposit) — distinct from grand_total, which is the full bill

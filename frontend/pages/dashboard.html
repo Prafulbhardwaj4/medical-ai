@@ -33,25 +33,6 @@
       .desktop-tab.active {
         display: block;
       }
-
-      #attendance-card {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 16px;
-      }
-
-      #attendance-card .card-header {
-        margin-bottom: 0;
-        padding-bottom: 0;
-        border-bottom: none;
-        flex: 0 0 auto;
-      }
-
-      #attendance-card .staff-att-actions {
-        flex: 0 0 auto;
-      }
     }
   </style>
 </head>
@@ -252,33 +233,23 @@
       <div class="desktop-tab active" id="desktop-tab-home">
         <!-- Attendance tab: status only, matching lab.html -->
         <div class="mobile-section" id="section-attendance">
-          <div class="card att-card" id="attendance-card">
-            <div class="card-header" style="margin-bottom:0" id="att-card-header">
-              <h2>Today's Status</h2>
-            </div>
-            <div class="staff-att-status">
-              <span class="badge badge-grey" id="attendance-badge">Not marked</span>
+          <div id="staff-attendance">
+            <div data-slot="status-extra">
               <div id="room-display" style="margin-top:8px;font-size:13px;color:var(--slate)"></div>
             </div>
-            <div class="staff-att-actions" id="attendance-btns">
-              <div id="off-duty-time-line" style="display:none;font-size:13px;color:var(--slate)"></div>
+            <div data-slot="after-line">
               <select class="form-control" id="room-select" data-no-search style="display:none"
                 onchange="markAttendance(currentAttendanceStatus)"></select>
-              <button class="btn btn-primary btn-sm" id="btn-mark-present" onclick="markAttendance('present')">Mark
-                Present</button>
+            </div>
+            <div data-slot="middle">
               <div id="location-toggle" style="display:none;gap:6px;align-items:center">
                 <button type="button" class="btn btn-outline btn-sm" id="loc-toggle-btn"
                   onclick="toggleDoctorLocation()">In Cabin</button>
                 <button type="button" class="btn btn-outline btn-sm" id="emergency-btn"
                   onclick="toggleEmergency()" style="color:#dc2626;border-color:#dc2626">Emergency</button>
               </div>
-              <button class="btn btn-outline" id="btn-mark-break" onclick="markAttendance('on_break')"
-                style="display:none">On Break</button>
-              <button class="btn btn-outline" id="btn-mark-offduty" onclick="markAttendance('off_duty')"
-                style="display:none;color:var(--danger);border-color:var(--danger)">Off Duty</button>
             </div>
           </div>
-        </div>
 
         <!-- Stats tab -->
         <div class="mobile-section" id="section-stats">
@@ -622,8 +593,10 @@
 
   <script src="../config.js"></script>
   <script src="../js/api.js"></script>
+  <script src="../js/staff-attendance.js"></script>
   <script src="../js/tier-catalog.js"></script>
   <script src="../js/upgrade-gate.js"></script>
+  <script src="../js/doctor-vitals.js"></script>
   <script src="../js/chat-widget.js"></script>
   <script src="../js/suggestion-widget.js"></script>
   <script src="../js/tutorial.js"></script>
@@ -772,14 +745,10 @@
     }
 
     const doc = getDoctor();
-    if (doc && (doc.role === 'admin' || doc.role === 'super_admin')) window.location.href = 'analytics.html';
+    if (doc && (doc.role === 'super_admin' || (doc.role === 'admin' && !isActingAsDoctor()))) window.location.href = 'analytics.html';
     if (doc && doc.role === 'receptionist') window.location.href = 'receptionist.html';
     if (doc && doc.role === 'nurse') window.location.href = 'nurse.html';
     if (doc && doc.role === 'assistant') window.location.href = 'assistant.html';
-
-    if (doc && doc.role === 'sub_admin') {
-      document.getElementById('nav-add-doctor').style.display = '';
-    }
 
     if (!requireAuth()) throw new Error("Not authenticated");
     fillTopbar();
@@ -836,58 +805,33 @@
       } catch (e) { banner.style.display = 'none'; }
     }
 
-    function renderAttendanceBadge(status) {
-      currentAttendanceStatus = status;
-      const badge = document.getElementById('attendance-badge');
-      const btnPresent = document.getElementById('btn-mark-present');
-      const btnBreak = document.getElementById('btn-mark-break');
-      const btnOffDuty = document.getElementById('btn-mark-offduty');
-      const roomSelect = document.getElementById('room-select');
-      const locSelect = document.getElementById('location-toggle');
-      roomSelect.style.display = (status === 'present' || status === 'on_break') ? '' : 'none';
-      locSelect.style.display = (status === 'present') ? '' : 'none';
-      document.getElementById('off-duty-time-line').style.display = (status === 'present' || status === 'on_break') ? '' : 'none';
-
-      if (status === 'present') {
-        badge.className = 'badge badge-green';
-        badge.textContent = 'Present';
-        btnPresent.style.display = 'none';
-        btnBreak.style.display = '';
-        btnOffDuty.style.display = '';
-      } else if (status === 'on_break') {
-        badge.className = 'badge badge-amber';
-        badge.textContent = 'On Break';
-        btnPresent.style.display = 'none';
-        btnBreak.style.display = 'none';
-        btnOffDuty.style.display = '';
-        const resumeBtn = document.getElementById('btn-mark-present');
-        // Show "Resume" button instead
-        btnPresent.textContent = 'Resume';
-        btnPresent.style.display = '';
-      } else if (status === 'off_duty') {
-        badge.className = 'badge badge-red';
-        badge.textContent = 'Off Duty';
-        btnPresent.textContent = 'Mark Present';
-        btnPresent.style.display = '';
-        btnBreak.style.display = 'none';
-        btnOffDuty.style.display = 'none';
-      } else if (status === 'away_emergency') {
-        badge.className = 'badge badge-red';
-        badge.textContent = 'Away — Emergency';
-        btnPresent.textContent = 'Back In Cabin';
-        btnPresent.style.display = '';
-        btnBreak.style.display = 'none';
-        btnOffDuty.style.display = 'none';
-        checkResumeDraft();
-      } else {
-        badge.className = 'badge badge-grey';
-        badge.textContent = 'Not marked';
-        btnPresent.textContent = 'Mark Present';
-        btnPresent.style.display = '';
-        btnBreak.style.display = 'none';
-        btnOffDuty.style.display = 'none';
-      }
-    }
+    const docAtt = StaffAttendance.mount('staff-attendance', {
+      prefix: 'doc',
+      ids: { card: 'attendance-card', badge: 'attendance-badge', present: 'btn-mark-present', break: 'btn-mark-break', offduty: 'btn-mark-offduty', line: 'off-duty-time-line' },
+      toastWhenSame: 'Status updated.',
+      onRender(status) {
+        currentAttendanceStatus = status;
+        document.getElementById('room-select').style.display = (status === 'present' || status === 'on_break') ? '' : 'none';
+        document.getElementById('location-toggle').style.display = (status === 'present') ? '' : 'none';
+        if (status === 'away_emergency') checkResumeDraft();
+      },
+      async prepare(status, alreadyActive) {
+        const roomVal = document.getElementById('room-select').value;
+        let room_id = roomVal ? parseInt(roomVal) : null;
+        const extra = { location: status === 'present' ? currentDoctorLocation : null };
+        if (status === 'present' && !alreadyActive) {
+          extra.expected_off_duty_at = await openOffDutyTimeModal();
+          if (!extra.expected_off_duty_at) return null;
+          room_id = await openRoomSelectModal();
+        }
+        return { room_id, extra };
+      },
+      async afterMark(status, ctx) {
+        document.getElementById('room-display').textContent = '';
+        if (status === 'present' && !ctx.alreadyActive) await loadRoomOptions(ctx.sent.room_id);
+      },
+    });
+    function renderAttendanceBadge(status) { docAtt.render(status); }
 
     let currentDoctorLocation = 'in_cabin';
     let preEmergencyLocation = 'in_cabin';
@@ -982,37 +926,7 @@
       });
     }
 
-    async function markAttendance(status) {
-      try {
-        let roomVal = document.getElementById('room-select').value;
-        let room_id = roomVal ? parseInt(roomVal) : null;
-        const location = status === 'present' ? currentDoctorLocation : null;
-        const wasAlreadyPresent = currentAttendanceStatus === status;
-        const alreadyActive = currentAttendanceStatus === "present" || currentAttendanceStatus === "on_break";
-        let expected_off_duty_at;
-        if (status === 'present' && !alreadyActive) {
-          expected_off_duty_at = await openOffDutyTimeModal();
-          if (!expected_off_duty_at) return;
-          room_id = await openRoomSelectModal();
-        }
-        await markAttendanceCommon(status, room_id, { location, expected_off_duty_at }, alreadyActive);
-        renderAttendanceBadge(status);
-        if (status === 'present' || status === 'on_break') {
-          try {
-            const s = await api("GET", "/doctors/attendance/my-status", null, false, true);
-            renderOffDutyTimeLine('off-duty-time-line', s.expected_off_duty_at);
-          } catch (e) { }
-        }
-        document.getElementById('room-display').textContent = '';
-        if (status === 'present' && !alreadyActive) await loadRoomOptions(room_id);
-        if (!wasAlreadyPresent) {
-          const labels = { present: "Marked present.", on_break: "On break.", off_duty: "Marked off duty.", away_emergency: "Back in cabin." };
-          toast(labels[status] || "Status updated.", "success");
-        } else {
-          toast("Status updated.", "success");
-        }
-      } catch (e) { toast(e.message, "error"); }
-    }
+    function markAttendance(status) { return docAtt.mark(status); }
 
     loadAttendance();
 
@@ -1217,7 +1131,7 @@
 
     let sendToAdmissionPatientId = null;
     function openSendToAdmissionModal(patientId, patientName) {
-      if (typeof isFoundationTier === 'function' && isFoundationTier()) {
+      if (typeof planLacks === 'function' && planLacks('ipd')) {
         openUpgradeModal();
         return;
       }
@@ -1409,8 +1323,11 @@
 
     function vitalsCellHtml(q) {
       if (q.vitals_status === 'done') return '<span class="badge badge-teal">Recorded</span>';
-      if (q.vitals_status === 'sent_back') return '<span class="badge badge-red">Recheck sent</span>';
-      return '<span class="badge badge-grey" title="Send patient to nurse for vitals">Not recorded</span>';
+      // Backup when there is no nurse: the doctor records the vitals here.
+      const btn = (q.checkin_id && (q.status === 'waiting' || q.status === 'returned'))
+        ? ` <button class="btn btn-outline btn-sm" onclick="openDoctorVitals(${Number(q.checkin_id)}, ${jsArg(q.patient_name)})">Record Vitals</button>` : '';
+      if (q.vitals_status === 'sent_back') return '<span class="badge badge-red">Recheck sent</span>' + btn;
+      return '<span class="badge badge-grey" title="Not recorded yet">Not recorded</span>' + btn;
     }
 
     function renderQueueRow(q) {
@@ -1617,7 +1534,7 @@
     // First sign-in: the doctor tour starts by itself once. The "seen" flag is saved per account (same endpoints the
     // other roles use), so it never comes back on its own; Profile > Tutorial still replays it.
     (async function () {
-      if (!doc || (doc.role !== 'doctor' && doc.role !== 'sub_admin')) return;
+      if (!doc || doc.role !== 'doctor') return;
       if (urlParams.get('tutorial') === '1' || isDoctorDemoMode()) return;
       try {
         if (window.Legal && Legal.whenAccepted) await Legal.whenAccepted();   // never on top of the Terms and Privacy dialog

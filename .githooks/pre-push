@@ -1,0 +1,5 @@
+#!/bin/sh
+# Runs the same command as CI before every push. Skip once with: git push --no-verify
+cd "$(git rev-parse --show-toplevel)" || exit 1
+if command -v python3 >/dev/null 2>&1; then PY=python3; else PY=python; fi
+exec "$PY" scripts/check_all.py

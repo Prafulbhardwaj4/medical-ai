@@ -14,8 +14,8 @@ class PlanInquiry(Base):
     __tablename__ = "plan_inquiries"
 
     id = Column(Integer, primary_key=True, index=True)
-    requested_tier = Column(String, nullable=False)   # tier key, e.g. "growth"
-    billing_period = Column(String, nullable=False)    # "monthly" | "yearly"
+    requested_facility_type = Column(String, nullable=False)   # clinic | nursing_home | hospital | enterprise
+    requested_plan_code = Column(String, nullable=True)
     hospital_name = Column(String, nullable=False)
     contact_name = Column(String, nullable=False)
     contact_phone = Column(String, nullable=False)

@@ -1,4 +1,4 @@
-/* Marketing pricing for the public home page. Separate from tier-catalog.js (in-app tiers). */
+/* Marketing pricing for the public home page. Separate from tier-catalog.js (labels for old inquiry keys). */
 (function () {
   'use strict';
 
@@ -8,10 +8,10 @@
   var SCRIBE_CREDITS = ['Scribe credits visible on the dashboard', 'Extra credits can be added'];
 
   var CLINIC_BASIC = [
-    'Receptionist, doctor and compounder logins',
+    'Receptionist, doctor and nurse logins',
     'Patient registration and token queue',
     'Online appointments',
-    'Vitals recording (by the compounder or the doctor)',
+    'Vitals recording (by the nurse or the doctor)',
     'Consultation and prescriptions with QR verification',
     'GST billing (cash, UPI, card), refunds and day-end closing',
     'WhatsApp reminders and tokens',
@@ -70,8 +70,8 @@
   var hospitalTypes = [
     {
       key: 'clinic', label: 'Clinic',
-      size: '1 doctor, receptionist and compounder.',
-      icon: 'home', facts: ['1 doctor', 'Receptionist and compounder', 'Outpatient (OPD) clinic'],
+      size: '1 doctor, receptionist and nurse.',
+      icon: 'home', facts: ['1 doctor', 'Receptionist and nurse', 'Outpatient (OPD) clinic'],
       tagline: 'For single-doctor clinics.',
       tiers: [
         tier('clinic', 'basic', 'Basic', 14999, 12999, CLINIC_BASIC),

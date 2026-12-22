@@ -14,7 +14,7 @@
     @media (min-width: 901px) {
       .mobile-section { display: none !important; }
       .mobile-section.active { display: block !important; }
-      #section-attendance.mobile-section { display: block !important; margin-bottom: 20px; }
+      #section-attendance.mobile-section { display: block !important; }
     }
 
     .rad-section-block {
@@ -373,24 +373,7 @@
 
       <!-- Attendance: mobile tab / always-visible block on desktop -->
       <div class="mobile-section" id="section-attendance">
-        <div class="card att-card" id="rad-attendance-card">
-          <div class="card-header">
-            <h2>Today's Status</h2>
-          </div>
-          <div class="staff-att-status">
-            <span class="badge badge-grey" id="rad-attendance-badge">Not marked</span>
-          </div>
-          <div class="staff-att-actions">
-            <div id="rad-off-duty-time-line" style="display:none;font-size:13px;color:var(--slate)"></div>
-            <button class="btn btn-primary" id="rad-btn-present" onclick="markRadAttendance('present')">Mark
-              Present</button>
-            <button class="btn btn-outline" id="rad-btn-break" onclick="markRadAttendance('on_break')"
-              style="display:none">On Break</button>
-            <button class="btn btn-outline" id="rad-btn-offduty" onclick="markRadAttendance('off_duty')"
-              style="display:none;color:var(--danger);border-color:var(--danger)">Off Duty</button>
-          </div>
-        </div>
-      </div>
+        <div id="staff-attendance"></div>
 
       <!-- Pending tab -->
       <div class="mobile-section" id="section-pending">
@@ -507,6 +490,7 @@
   <div id="toast"></div>
   <script src="../config.js"></script>
   <script src="../js/api.js?v=4"></script>
+  <script src="../js/staff-attendance.js"></script>
   <script src="../js/tier-catalog.js"></script>
   <script src="../js/upgrade-gate.js"></script>
   <script src="../js/chat-widget.js?v=1"></script>
@@ -515,8 +499,6 @@
     if (!requireAuth()) throw new Error("Not authenticated");
     if (getDoctor()?.role !== 'radiology') window.location.href = 'login.html';
     fillTopbar();
-
-    let radCurrentStatus = 'not_marked';
 
     function showRadiologySection(id) {
       ['queue', 'pending', 'patients', 'templates', 'attendance'].forEach(s => {
@@ -606,59 +588,8 @@
     loadNotifUnreadCount();
     setInterval(loadNotifUnreadCount, 30000);
 
-    async function loadRadAttendance() {
-      try {
-        const data = await api("GET", "/doctors/attendance/my-status");
-        renderRadBadge(data.status);
-        renderOffDutyTimeLine('rad-off-duty-time-line', data.expected_off_duty_at);
-      } catch (e) { }
-    }
-
-    function renderRadBadge(status) {
-      radCurrentStatus = status;
-      const badge = document.getElementById('rad-attendance-badge');
-      const btnPresent = document.getElementById('rad-btn-present');
-      const btnBreak = document.getElementById('rad-btn-break');
-      const btnOffDuty = document.getElementById('rad-btn-offduty');
-      document.getElementById('rad-off-duty-time-line').style.display = (status === 'present' || status === 'on_break') ? '' : 'none';
-      if (status === 'present') {
-        badge.className = 'badge badge-green'; badge.textContent = 'Present';
-        btnPresent.style.display = 'none'; btnBreak.style.display = ''; btnOffDuty.style.display = '';
-      } else if (status === 'on_break') {
-        badge.className = 'badge badge-amber'; badge.textContent = 'On Break';
-        btnPresent.textContent = 'Resume'; btnPresent.style.display = ''; btnBreak.style.display = 'none'; btnOffDuty.style.display = '';
-      } else if (status === 'off_duty') {
-        badge.className = 'badge badge-red'; badge.textContent = 'Off Duty';
-        btnPresent.textContent = 'Mark Present'; btnPresent.style.display = ''; btnBreak.style.display = 'none'; btnOffDuty.style.display = 'none';
-      } else {
-        badge.className = 'badge badge-grey'; badge.textContent = 'Not marked';
-        btnPresent.textContent = 'Mark Present'; btnPresent.style.display = ''; btnBreak.style.display = 'none'; btnOffDuty.style.display = 'none';
-      }
-    }
-
-    async function markRadAttendance(status) {
-      try {
-        const wasAlreadyPresent = radCurrentStatus === status;
-        const alreadyActive = radCurrentStatus === "present" || radCurrentStatus === "on_break";
-        let expected_off_duty_at;
-        if (status === 'present' && !alreadyActive) {
-          expected_off_duty_at = await openOffDutyTimeModal();
-          if (!expected_off_duty_at) return;
-        }
-        await markAttendanceCommon(status, null, { expected_off_duty_at }, alreadyActive);
-        renderRadBadge(status);
-        if (status === 'present' || status === 'on_break') {
-          try {
-            const s = await api("GET", "/doctors/attendance/my-status", null, false, true);
-            renderOffDutyTimeLine('rad-off-duty-time-line', s.expected_off_duty_at);
-          } catch (e) { }
-        }
-        if (!wasAlreadyPresent) {
-          const labels = { present: "Marked present.", on_break: "On break.", off_duty: "Marked off duty." };
-          toast(labels[status] || "Status updated.", "success");
-        }
-      } catch (e) { toast(e.message, "error"); }
-    }
+    const radAtt = StaffAttendance.mount('staff-attendance', { prefix: 'rad' });
+    function loadRadAttendance() { return radAtt.load(); }
 
     const RAD_STATUS_LABEL = {
       paid: "Awaiting Report",

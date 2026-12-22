@@ -31,7 +31,7 @@
     if (!requireAuth()) { }
     const role = getDoctor()?.role;
     const isHivAuthorized = getDoctor()?.is_hiv_authorized;
-    if (!(role === 'admin' || role === 'sub_admin' || (role === 'lab' && isHivAuthorized))) {
+    if (!(role === 'admin' || (role === 'lab' && isHivAuthorized))) {
       window.location.href = 'login.html';
     }
 

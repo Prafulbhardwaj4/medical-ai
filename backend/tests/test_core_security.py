@@ -140,12 +140,6 @@ def test_create_superadmin_route_is_off_without_a_key(client):
     r = client.post("/admin/create-superadmin", json={"name": "X Y", "email": "x@y.test", "phone": "9999999999", "password": PW})
     assert r.status_code == 404
 
-
-def test_chat_upload_needs_a_login(client):
-    r = client.post("/chat/upload", files={"file": ("a.png", b"\x89PNG\r\n\x1a\n" + b"0" * 20, "image/png")})
-    assert r.status_code in (401, 403)
-
-
 def test_unknown_public_verify_link_answers_cleanly(client):
     r = client.get("/consultations/verify/NO-SUCH-TOKEN", params={"hash": "bad"})
     assert r.status_code in (200, 400, 403, 404)

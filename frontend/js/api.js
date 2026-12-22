@@ -1,5 +1,13 @@
 const BASE = window.MEDSCRIBE_API_BASE || (["localhost", "127.0.0.1"].includes(window.location.hostname) ? "http://localhost:8000" : "");
 
+// Plan-based hiding (menus, buttons) lives in plan-ui.js. Staff pages only; the file is loaded from here.
+(function () {
+  if (/\/(login|home|privacy|terms|verify|superadmin|my-health|my-appointments)(\.html)?\/?$/.test(location.pathname)) return;
+  var s = document.createElement("script");
+  s.src = ((document.currentScript && document.currentScript.src) || "").replace(/api\.js[^/]*$/, "plan-ui.js");
+  if (s.src) document.head.appendChild(s);
+})();
+
 // Brand logo: tab icon (if the page has none) and the logo before the name in every top bar.
 (function () {
   var LOGO = "/img/Logo.png";
@@ -76,6 +84,35 @@ function getToken() {
 function getDoctor() {
   try { return JSON.parse(localStorage.getItem(_SK.d)); }
   catch { return null; }
+}
+
+// "Switch to Doctor": the admin is the hospital's main doctor and may work in the doctor view.
+// The view is kept per browser tab; the server gets X-Act-As: doctor and honours it for the admin role only.
+function isActingAsDoctor() {
+  try { return sessionStorage.getItem("ms_act_as") === "doctor" && (getDoctor() || {}).role === "admin"; }
+  catch (e) { return false; }
+}
+
+function renderViewSwitch(doc) {
+  const old = document.getElementById("view-switch-btn");
+  if (old) old.remove();
+  if (!doc || doc.role !== "admin") return;
+  const nameEl = document.getElementById("topbar-doctor-name");
+  const anchor = nameEl && nameEl.parentElement;
+  if (!anchor || !anchor.parentElement) return;
+  const acting = isActingAsDoctor();
+  const b = document.createElement("button");
+  b.id = "view-switch-btn";
+  b.className = "btn btn-outline btn-sm";
+  b.style.marginRight = "10px";
+  b.textContent = acting ? "Switch to Admin" : "Switch to Doctor";
+  b.onclick = function () {
+    try {
+      if (acting) sessionStorage.removeItem("ms_act_as"); else sessionStorage.setItem("ms_act_as", "doctor");
+    } catch (e) { }
+    window.location.href = acting ? "/pages/analytics.html" : "/pages/dashboard.html";
+  };
+  anchor.parentElement.insertBefore(b, anchor);   // left of the name
 }
 
 function saveSession(token, doctor) {
@@ -155,6 +192,7 @@ let _visibleRequests = 0;
 
 async function api(method, path, body = null, isFormData = false, silent = false) {
   const headers = { Authorization: `Bearer ${getToken()}` };
+  if (isActingAsDoctor()) headers["X-Act-As"] = "doctor";
   if (!isFormData) headers["Content-Type"] = "application/json";
 
   const opts = { method, headers };
@@ -310,6 +348,7 @@ function fillTopbar() {
   if (pmName) pmName.textContent = fullName;
   const pmClinic = document.getElementById("profile-menu-clinic");
   if (pmClinic) pmClinic.textContent = doc.clinic_name || "";
+  renderViewSwitch(doc);
   syncOwnProfile();
 }
 
@@ -495,8 +534,6 @@ function redirectByRole(role) {
     window.location.href = '/pages/dashboard.html';
   } else if (role === 'admin') {
     window.location.href = '/pages/analytics.html';
-  } else if (role === 'sub_admin') {
-    window.location.href = '/pages/dashboard.html';
   } else if (role === 'super_admin') {
     window.location.href = '/pages/superadmin.html';
   } else if (role === 'receptionist') {
@@ -552,10 +589,6 @@ function ensureEditDetailsModal() {
           <h2>Edit My Details</h2>
           <button class="modal-close" onclick="closeEditDetailsModal()">&times;</button>
         </div>
-        <div style="display:flex;gap:4px;margin-bottom:16px;border-bottom:1px solid var(--border)">
-          <button type="button" style="flex:1;padding:8px 4px;background:none;border:none;border-bottom:2px solid var(--teal);font-size:13px;font-weight:600;color:var(--navy);cursor:default;text-transform:uppercase;letter-spacing:0.3px">Edit My Details</button>
-          <button type="button" id="ed-upgrade-tab" onclick="closeEditDetailsModal();if(typeof openUpgradeModal==='function')openUpgradeModal();" style="flex:1;padding:8px 4px;background:none;border:none;border-bottom:2px solid transparent;font-size:13px;font-weight:600;color:var(--slate);cursor:pointer;text-transform:uppercase;letter-spacing:0.3px">Upgrade</button>
-        </div>
         <div style="margin-bottom:12px">
           <label style="display:block;margin-bottom:6px;font-size:13px;color:var(--slate)">Name</label>
           <div style="display:flex;gap:10px">
@@ -597,13 +630,12 @@ function openEditDetailsModal() {
   document.getElementById('ed-phone').value = doc.phone || '';
   document.getElementById('ed-reg').value = doc.registration_number || '';
   document.getElementById('ed-err').textContent = '';
-  const isDoctorRole = doc.role === 'doctor';
+  const isDoctorRole = doc.role === 'doctor' || (doc.role === 'admin' && doc.is_main_doctor);  // these keep Dr.
   document.getElementById('ed-title').style.display = isDoctorRole ? 'none' : '';
   document.getElementById('ed-title-fixed').style.display = isDoctorRole ? 'flex' : 'none';
   if (!isDoctorRole) document.getElementById('ed-title').value = ['Dr.', 'Mr.', 'Ms.'].includes(doc.title) ? doc.title : 'Mr.';
 
   const isSuperAdmin = doc.role === 'super_admin';
-  document.getElementById('ed-upgrade-tab').style.display = isSuperAdmin ? 'none' : '';
   document.getElementById('ed-reg-group').style.display = isSuperAdmin ? 'none' : '';
 
   document.getElementById('modal-edit-details').classList.add('open');
@@ -717,15 +749,77 @@ async function submitEditDetails() {
   const registration_number = document.getElementById('ed-reg').value.trim();
   if (!name) { errEl.textContent = 'Name is required.'; return; }
   if (!phone) { errEl.textContent = 'Contact number is required.'; return; }
-  const isDoctorRole = getDoctor()?.role === 'doctor';
+  const isDoctorRole = getDoctor()?.role === 'doctor' || (getDoctor()?.role === 'admin' && getDoctor()?.is_main_doctor);
   const title = isDoctorRole ? 'Dr.' : document.getElementById('ed-title').value;
   try {
-    const updated = await api("PATCH", "/auth/me", { name, phone, registration_number, title });
+    let phone_change_id = null;
+    if (phoneChanged(getDoctor()?.phone, phone)) {
+      phone_change_id = await askPhoneOtp('staff', getDoctor().id, phone);
+      if (!phone_change_id) return;
+    }
+    const updated = await api("PATCH", "/auth/me", { name, phone, registration_number, title, phone_change_id });
     saveSession(getToken(), { ...getDoctor(), ...updated });
     fillTopbar();
     closeEditDetailsModal();
     toast('Details updated.', 'success');
   } catch (e) { errEl.textContent = e.message; }
+}
+
+// True when two phone numbers differ (compares the last 10 digits, so +91 and spaces do not matter).
+function phoneChanged(oldPhone, newPhone) {
+  const d = (p) => String(p || '').replace(/\D/g, '').slice(-10);
+  return d(oldPhone) !== d(newPhone);
+}
+
+// Phone-number change check: sends a 6-digit code by WhatsApp to the NEW number and asks for it.
+// kind is "staff" or "patient". Resolves to the phone_change_id to send with the edit, or null when cancelled.
+function askPhoneOtp(kind, subjectId, newPhone) {
+  return new Promise((resolve) => {
+    const digits = String(newPhone || '').replace(/\D/g, '').slice(-10);
+    let requestId = null;
+    const wrap = document.createElement('div');
+    wrap.innerHTML = `
+      <div class="modal-overlay open" id="phone-otp-modal" style="z-index:7000">
+        <div class="modal" style="max-width:380px">
+          <div class="modal-header"><h2>Verify the new number</h2></div>
+          <p id="po-msg" style="font-size:13.5px;color:var(--slate);margin-bottom:14px">Sending a 6-digit code by WhatsApp to +91 ${sanitize(digits)}\u2026</p>
+          <input class="form-control" id="po-code" inputmode="numeric" maxlength="6" placeholder="6-digit code" autocomplete="one-time-code" style="margin-bottom:10px;letter-spacing:4px;text-align:center" />
+          <div class="err-msg" id="po-err" style="margin-bottom:10px"></div>
+          <div style="display:flex;gap:10px;margin-bottom:8px">
+            <button class="btn btn-outline" style="flex:1" id="po-cancel">Cancel</button>
+            <button class="btn btn-primary" style="flex:1" id="po-ok" disabled>Verify</button>
+          </div>
+          <button type="button" id="po-resend" style="background:none;border:none;color:var(--teal);font-size:13px;cursor:pointer;padding:0">Send the code again</button>
+        </div>
+      </div>`;
+    const el = wrap.firstElementChild;
+    document.body.appendChild(el);
+    const $ = (id) => el.querySelector('#' + id);
+    const done = (v) => { el.remove(); resolve(v); };
+    async function send() {
+      $('po-err').textContent = '';
+      $('po-ok').disabled = true;
+      try {
+        const r = await api('POST', '/phone-change/send', { subject_kind: kind, subject_id: subjectId, new_phone: digits });
+        requestId = r.request_id;
+        $('po-msg').textContent = `We sent a 6-digit code by WhatsApp to +91 ${digits}. Enter it below. It is valid for ${r.valid_minutes} minutes.`;
+        $('po-ok').disabled = false;
+        $('po-code').focus();
+      } catch (e) { $('po-err').textContent = e.message; }
+    }
+    $('po-cancel').onclick = () => done(null);
+    $('po-resend').onclick = send;
+    $('po-ok').onclick = async () => {
+      const code = $('po-code').value.trim();
+      if (!/^\d{6}$/.test(code)) { $('po-err').textContent = 'Enter the 6-digit code.'; return; }
+      $('po-ok').disabled = true;
+      try {
+        const r = await api('POST', '/phone-change/verify', { request_id: requestId, code });
+        done(r.phone_change_id);
+      } catch (e) { $('po-err').textContent = e.message; $('po-ok').disabled = false; }
+    };
+    send();
+  });
 }
 
 // Shared "why is stock being removed?" picker. Resolves to {reason, note} or null (cancelled).
@@ -953,7 +1047,8 @@ function _renderReportsVisitsHtml(visits, opts) {
           ${v.token_number ? `<span style="color:var(--slate);font-size:13px"> · Token ${sanitize(v.token_number)}</span>` : ''}</span>
         <span style="color:var(--slate)">${v.tests.length} test${v.tests.length > 1 ? 's' : ''} ▾</span>
       </button>
-      <div style="display:${i === 0 ? '' : 'none'};padding:0 14px 14px">
+      <div style="display:none;padding:0 14px 14px">
+        ${allowPdf ? `<div style="text-align:right;padding-top:8px"><button type="button" class="btn btn-outline btn-sm" onclick="exportVisitReports('${orderIdsKey}')">Export</button></div>` : ''}
         ${v.tests.map(t => `
           <div style="padding:10px 0;border-top:1px solid var(--border)">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
@@ -1080,6 +1175,17 @@ function promptModal(message, defaultValue) {
     body.querySelector("#prompt-modal-cancel").addEventListener("click", () => finish(null));
     body.querySelector("#prompt-modal-ok").addEventListener("click", () => finish(input.value));
   });
+}
+
+async function exportVisitReports(idsCsv) {
+  // Builds the PDF on the spot from the stored text; nothing is kept anywhere.
+  const w = window.open('', '_blank');
+  try {
+    const r = await fetch(`${BASE}/lab/reports/combined?order_ids=${encodeURIComponent(idsCsv)}`, { headers: { Authorization: `Bearer ${getToken()}` } });
+    if (!r.ok) { const b = await r.json().catch(() => null); throw new Error(b?.detail || "Could not export the report"); }
+    const url = URL.createObjectURL(await r.blob());
+    if (w) w.location = url; else window.open(url, "_blank");
+  } catch (e) { if (w) w.close(); toast(e.message, "error"); }
 }
 
 async function openReportsModal(patientId) {

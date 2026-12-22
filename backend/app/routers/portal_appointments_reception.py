@@ -26,7 +26,7 @@ from app.utils.timezone import now_ist_naive
 
 router = APIRouter(prefix="/portal-appointments-staff", tags=["portal-appointments-reception"])
 
-_STAFF_ROLES = ["admin", "sub_admin", "receptionist"]
+_STAFF_ROLES = ["admin", "receptionist"]
 
 
 from app.utils.text_safety import SafeTextModel

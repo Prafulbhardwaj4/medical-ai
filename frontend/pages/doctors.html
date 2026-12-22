@@ -170,8 +170,6 @@
         <button class="btn btn-sm" id="df-all" onclick="setDoctorFilter('all')"
           style="background:var(--teal);color:white;border-color:var(--teal)">All</button>
         <button class="btn btn-outline btn-sm" id="df-doctor" onclick="setDoctorFilter('doctor')">Doctors</button>
-        <button class="btn btn-outline btn-sm" id="df-sub_admin" onclick="setDoctorFilter('sub_admin')">Sub
-          Admins</button>
         <button class="btn btn-outline btn-sm" id="df-receptionist"
           onclick="setDoctorFilter('receptionist')">Receptionists</button>
         <button class="btn btn-outline btn-sm" id="df-nurse" onclick="setDoctorFilter('nurse')">Nurses</button>
@@ -186,7 +184,6 @@
         style="display:none;margin-bottom:20px">
         <option value="all">All Staff</option>
         <option value="doctor">Doctors</option>
-        <option value="sub_admin">Sub Admins</option>
         <option value="receptionist">Receptionists</option>
         <option value="nurse">Nurses</option>
         <option value="assistant">Assistants</option>
@@ -213,7 +210,6 @@
       <label style="display:block;margin-bottom:6px;font-size:14px;color:var(--slate)">Role</label>
       <select class="form-control" id="d-role" style="margin-bottom:20px" onchange="onRoleChange()">
         <option value="doctor">Doctor</option>
-        <option value="sub_admin">Sub Admin</option>
         <option value="receptionist">Receptionist</option>
         <option value="nurse">Nurse</option>
         <option value="assistant">Assistant</option>
@@ -269,7 +265,6 @@
         <label class="form-label">Role</label>
         <select class="form-control" id="edit-role">
           <option value="doctor">Doctor</option>
-          <option value="sub_admin">Sub Admin</option>
           <option value="receptionist">Receptionist</option>
           <option value="nurse">Nurse</option>
           <option value="assistant">Assistant</option>
@@ -339,7 +334,7 @@
     const doc = getDoctor();
     renderAdminNav('staff');
 
-    if (["admin", "sub_admin"].includes(doc?.role)) {
+    if (["admin"].includes(doc?.role)) {
       document.getElementById('notif-bell-btn').style.display = '';
       loadNotifUnreadCount();
       setInterval(loadNotifUnreadCount, 30000);
@@ -455,7 +450,7 @@
 
     function setDoctorFilter(filter) {
       doctorFilter = filter;
-      ['all', 'doctor', 'sub_admin', 'receptionist', 'nurse', 'assistant', 'lab', 'pharmacy'].forEach(f => {
+      ['all', 'doctor', 'receptionist', 'nurse', 'assistant', 'lab', 'pharmacy'].forEach(f => {
         const btn = document.getElementById(`df-${f}`);
         if (!btn) return;
         btn.style.background = '';
@@ -476,9 +471,8 @@
       renderDoctors();
     }
 
-    const ROLE_LABEL = { sub_admin: 'Sub Admin', receptionist: 'Receptionist', nurse: 'Nurse', assistant: 'Assistant', lab: 'Lab Staff', pharmacy: 'Pharmacist', doctor: 'Doctor' };
+    const ROLE_LABEL = { receptionist: 'Receptionist', nurse: 'Nurse', assistant: 'Assistant', lab: 'Lab Staff', pharmacy: 'Pharmacist', doctor: 'Doctor' };
     const ROLE_BADGE_STYLE = {
-      sub_admin: 'background:#ccfbf1;color:#0d9488',
       receptionist: 'background:#fef3c7;color:#b45309',
       nurse: 'background:#ede9fe;color:#6d28d9',
       assistant: 'background:#e0e7ff;color:#4338ca',
@@ -494,7 +488,7 @@
       staffMap = {};
       data.forEach(d => { staffMap[d.id] = d; });
       if (!data.length) {
-        const labels = { all: 'staff', doctor: 'doctors', sub_admin: 'sub admins', receptionist: 'receptionists', nurse: 'nurses', lab: 'lab staff', pharmacy: 'pharmacists' };
+        const labels = { all: 'staff', doctor: 'doctors', receptionist: 'receptionists', nurse: 'nurses', lab: 'lab staff', pharmacy: 'pharmacists' };
         container.innerHTML = `<p style="color:var(--slate);padding:12px">No ${labels[doctorFilter] || 'staff'} found.</p>`;
         return;
       }
@@ -514,7 +508,7 @@
               <div style="color:var(--slate);font-size:13px;margin-top:4px">${sanitize(d.specialization)}</div>
               <div style="color:var(--slate);font-size:13px;margin-top:2px">${sanitize(d.email)} · ${sanitize(d.phone)}</div>
               ${d.registration_number ? `<div style="color:var(--slate-light);font-size:12px;margin-top:2px">Reg: ${sanitize(d.registration_number)}</div>` : ''}
-              ${d.role === 'doctor' || d.role === 'sub_admin' ? `
+              ${d.role === 'doctor' ? `
               <div class="staff-stats-row" style="display:flex;gap:16px;margin-top:8px">
                 <div style="font-size:12px;color:var(--slate)">Today's Consultations: <strong style="color:var(--navy)">${d.consultations_today}</strong></div>
                 <div style="font-size:12px;color:var(--slate)">This Week: <strong style="color:var(--navy)">${d.consultations_week}</strong></div>
@@ -522,12 +516,6 @@
               </div>` : ''}
             </div>
             <div class="staff-row-actions" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-              ${d.id !== getDoctor()?.id && getDoctor()?.role === 'admin' && d.role !== 'receptionist' && d.role !== 'nurse' && d.role !== 'assistant' ? `<button class="btn btn-outline btn-sm" id="role-btn-${d.id}" onclick="toggleRole(${d.id})">
-                ${d.role === 'sub_admin' ? 'Demote to Doctor' : 'Promote to Sub Admin'}
-              </button>` : ''}
-              ${d.id !== getDoctor()?.id && (getDoctor()?.role === 'admin' || getDoctor()?.role === 'super_admin') && (d.role === 'nurse' || d.role === 'assistant') ? `<button class="btn btn-outline btn-sm" id="na-role-btn-${d.id}" onclick="toggleNurseAssistantRole(${d.id})">
-                ${d.role === 'nurse' ? 'Convert to Assistant' : 'Convert to Nurse'}
-              </button>` : ''}
               ${getDoctor()?.role === 'admin' && d.id !== getDoctor()?.id && d.role !== 'admin' && d.role !== 'super_admin' ? `<button class="btn btn-outline btn-sm" onclick="resetStaffPassword(${d.id})">Reset Password</button>` : ''}
               <button class="btn btn-outline btn-sm" onclick="openEditModal(${d.id})">Edit</button>
               <button class="btn ${d.is_active ? 'btn-outline' : 'btn-primary'} btn-sm" id="active-btn-${d.id}" onclick="toggleActive(${d.id})">
@@ -552,6 +540,16 @@
 
     loadDoctors();
 
+    // Only the roles this hospital's plan includes (the server refuses the rest).
+    function fillRoleOptions() {
+      const allowed = window.PlanUI && PlanUI.creatableRoles();
+      document.querySelectorAll('#d-role option').forEach(o => {
+        const ok = allowed ? allowed.includes(o.value) : o.value !== 'radiology';
+        o.hidden = !ok;
+        o.disabled = !ok;
+      });
+    }
+
     function openAddModal() {
       document.getElementById('d-name').value = '';
       document.getElementById('d-email').value = '';
@@ -559,6 +557,7 @@
       document.getElementById('d-specialization').value = '';
       document.getElementById('d-reg').value = '';
       document.getElementById('d-fee').value = getDoctor()?.default_consultation_fee ?? '';
+      fillRoleOptions();
       document.getElementById('d-role').value = 'doctor';
       const titleSel = document.getElementById('d-title');
       titleSel.value = 'Dr.';
@@ -575,7 +574,7 @@
 
     function toggleRoleFields() {
       const role = document.getElementById('d-role').value;
-      const isDoctorRole = (role === 'doctor' || role === 'sub_admin');
+      const isDoctorRole = (role === 'doctor');
       document.getElementById('doctor-only-fields').style.display = isDoctorRole ? '' : 'none';
       document.getElementById('d-reg').placeholder = role === 'doctor' ? 'Medical registration number (required)' : 'Registration number (optional)';
       document.getElementById('d-fee').style.display = (isDoctorRole && getDoctor()?.billing_enabled) ? '' : 'none';
@@ -587,7 +586,7 @@
       titleSel.value = (role === 'doctor') ? 'Dr.' : 'Mr.';
       titleSel.dispatchEvent(new Event('change'));
       toggleRoleFields();
-      if (role === 'doctor' || role === 'sub_admin') {
+      if (role === 'doctor') {
         document.getElementById('d-fee').value = getDoctor()?.default_consultation_fee ?? '';
       }
     }
@@ -602,7 +601,7 @@
       const title = document.getElementById('d-title').value;
       const reg = document.getElementById('d-reg').value.trim();
       const role = document.getElementById('d-role').value;
-      const needsSpecialization = (role === 'doctor' || role === 'sub_admin');
+      const needsSpecialization = (role === 'doctor');
 
       if (!name || !email || !phone) {
         err.textContent = 'Name, email and phone are required.'; return;
@@ -632,7 +631,7 @@
         createBody.consultation_fee = Number(fee);
       }
 
-      const roleLabels = { doctor: 'Doctor', sub_admin: 'Sub Admin', receptionist: 'Receptionist', nurse: 'Nurse', lab: 'Lab Staff', pharmacy: 'Pharmacist' };
+      const roleLabels = { doctor: 'Doctor', receptionist: 'Receptionist', nurse: 'Nurse', lab: 'Lab Staff', pharmacy: 'Pharmacist' };
 
       try {
         const created = await api('POST', '/admin/doctors', createBody);
@@ -714,7 +713,7 @@
       document.getElementById('edit-staff-id').value = d.id;
       const roleGroup = document.getElementById('edit-role-group');
       const roleSel = document.getElementById('edit-role');
-      const canChangeRole = ['admin', 'super_admin'].includes(getDoctor()?.role) && d.role !== 'admin' && d.role !== 'super_admin';
+      const canChangeRole = false;   // nobody can change a role
       if (canChangeRole) {
         roleGroup.style.display = '';
         roleSel.value = d.role;
@@ -726,6 +725,8 @@
       document.getElementById('edit-name').value = d.name;
       document.getElementById('edit-email').value = d.email;
       document.getElementById('edit-phone').value = (d.phone || '').replace('+91', '');
+      window._editStaffOldPhone = d.phone || '';
+      document.getElementById('edit-title').disabled = d.role === 'doctor';   // doctors keep Dr.
       document.getElementById('edit-specialization').value = d.specialization;
       document.getElementById('edit-fee').value = d.consultation_fee || '';
       document.getElementById('edit-professional-fee').value = d.professional_fee_per_admission || '';
@@ -758,9 +759,16 @@
       btn.innerHTML = '<span class="spinner"></span>';
 
       const editBody = { name, email, phone: '+91' + phone, specialization, title };
+      if (phoneChanged(window._editStaffOldPhone, phone)) {
+        btn.disabled = false;
+        btn.textContent = 'Save Changes';
+        editBody.phone_change_id = await askPhoneOtp('staff', Number(id), phone);
+        if (!editBody.phone_change_id) return;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span>';
+      }
       if (fee) editBody.consultation_fee = Number(fee);
       if (professionalFee) editBody.professional_fee_per_admission = Number(professionalFee);
-      if (role) editBody.role = role;
 
       try {
         await api('PATCH', `/admin/accounts/${id}`, editBody);

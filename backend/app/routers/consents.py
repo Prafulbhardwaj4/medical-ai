@@ -28,7 +28,7 @@ NOTICE_VERSION = settings.CONSENT_NOTICE_VERSION
 STAFF_CONSENT_PURPOSES = {"ai_recording"}
 PORTAL_PURPOSES = ("terms", "privacy")
 DATA_REQUEST_KINDS = {"export", "correction", "erasure"}
-RECORDING_ROLES = ("doctor", "sub_admin", "admin")
+RECORDING_ROLES = ("doctor", "admin")
 
 
 def has_recording_consent(db: Session, patient_id: int) -> bool:

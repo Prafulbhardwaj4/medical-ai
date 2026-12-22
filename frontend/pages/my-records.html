@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ScribeKare — Records</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <script src="../js/custom-select.js" defer></script>
+  <style>
+    .filter-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+    @media (max-width: 600px) { .filter-bar { grid-template-columns: 1fr; } }
+    .rec-day { font-size: 13px; font-weight: 700; color: var(--slate); margin: 18px 0 8px; }
+    .rec-card { border: 1.5px solid var(--border); border-radius: var(--radius); margin-bottom: 10px; background: var(--white); }
+    .rec-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; }
+    .rec-toggle { flex: 1; text-align: left; background: none; border: none; cursor: pointer; padding: 0; color: var(--navy); font: inherit; }
+    .rec-sub { font-size: 12.5px; color: var(--slate); margin-top: 2px; }
+    .rec-body { display: none; padding: 0 14px 14px; border-top: 1px solid var(--border); font-size: 13px; }
+    .rec-body.open { display: block; }
+    .rec-body table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+    .rec-body td, .rec-body th { padding: 5px 8px 5px 0; text-align: left; border-top: 1px solid var(--border); }
+    .rec-body th { color: var(--slate); font-weight: 500; }
+  </style>
+</head>
+
+<body>
+  <div class="app-shell">
+
+    <header class="topbar">
+      <div style="display:flex;align-items:center;gap:10px">
+        <button class="hamburger-btn" id="hamburger-btn" onclick="toggleSidebar()" aria-label="Toggle menu">
+          <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+        <div class="topbar-brand">Scribe<span>Kare</span></div>
+      </div>
+      <div class="topbar-doctor">
+        <span><strong id="topbar-doctor-name"></strong></span>
+        <div class="topbar-divider"></div>
+        <button class="btn-logout" onclick="logout()">Sign out</button>
+      </div>
+      <button class="topbar-profile-btn" onclick="toggleProfileMenu()" aria-label="Profile">
+        <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="8" r="4" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 20c0-4 4-6 8-6s8 2 8 6" />
+        </svg>
+      </button>
+    </header>
+
+    <div class="sidebar-backdrop" id="profile-menu-backdrop" onclick="closeProfileMenu()" style="display:none"></div>
+    <div class="profile-menu" id="profile-menu">
+      <div class="profile-menu-header">
+        <strong id="profile-menu-name"></strong>
+        <span>Patient</span>
+      </div>
+      <button class="profile-menu-item danger" onclick="logout()">Sign out</button>
+    </div>
+
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <nav class="sidebar">
+      <div class="sidebar-section-label" style="display:flex;justify-content:space-between;align-items:center">
+        <span id="sidebar-doctor-name"></span>
+        <button class="btn btn-outline btn-sm sidebar-signout-btn" onclick="logout()">Sign out</button>
+      </div>
+      <div class="sidebar-section-label">Navigation</div>
+      <a class="nav-item" href="my-health.html">
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round"
+            d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+        </svg>
+        Home
+      </a>
+      <a class="nav-item active" href="my-records.html">
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round"
+            d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+        Records
+      </a>
+      <a class="nav-item" href="my-appointments.html">
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round"
+            d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+        </svg>
+        Appointments
+      </a>
+    </nav>
+
+    <nav class="bottom-nav">
+      <button class="bottom-nav-item" onclick="location.href='my-health.html'">
+        <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round"
+            d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3" />
+        </svg>
+        Home
+      </button>
+      <button class="bottom-nav-item" onclick="location.href='my-health.html?tab=admissions'">
+        <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round"
+            d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0H5m14 0h2M5 21H3m8-14v4m-2-2h4m-8 6h.01M17 15h.01" />
+        </svg>
+        Admissions
+      </button>
+      <button class="bottom-nav-item active" onclick="location.href='my-records.html'">
+        <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round"
+            d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+        Records
+      </button>
+      <button class="bottom-nav-item" onclick="location.href='my-appointments.html'">
+        <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round"
+            d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+        </svg>
+        Appointments
+      </button>
+    </nav>
+
+    <main class="main-content">
+      <div style="margin-bottom:20px">
+        <h1>Records</h1>
+        <p style="color:var(--slate)">Your prescriptions, test reports and invoices. Export any of them as a PDF, as many times as you like.</p>
+      </div>
+
+      <div class="card">
+        <div class="filter-bar">
+          <div class="form-group" style="margin:0">
+            <label class="form-label">Profile</label>
+            <select class="form-control" id="filter-profile" onchange="loadRecords()">
+              <option value="">All profiles</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0">
+            <label class="form-label">Show</label>
+            <select class="form-control" id="filter-kind" onchange="loadRecords()">
+              <option value="">All</option>
+              <option value="prescription">Prescriptions</option>
+              <option value="report">Reports</option>
+              <option value="invoice">Invoices</option>
+            </select>
+          </div>
+        </div>
+        <div id="records-list"><p>Loading...</p></div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/suggestion-widget.js"></script>
+  <script src="../js/brand.js"></script>
+  <script src="../config.js"></script>
+  <script src="../js/api.js"></script>
+  <script>
+    if (!requireAuth()) { }
+    if (getDoctor()?.role !== 'patient') redirectByRole(getDoctor()?.role);
+    fillTopbar();
+
+    let profilesFilled = false;
+    const KIND_ICON = { prescription: "💊", report: "🧪", invoice: "🧾" };
+    const money = n => "₹" + Number(n || 0).toLocaleString("en-IN");
+
+    function dayLabel(iso) {
+      if (!iso) return "Date not recorded";
+      return new Date(iso + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
+    }
+
+    function detailsHtml(r) {
+      const d = r.details || {};
+      if (r.kind === "prescription") {
+        const meds = (d.medicines || []).map(m => {
+          const more = ["dosage", "frequency", "duration", "instructions"].map(k => m[k]).filter(Boolean).join(" · ");
+          return `<tr><td><strong>${sanitize(m.name || m.medicine_name || "")}</strong></td><td>${sanitize(more)}</td></tr>`;
+        }).join("");
+        return `
+          ${d.diagnosis ? `<p><strong>Diagnosis:</strong> ${sanitize(d.diagnosis)}</p>` : ""}
+          ${meds ? `<table><tbody>${meds}</tbody></table>` : ""}
+          ${d.advice ? `<p><strong>Advice:</strong> ${sanitize(d.advice)}</p>` : ""}
+          ${d.followup ? `<p><strong>Follow-up:</strong> ${sanitize(d.followup)}</p>` : ""}`;
+      }
+      if (r.kind === "report") {
+        return (d.tests || []).map(t => `
+          <p style="margin:10px 0 0"><strong>${sanitize(t.test_name)}</strong></p>
+          ${(t.results || []).length ? `<table><thead><tr><th>Parameter</th><th>Value</th><th>Unit</th><th>Range</th></tr></thead><tbody>
+            ${t.results.map(x => `<tr><td>${sanitize(x.name)}</td><td>${sanitize(String(x.value))}</td><td>${sanitize(x.unit || "—")}</td><td>${sanitize(x.range || "—")}</td></tr>`).join("")}
+          </tbody></table>` : `<p style="color:var(--slate-light)">No values recorded.</p>`}
+          ${t.notes ? `<p style="color:var(--slate)">${sanitize(t.notes)}</p>` : ""}`).join("");
+      }
+      const rows = (d.items || []).map(i => `<tr><td>${sanitize(i.name || i.description || "")}</td><td style="text-align:right">${money(i.line_total ?? i.amount)}</td></tr>`).join("");
+      return `${rows ? `<table><tbody>${rows}</tbody></table>` : ""}<p style="text-align:right"><strong>Total: ${money(d.grand_total)}</strong></p>`;
+    }
+
+    function render(records) {
+      const list = document.getElementById("records-list");
+      if (!records.length) { list.innerHTML = `<p style="color:var(--slate)">No records yet.</p>`; return; }
+      const days = [];
+      records.forEach(r => {
+        let g = days.find(x => x.date === r.date);
+        if (!g) { g = { date: r.date, items: [] }; days.push(g); }
+        g.items.push(r);
+      });
+      list.innerHTML = days.map(g => `
+        <div class="rec-day">${dayLabel(g.date)}</div>
+        ${g.items.map(r => `
+          <div class="rec-card">
+            <div class="rec-head">
+              <button type="button" class="rec-toggle" onclick="this.closest('.rec-card').querySelector('.rec-body').classList.toggle('open')">
+                <strong>${KIND_ICON[r.kind] || ""} ${sanitize(r.title)}</strong>
+                <div class="rec-sub">${sanitize(r.patient_name)} · ${sanitize(r.hospital_name)} · ${sanitize(r.subtitle || "")}</div>
+              </button>
+              ${r.export ? `<button type="button" class="btn btn-outline btn-sm" onclick="exportRecord(${JSON.stringify(r.export).replace(/"/g, "&quot;")})">Export</button>` : ""}
+            </div>
+            <div class="rec-body">${detailsHtml(r)}</div>
+          </div>`).join("")}`).join("");
+    }
+
+    async function loadRecords() {
+      const q = new URLSearchParams();
+      const p = document.getElementById("filter-profile").value;
+      const k = document.getElementById("filter-kind").value;
+      if (p) q.set("patient_id", p);
+      if (k) q.set("kind", k);
+      try {
+        const data = await api("GET", "/portal/records" + (q.toString() ? "?" + q : ""));
+        if (!profilesFilled) {
+          profilesFilled = true;
+          document.getElementById("filter-profile").innerHTML = `<option value="">All profiles</option>` +
+            data.profiles.map(x => `<option value="${x.id}">${sanitize(x.name)}</option>`).join("");
+        }
+        render(data.records);
+      } catch (e) {
+        document.getElementById("records-list").innerHTML = `<p style="color:var(--red)">Couldn't load your records right now.</p>`;
+      }
+    }
+
+    async function exportRecord(path) {
+      const w = window.open("", "_blank");
+      try {
+        const res = await fetch(BASE + path, { headers: { Authorization: `Bearer ${getToken()}` } });
+        if (!res.ok) {
+          const b = await res.json().catch(() => null);
+          throw new Error(b?.detail || "Could not export this record");
+        }
+        const url = URL.createObjectURL(await res.blob());
+        if (w) w.location = url; else window.open(url, "_blank");
+      } catch (e) {
+        if (w) w.close();
+        toast(e.message, "error");
+      }
+    }
+
+    loadRecords();
+  </script>
+</body>
+
+</html>

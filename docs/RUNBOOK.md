@@ -45,7 +45,7 @@ Today every start runs the migrations (`RUN_MIGRATIONS_ON_BOOT=true`). To run th
 
 Other boot switches (all default to today's behaviour): `RUNTIME_SCHEMA_SYNC` (adds missing columns at start and logs each one; set false once `check_alembic_head.py` is at head), `SEED_TUTORIAL_ON_BOOT`, `MASTER_CATALOG_AUTOLOAD_ON_BOOT`, `DAY_END_CATCHUP_ON_BOOT`. When more than one API instance starts together, a PostgreSQL lock makes them take turns for migrations and seeding.
 
-Before deploying migration `c4e8a1d7f203` (one day-end close per hospital per day) run `python scripts/list_duplicate_day_end_closes.py`. If it lists anything, fix those rows by hand first; the migration stops with a message and deletes nothing if duplicates exist.
+The migration history was reset to one initial migration (`0001`). A database or backup made before the reset cannot be upgraded or used with this code: start from an empty database. Do not roll the code back to a release from before the reset.
 
 Every new migration is checked in CI by `scripts/check_migration_safety.py`: dropping or renaming a column or table, or narrowing a column type, fails the build unless a reviewed `# migration-safety: allow` comment is on that line.
 

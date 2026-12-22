@@ -312,6 +312,13 @@
         </svg>
         Home
       </a>
+      <a class="nav-item" href="my-records.html" data-tutorial-id="my-health-records-nav">
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round"
+            d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+        Records
+      </a>
       <a class="nav-item" href="my-appointments.html" data-tutorial-id="my-health-appointments-nav">
         <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round"
@@ -336,7 +343,7 @@
         </svg>
         Admissions
       </button>
-      <button class="bottom-nav-item" id="bn-records" onclick="showMobileSection('records')"
+      <button class="bottom-nav-item" id="bn-records" onclick="location.href='my-records.html'"
         data-tutorial-id="my-health-records-nav">
         <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round"
@@ -392,7 +399,7 @@
         <div id="admissions-list"></div>
       </div>
 
-      <div class="mobile-section" id="section-records" style="margin-top:24px">
+      <div class="mobile-section" id="section-records" style="display:none !important">
         <div class="card">
           <div class="card-header" style="margin-bottom:14px">
             <h2>Health Records</h2>

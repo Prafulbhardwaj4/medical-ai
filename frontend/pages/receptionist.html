@@ -69,25 +69,6 @@
       #section-availability.mobile-section:not(.d-active) {
         display: none !important;
       }
-
-      #rec-attendance-card {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 16px;
-      }
-
-      #rec-attendance-card .card-header {
-        margin-bottom: 0;
-        padding-bottom: 0;
-        border-bottom: none;
-        flex: 0 0 auto;
-      }
-
-      #rec-attendance-card .staff-att-actions {
-        flex: 0 0 auto;
-      }
     }
 
     :root {
@@ -790,24 +771,7 @@
 
     <main class="main-content">
       <div class="mobile-section" id="section-attendance">
-        <div class="card att-card" id="rec-attendance-card">
-          <div class="card-header">
-            <h2>Today's Status</h2>
-          </div>
-          <div class="staff-att-status">
-            <span class="badge badge-grey" id="rec-attendance-badge">Not marked</span>
-          </div>
-          <div class="staff-att-actions">
-            <div id="rec-off-duty-time-line" style="display:none;font-size:13px;color:var(--slate)"></div>
-            <button class="btn btn-primary" id="rec-btn-present" onclick="markRecAttendance('present')">Mark
-              Present</button>
-            <button class="btn btn-outline" id="rec-btn-break" onclick="markRecAttendance('on_break')"
-              style="display:none">On Break</button>
-            <button class="btn btn-outline" id="rec-btn-offduty" onclick="markRecAttendance('off_duty')"
-              style="display:none;color:var(--danger);border-color:var(--danger)">Off Duty</button>
-          </div>
-        </div>
-      </div>
+        <div id="staff-attendance"></div>
 
       <div class="mobile-section active" id="section-home">
 
@@ -1768,6 +1732,7 @@
 
   <script src="../config.js"></script>
   <script src="../js/api.js"></script>
+  <script src="../js/staff-attendance.js"></script>
   <script src="../js/whatsapp-messages.js"></script>
   <script src="../js/tier-catalog.js"></script>
   <script src="../js/upgrade-gate.js"></script>
@@ -1879,8 +1844,8 @@
           } catch (e) { }
           openReferralIncomingModal(linkId);
         } else if (linkType === 'referral_departed') {
-          // Foundation tier: read-only/inert from this point on — no click action at all.
-          if (isFoundationTier()) { return; }
+          // A plan without referrals: nothing to open here.
+          if (planLacks('referral')) { return; }
           try {
             const r = await api("GET", `/referrals/${linkId}`);
             if (r.status === 'admitted') { toast("This patient has already been admitted.", "info"); return; }
@@ -1911,7 +1876,6 @@
       const body = overlay.querySelector(".generic-modal-body");
       try {
         const r = await api("GET", `/referrals/${referralId}`);
-        const isFoundation = isFoundationTier();
         body.innerHTML = `
           <div style="margin-bottom:12px">
             <div style="font-weight:600;font-size:15px">${sanitize(r.patient_name)}</div>
@@ -1981,7 +1945,7 @@
       const body = overlay.querySelector(".generic-modal-body");
       try {
         const r = await api("GET", `/referrals/${referralId}`);
-        const canForward = !isBelowScaleTier();
+        const canForward = !planLacks('referral');
         body.innerHTML = `
           <div style="margin-bottom:12px">
             <div style="font-weight:600;font-size:15px">${sanitize(r.patient_name)}</div>
@@ -1998,7 +1962,7 @@
       }
     }
 
-    // ---------- Cross-hospital referral: reject-and-forward (Scale/Enterprise only) ----------
+    // ---------- Cross-hospital referral: reject-and-forward (plans with referrals only) ----------
 
     async function openReferralForwardModal(referralId) {
       const overlay = _createOverlayModal("Reject & Forward", 480);
@@ -3836,8 +3800,8 @@
 
     async function checkEmergencyWardAvailable() {
       const btn = document.getElementById('btn-emergency-intake');
-      if (typeof isFoundationTier === 'function' && isFoundationTier()) {
-        emergencyWardAvailable = false;  // IPD is Growth+; don't call the locked endpoint
+      if (typeof planLacks === 'function' && planLacks('ipd')) {
+        emergencyWardAvailable = false;  // the plan has no IPD; don't call the locked endpoint
         btn.style.opacity = '0.5';
         return;
       }
@@ -3852,7 +3816,7 @@
     }
 
     function onEmergencyIntakeBtnClick() {
-      if (typeof isFoundationTier === 'function' && isFoundationTier()) {
+      if (typeof planLacks === 'function' && planLacks('ipd')) {
         openUpgradeModal();
         return;
       }
@@ -4246,6 +4210,7 @@
       document.getElementById('modal-add-title').textContent = 'Edit Patient';
       document.getElementById('p-name').value = p.name;
       document.getElementById('p-phone').value = (p.phone || '').replace(/^\+91/, '');
+      window._epOldPhone = p.phone || '';
       document.getElementById('p-age').value = p.age;
       document.getElementById('p-blood-group').value = p.blood_group || '';
       document.getElementById('p-gender').value = (p.gender || 'male').toLowerCase();
@@ -4277,6 +4242,10 @@
       };
       try {
         if (editingPatientId) {
+          if (phoneChanged(window._epOldPhone, payload.phone)) {
+            payload.phone_change_id = await askPhoneOtp("patient", editingPatientId, payload.phone);
+            if (!payload.phone_change_id) { btn.disabled = false; btn.textContent = "Save Patient"; return; }
+          }
           await api("PUT", `/patients/${editingPatientId}`, payload);
           toast("Patient updated", "success");
           closeAddPatient();
@@ -4462,61 +4431,8 @@
       listSearchTimer = setTimeout(() => loadAllPatients(val), 350);
     }
 
-    let recCurrentStatus = 'not_marked';
-
-    async function loadRecAttendance() {
-      try {
-        const data = await api("GET", "/doctors/attendance/my-status");
-        renderRecBadge(data.status);
-        renderOffDutyTimeLine('rec-off-duty-time-line', data.expected_off_duty_at);
-      } catch (e) { }
-    }
-
-    function renderRecBadge(status) {
-      recCurrentStatus = status;
-      const badge = document.getElementById('rec-attendance-badge');
-      const btnPresent = document.getElementById('rec-btn-present');
-      const btnBreak = document.getElementById('rec-btn-break');
-      const btnOffDuty = document.getElementById('rec-btn-offduty');
-      document.getElementById('rec-off-duty-time-line').style.display = (status === 'present' || status === 'on_break') ? '' : 'none';
-      if (status === 'present') {
-        badge.className = 'badge badge-green'; badge.textContent = 'Present';
-        btnPresent.style.display = 'none'; btnBreak.style.display = ''; btnOffDuty.style.display = '';
-      } else if (status === 'on_break') {
-        badge.className = 'badge badge-amber'; badge.textContent = 'On Break';
-        btnPresent.textContent = 'Resume'; btnPresent.style.display = ''; btnBreak.style.display = 'none'; btnOffDuty.style.display = '';
-      } else if (status === 'off_duty') {
-        badge.className = 'badge badge-red'; badge.textContent = 'Off Duty';
-        btnPresent.textContent = 'Mark Present'; btnPresent.style.display = ''; btnBreak.style.display = 'none'; btnOffDuty.style.display = 'none';
-      } else {
-        badge.className = 'badge badge-grey'; badge.textContent = 'Not marked';
-        btnPresent.textContent = 'Mark Present'; btnPresent.style.display = ''; btnBreak.style.display = 'none'; btnOffDuty.style.display = 'none';
-      }
-    }
-
-    async function markRecAttendance(status) {
-      try {
-        const wasAlreadyPresent = recCurrentStatus === status;
-        const alreadyActive = recCurrentStatus === "present" || recCurrentStatus === "on_break";
-        let expected_off_duty_at;
-        if (status === 'present' && !alreadyActive) {
-          expected_off_duty_at = await openOffDutyTimeModal();
-          if (!expected_off_duty_at) return;
-        }
-        await markAttendanceCommon(status, null, { expected_off_duty_at }, alreadyActive);
-        renderRecBadge(status);
-        if (status === 'present' || status === 'on_break') {
-          try {
-            const s = await api("GET", "/doctors/attendance/my-status", null, false, true);
-            renderOffDutyTimeLine('rec-off-duty-time-line', s.expected_off_duty_at);
-          } catch (e) { }
-        }
-        if (!wasAlreadyPresent) {
-          const labels = { present: "Marked present.", on_break: "On break.", off_duty: "Marked off duty." };
-          toast(labels[status] || "Status updated.", "success");
-        }
-      } catch (e) { toast(e.message, "error"); }
-    }
+    const recAtt = StaffAttendance.mount('staff-attendance', { prefix: 'rec' });
+    function loadRecAttendance() { return recAtt.load(); }
 
     loadRecAttendance();
     document.getElementById("expected-today-doctor-filter").addEventListener("change", loadExpectedToday);

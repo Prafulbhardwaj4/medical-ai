@@ -35,16 +35,6 @@
       .ns-row button { width: auto; margin-top: 0; }
     }
 
-    /* Attendance tab */
-    .nurse-att-status { text-align: center; padding: 20px 0 16px; }
-    .nurse-att-status .badge { font-size: 15px; padding: 8px 18px; }
-    .nurse-att-actions { display: flex; flex-direction: column; gap: 10px; }
-    .nurse-att-actions select { width: 100% !important; }
-    @media (min-width: 901px) {
-      .nurse-att-status { display: none; }
-      .nurse-att-actions { flex-direction: row; flex-wrap: wrap; }
-      .nurse-att-actions select { width: 170px !important; }
-    }
   </style>
 </head>
 <body>
@@ -176,27 +166,16 @@
     <main class="main-content">
       <!-- Attendance — sits at the top of Home -->
       <div class="mobile-section" id="section-attendance">
-        <div class="card att-card" id="nurse-attendance-card">
-          <div class="card-header" style="margin-bottom:0;border-bottom:none;padding-bottom:0">
-            <h2>Today's Status</h2>
-          </div>
-          <div class="staff-att-status">
-            <span class="badge badge-grey" id="nurse-attendance-badge">Not marked</span>
-          </div>
-          <div class="staff-att-actions" id="nurse-attendance-btns">
-            <div id="nurse-off-duty-time-line" style="display:none;font-size:13px;color:var(--slate)"></div>
-            <button class="btn btn-primary" id="nurse-btn-present" onclick="markNurseAttendance('present')">Mark Present</button>
-            <button class="btn btn-outline" id="nurse-btn-break" onclick="markNurseAttendance('on_break')" style="display:none">On Break</button>
-            <button class="btn btn-outline" id="nurse-btn-offduty" onclick="markNurseAttendance('off_duty')" style="display:none;color:var(--danger);border-color:var(--danger)">Off Duty</button>
-          </div>
+        <div id="staff-attendance">
+          <div data-slot="below">
           <div id="nurse-coverage-block" style="display:none;flex-basis:100%;margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
             <div style="font-size:13px;color:var(--slate);font-weight:600;margin-bottom:8px">Wards you're covering</div>
             <div id="nurse-ward-chips" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px"></div>
             <div style="font-size:13px;color:var(--slate);font-weight:600;margin-bottom:8px">Doctors you're covering</div>
             <div id="nurse-doctor-chips" style="display:flex;flex-wrap:wrap;gap:8px"></div>
           </div>
+          </div>
         </div>
-      </div>
 
       <!-- Vitals tab -->
       <div class="mobile-section active" id="section-vitals">
@@ -284,6 +263,7 @@
   <div id="toast"></div>
   <script src="../config.js"></script>
   <script src="../js/api.js"></script>
+  <script src="../js/staff-attendance.js"></script>
   <script src="../js/tier-catalog.js"></script>
   <script src="../js/upgrade-gate.js"></script>
   <script src="../js/chat-widget.js"></script>
@@ -679,63 +659,15 @@
       }
     }
 
-    let nurseCurrentStatus = 'not_marked';
     let nurseSelectedDoctorIds = [];
 
-    async function loadNurseAttendance() {
-      try {
-        const data = await api("GET", "/doctors/attendance/my-status");
-        renderNurseBadge(data.status);
+    const nurseAtt = StaffAttendance.mount('staff-attendance', {
+      prefix: 'nurse',
+      async onLoad(data) {
         await loadNurseCoverageChips(data.coverage?.ward_ids || [], data.coverage?.doctor_ids || []);
-        renderOffDutyTimeLine('nurse-off-duty-time-line', data.expected_off_duty_at);
-      } catch(e) {}
-    }
-
-    function renderNurseBadge(status) {
-      nurseCurrentStatus = status;
-      const badge = document.getElementById('nurse-attendance-badge');
-      const btnPresent = document.getElementById('nurse-btn-present');
-      const btnBreak = document.getElementById('nurse-btn-break');
-      const btnOffDuty = document.getElementById('nurse-btn-offduty');
-      document.getElementById('nurse-off-duty-time-line').style.display = (status === 'present' || status === 'on_break') ? '' : 'none';
-      if (status === 'present') {
-        badge.className = 'badge badge-green'; badge.textContent = 'Present';
-        btnPresent.style.display = 'none'; btnBreak.style.display = ''; btnOffDuty.style.display = '';
-      } else if (status === 'on_break') {
-        badge.className = 'badge badge-amber'; badge.textContent = 'On Break';
-        btnPresent.textContent = 'Resume'; btnPresent.style.display = ''; btnBreak.style.display = 'none'; btnOffDuty.style.display = '';
-      } else if (status === 'off_duty') {
-        badge.className = 'badge badge-red'; badge.textContent = 'Off Duty';
-        btnPresent.textContent = 'Mark Present'; btnPresent.style.display = ''; btnBreak.style.display = 'none'; btnOffDuty.style.display = 'none';
-      } else {
-        badge.className = 'badge badge-grey'; badge.textContent = 'Not marked';
-        btnPresent.textContent = 'Mark Present'; btnPresent.style.display = ''; btnBreak.style.display = 'none'; btnOffDuty.style.display = 'none';
-      }
-    }
-
-    async function markNurseAttendance(status) {
-      try {
-        const wasAlreadyPresent = nurseCurrentStatus === status;
-        const alreadyActive = nurseCurrentStatus === "present" || nurseCurrentStatus === "on_break";
-        let expected_off_duty_at;
-        if (status === 'present' && !alreadyActive) {
-          expected_off_duty_at = await openOffDutyTimeModal();
-          if (!expected_off_duty_at) return;
-        }
-        await markAttendanceCommon(status, null, { expected_off_duty_at });
-        renderNurseBadge(status);
-        if (status === 'present' || status === 'on_break') {
-          try {
-            const s = await api("GET", "/doctors/attendance/my-status", null, false, true);
-            renderOffDutyTimeLine('nurse-off-duty-time-line', s.expected_off_duty_at);
-          } catch (e) { }
-        }
-        if (!wasAlreadyPresent) {
-          const labels = { present: "Marked present.", on_break: "On break.", off_duty: "Marked off duty." };
-          toast(labels[status] || "Status updated.", "success");
-        }
-      } catch (e) { toast(e.message, "error"); }
-    }
+      },
+    });
+    function loadNurseAttendance() { return nurseAtt.load(); }
 
     function isNursePresent() {
       const badge = document.getElementById('nurse-attendance-badge');

@@ -13,6 +13,7 @@ from app.utils.rate_limit import limiter
 from app.utils.route_limits import reset_route_limits
 from app.utils.qr_hash import hash_equals
 from app.models.hospital import Hospital
+from plan_helpers import plan_kwargs
 from app.models.doctor import Doctor, UserRole
 from app.models.patient import Patient
 from app.models.consultation import Consultation
@@ -45,7 +46,7 @@ def env():
     app.dependency_overrides[get_current_doctor] = _current
     limiter.reset()
     reset_route_limits()
-    h = Hospital(name="H", hospital_code="HC1", tier="scale")
+    h = Hospital(name="H", hospital_code="HC1", **plan_kwargs(db))
     db.add(h); db.flush()
     doc = Doctor(name="D", email="d@x.in", phone="9", specialization="GP", hashed_password="x",
                  hospital_id=h.id, role=UserRole("doctor"))
@@ -91,17 +92,7 @@ def test_dispense_limited_per_token(env):
     codes = [client.post("/consultations/verify/T-1/dispense?hash=WRONG").status_code for _ in range(6)]
     assert codes[:5] == [404] * 5 and codes[5] == 429
     assert client.post("/consultations/verify/T-2/dispense?hash=WRONG").status_code == 404
-
-
-def test_chat_upload_is_limited_per_ip(env):
-    db, state, client, doc, cons = env
-    codes = []
-    for _ in range(31):
-        r = client.post("/chat/upload", files={"file": ("a.exe", b"MZ", "application/octet-stream")})
-        codes.append(r.status_code)
-    assert set(codes[:30]) == {400} and codes[30] == 429
-
-
+    
 def test_new_explicit_limits_are_registered():
     keys = " ".join(limiter._route_limits.keys())
     assert "complete_registration" in keys and "book_appointment" in keys

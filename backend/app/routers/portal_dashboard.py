@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
+from app.utils.pdf_response import pdf_response
 from sqlalchemy import and_, func
 from sqlalchemy.orm import Session
 
@@ -363,7 +364,7 @@ def download_admission_report_pdf(
         patient=patient, ordering_doctor=ordering_doctor, lab_staff=lab_staff, hospital=hospital,
         verify_hash=combined_verify_hash,
     )
-    return FileResponse(filepath, media_type="application/pdf", filename=f"test_report_admission_{admission_id}.pdf")
+    return pdf_response(filepath, f"test_report_admission_{admission_id}.pdf")
 
 
 @router.get("/admissions/{admission_id}/medications")
@@ -685,8 +686,8 @@ def list_hospital_feedback(
     current_doctor=Depends(get_current_doctor),
     db: Session = Depends(get_db),
 ):
-    """Hospital-facing view of patient visit feedback — admin/sub_admin only."""
-    if current_doctor.role.value not in ("admin", "sub_admin"):
+    """Hospital-facing view of patient visit feedback — admin only."""
+    if current_doctor.role.value not in ("admin",):
         raise HTTPException(status_code=403, detail="Not authorized")
 
     from app.models.feedback import VisitFeedback
@@ -775,7 +776,7 @@ def download_consultation_test_report(
         patient=patient, ordering_doctor=ordering_doctor, lab_staff=lab_staff, hospital=hospital,
         verify_hash=combined_verify_hash, token_number=consultation.token_number,
     )
-    return FileResponse(filepath, media_type="application/pdf", filename=f"test_report_{consultation.token_number}.pdf")
+    return pdf_response(filepath, f"test_report_{consultation.token_number}.pdf")
 
 
 @router.get("/prescriptions/{consultation_id}/pdf")
@@ -797,11 +798,7 @@ def download_prescription_pdf(
         prescribing_doctor, patient, consultation,
         consultation.token_number, consultation.verify_hash or ""
     )
-    return FileResponse(
-        pdf_path, media_type="application/pdf",
-        filename=f"{consultation.token_number}.pdf",
-        headers={"Cache-Control": "no-store"}
-    )
+    return pdf_response(pdf_path, f"{consultation.token_number}.pdf")
 
 
 @router.get("/invoices/{invoice_id}/pdf")
@@ -859,8 +856,4 @@ def download_invoice_pdf(
         deposit_paid=deposit_paid, amount_collected_now=invoice.amount_collected, refund_due=refund_due,
         token_number=token_number,
     )
-    return FileResponse(
-        pdf_path, media_type="application/pdf",
-        filename=os.path.basename(pdf_path),
-        headers={"Cache-Control": "no-store"}
-    )
+    return pdf_response(pdf_path, f"invoice_{invoice.receipt_number or invoice.id}.pdf")

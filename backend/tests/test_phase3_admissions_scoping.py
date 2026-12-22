@@ -10,6 +10,7 @@ import app.main
 from app.main import app
 from app.utils.auth import get_current_doctor
 from app.models.hospital import Hospital
+from plan_helpers import plan_kwargs
 from app.models.doctor import Doctor, UserRole
 from app.models.patient import Patient
 from app.models.consultation import Consultation
@@ -50,7 +51,7 @@ def env():
 
 
 def _hospital(db, n):
-    h = Hospital(name=f"H{n}", hospital_code=f"HC{n}", tier="scale")
+    h = Hospital(name=f"H{n}", hospital_code=f"HC{n}", **plan_kwargs(db))
     db.add(h); db.flush()
     users = {}
     for role in ("doctor", "nurse", "receptionist", "pharmacy", "lab", "admin"):

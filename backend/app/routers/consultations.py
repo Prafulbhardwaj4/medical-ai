@@ -7,13 +7,13 @@ from app.database import get_db
 from app.models.consultation import Consultation
 from app.models.patient import Patient
 from app.models.doctor import Doctor, UserRole
-from app.utils.ai_scribe_gate import get_ai_scribe_status, consume_ai_scribe_credit, has_ai_scribe_at_all, has_ai_scribe_at_all
+from app.utils.ai_scribe_gate import get_ai_scribe_status, consume_ai_scribe_credit, has_ai_scribe_at_all, scribe_mode
+from app.utils import credit_engine
 from app.schemas.consultation import ConsultationOut, ConsultationHistoryItem, ConsultationStructured, MedicineItem, StructureRequest
 from app.utils.auth import get_current_doctor, now_ist_naive, ist_day_bounds, ist_today, decode_access_token, is_token_blacklisted, blacklist_token
-from app.utils.roles import require_roles
+from app.utils.roles import require_roles, effective_role
 from app.utils.audit import log_action
-from app.utils.pilot import is_pilot
-from app.utils.tier_gate import hospital_has_tier
+from app.utils.plan_gate import hospital_has_feature
 from app.services.groq_service import structure_transcript, match_tests_to_catalog, match_radiology_to_catalog
 from app.services.pdf_service import generate_prescription_pdf
 from app.services.sarvam_stream import stream_transcribe
@@ -36,6 +36,7 @@ import json
 import asyncio
 from datetime import datetime, date
 from fastapi.responses import FileResponse
+from app.utils.pdf_response import pdf_response
 import os
 from slowapi import Limiter
 from slowapi.util import get_remote_address
@@ -172,7 +173,7 @@ def _scribe_block(db, hospital, doctor_id, patient_id):
     status_ = get_ai_scribe_status(db, hospital)
     if status_["allowed"]:
         return None
-    if status_["reason"] in ("cap_reached", "weekly_cap_reached"):
+    if status_["reason"] == "credits_finished":
         paid_draft = db.query(Consultation).filter(
             Consultation.patient_id == patient_id,
             Consultation.doctor_id == doctor_id,
@@ -193,7 +194,7 @@ def create_ws_ticket(
 ):
     from app.utils.jwt_compat import jwt as _jwt
     from datetime import timedelta as _td
-    if current_doctor.role.value != "doctor":
+    if effective_role(current_doctor) != "doctor":
         raise HTTPException(status_code=403, detail="Not authorized")
     patient = db.query(Patient).filter(
         Patient.id == patient_id, Patient.hospital_id == current_doctor.hospital_id
@@ -207,6 +208,13 @@ def create_ws_ticket(
     if not hospital or hospital.is_active is False:
         raise HTTPException(status_code=403, detail="This hospital account is not active.")
     blocked = _scribe_block(db, hospital, current_doctor.id, patient_id)
+    if not blocked and scribe_mode(db, hospital) == "dictation":
+        _draft = db.query(Consultation).filter(
+            Consultation.patient_id == patient_id, Consultation.doctor_id == current_doctor.id,
+            Consultation.token_number == None, Consultation.is_voided == False,  # noqa: E711,E712
+        ).first()
+        if _draft and (_draft.raw_transcript or "").strip():
+            raise HTTPException(status_code=409, detail="One dictation per visit. Type anything extra after Analyze with AI.")
     if blocked:
         raise HTTPException(status_code=402, detail=blocked)
     import secrets as _secrets
@@ -299,6 +307,9 @@ async def websocket_transcribe(
 
     await websocket.accept()
 
+    meter = credit_engine.RecordingMeter(
+        cap_seconds=credit_engine.DICTATION_CAP_SECONDS if scribe_mode(db, ws_hospital) == "dictation" else None)
+    billed_ledger_ids = []
     audio_queue = asyncio.Queue()
     transcript_queue = asyncio.Queue()
 
@@ -330,12 +341,14 @@ async def websocket_transcribe(
                         break
                     elif msg_type == "pause":
                         is_paused = True
+                        meter.pause()
                         try:
                             await websocket.send_json({"type": "paused"})
                         except Exception:
                             pass
                     elif msg_type == "resume":
                         is_paused = False
+                        meter.resume()
                         try:
                             await websocket.send_json({"type": "resumed"})
                         except Exception:
@@ -385,6 +398,7 @@ async def websocket_transcribe(
                     pass
                 break
 
+        await flush_billing(final=True)  # every second the microphone was on is billed, even if the doctor re-records
         # Save consultation
         try:
             consultation = db.query(Consultation).filter(
@@ -436,6 +450,10 @@ async def websocket_transcribe(
             db.commit()
             db.refresh(consultation)
 
+            if meter.billed:
+                consultation.ai_scribe_credit_consumed = True  # a recorded take is paid for: Analyze with AI stays free
+                consultation.ai_scribe_credit_at = now_ist_naive()
+                credit_engine.attach_consultation(db, billed_ledger_ids, consultation.id)
             doctor.active_consultation_id = consultation.id
             db.commit()
 
@@ -458,20 +476,55 @@ async def websocket_transcribe(
             except Exception:
                 pass
 
+    async def flush_billing(final=False):
+        """Bills the microphone seconds not billed yet. True = the credits have run out."""
+        n = meter.due(final=final)
+        if n <= 0:
+            return False
+        try:
+            res = credit_engine.bill_seconds(db, ws_hospital, n, doctor_id=doctor.id, reason="recording")
+        except Exception:
+            db.rollback()
+            logger.exception("Credit billing failed")
+            return False
+        meter.mark_billed(n)  # seconds the wallet could not cover are not retried
+        billed_ledger_ids.extend(res["ledger_ids"])
+        return res["exhausted"]
+
+    async def billing_loop():
+        """Every 2 seconds: bill, then end the recording at the 60-second dictation limit or when credits run out."""
+        try:
+            while True:
+                await asyncio.sleep(2)
+                out_of_credits = await flush_billing()
+                if out_of_credits or meter.cap_reached():
+                    try:
+                        await websocket.send_json({"type": "credits_finished" if out_of_credits else "limit"})
+                    except Exception:
+                        pass
+                    await audio_queue.put(None)
+                    return
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Billing loop stopped")
+
     ping_task = asyncio.create_task(_ws_keep_alive(websocket, settings.WS_PING_INTERVAL_SECONDS))
+    billing_task = asyncio.create_task(billing_loop())
     try:
         await asyncio.gather(receive_audio(), send_transcript())
     except Exception:
         pass
     finally:
         ping_task.cancel()
+        billing_task.cancel()
         stream_task.cancel()
         try:
             await websocket.close()
         except Exception:
             pass
 
-_CLINICAL_READ_ROLES = ("doctor", "nurse", "assistant", "admin", "sub_admin")
+_CLINICAL_READ_ROLES = ("doctor", "nurse", "assistant", "admin")
 
 
 @router.get("/history/{patient_id}", response_model=List[ConsultationHistoryItem])
@@ -590,7 +643,7 @@ def get_prescription_pdf(
     log_record_access(db, current_doctor, "prescription_pdf_downloaded", "consultation", consultation.id, f"Prescription {consultation.id} · {safe_token}")
     pdf_path = generate_prescription_pdf(prescribing_doctor, patient, consultation, safe_token, consultation.verify_hash or "")
 
-    return FileResponse(pdf_path, media_type="application/pdf", filename=f"{safe_token}.pdf", headers={"Cache-Control": "no-store"})
+    return pdf_response(pdf_path, f"{safe_token}.pdf")
 
 
 @router.get("/verify/{token_number}")
@@ -724,7 +777,29 @@ def get_my_ai_scribe_status(
     cap/cycle state changing mid-session (e.g. another doctor's consultation
     used the last shared credit)."""
     hospital = db.query(Hospital).filter(Hospital.id == current_doctor.hospital_id).first()
-    return get_ai_scribe_status(db, hospital)
+    out = get_ai_scribe_status(db, hospital)
+    out["dictation_seconds"] = credit_engine.DICTATION_CAP_SECONDS if out["scribe_mode"] == "dictation" else None
+    return out
+
+
+@router.post("/dictation/discard/{consultation_id}")
+def discard_dictation(
+    consultation_id: int,
+    db: Session = Depends(get_db),
+    current_doctor: Doctor = Depends(require_roles("doctor"))
+):
+    """The doctor confirmed the cross ("recording is not fine"): clear the draft text so a new take can be recorded.
+    The seconds already recorded stay billed."""
+    c = db.query(Consultation).filter(
+        Consultation.id == consultation_id, Consultation.doctor_id == current_doctor.id,
+        Consultation.token_number == None, Consultation.is_voided == False,  # noqa: E711,E712
+    ).first()
+    if not c:
+        raise HTTPException(status_code=404, detail="Consultation not found")
+    c.raw_transcript = None
+    db.commit()
+    log_action(db, current_doctor, "dictation_discarded", "consultation", c.id)
+    return {"ok": True}
 
 
 @router.post("/structure/{consultation_id}")
@@ -762,7 +837,7 @@ async def structure(
     # Re-structuring a consultation that already consumed a credit is free, so a
     # doctor who edits the transcript isn't blocked by (or charged against) the cap.
     # Foundation / cycle-ended still block.
-    if not ai_scribe_status["allowed"] and not (already_paid and ai_scribe_status["reason"] in ("cap_reached", "weekly_cap_reached")):
+    if not ai_scribe_status["allowed"] and not (already_paid and ai_scribe_status["reason"] == "credits_finished"):
         # 402, not 400/403 — a distinct status the frontend checks for
         # specifically, to fall back to manual entry instead of showing a
         # generic error (item 2: "same as Foundation", not a broken screen).
@@ -840,7 +915,7 @@ async def structure(
     # re-search/re-click it as a radiology chip too.
     matched_radiology = []
     raw_imaging = structured.get("imaging", [])
-    if raw_imaging and settings.RADIOLOGY_ENABLED and hospital_has_tier(db, current_doctor.hospital_id, "enterprise"):
+    if raw_imaging and settings.RADIOLOGY_ENABLED and hospital_has_feature(db, current_doctor.hospital_id, "radiology"):
         radiology_items = db.query(RadiologyTemplate).filter(
             RadiologyTemplate.hospital_id == current_doctor.hospital_id,
             RadiologyTemplate.is_active == True
@@ -1010,7 +1085,7 @@ def confirm_prescription(
                 clinical_indication=indication,
             ))
 
-    if payload.recommended_radiology_template_ids and settings.RADIOLOGY_ENABLED and hospital_has_tier(db, current_doctor.hospital_id, "scale"):
+    if payload.recommended_radiology_template_ids and settings.RADIOLOGY_ENABLED and hospital_has_feature(db, current_doctor.hospital_id, "radiology"):
         radiology_templates = db.query(RadiologyTemplate).filter(
             RadiologyTemplate.id.in_(payload.recommended_radiology_template_ids),
             RadiologyTemplate.hospital_id == current_doctor.hospital_id
@@ -1190,8 +1265,11 @@ def confirm_prescription(
     consultation.verify_hash = verify_hash
 
     try:
+        from app.services import documents as _docs
+        _docs.mark_stale(f"rx:{consultation.id}")  # a retry after a failed confirm must not reuse a half-made freeze
+        from app.services import documents as _docs
+        _docs.mark_stale(f"rx:{consultation.id}")  # a retry after a failed confirm must not reuse a half-made freeze
         pdf_path = generate_prescription_pdf(current_doctor, patient, consultation, token_number, verify_hash)
-        consultation.pdf_path = pdf_path
     except Exception as e:
         import logging as _lg
         _lg.getLogger(__name__).exception("Prescription PDF generation failed")
@@ -1216,7 +1294,6 @@ def confirm_prescription(
         "consultation_id": consultation.id,
         "token_number": token_number,
         "verify_hash": verify_hash,
-        "pdf_path": pdf_path,
         "message": "Prescription confirmed and PDF generated."
     }
 
@@ -1455,7 +1532,7 @@ def update_consultation(
         consultation.recommended_test_ids = json.dumps(list(payload.recommended_test_ids or []))
 
     new_radiology_orders = []
-    if was_confirmed and payload.recommended_radiology_template_ids and settings.RADIOLOGY_ENABLED and hospital_has_tier(db, current_doctor.hospital_id, "scale"):
+    if was_confirmed and payload.recommended_radiology_template_ids and settings.RADIOLOGY_ENABLED and hospital_has_feature(db, current_doctor.hospital_id, "radiology"):
         old_radiology_ids = set(json.loads(consultation.recommended_radiology_template_ids or "[]"))
         new_radiology_ids = [tid for tid in payload.recommended_radiology_template_ids if tid not in old_radiology_ids]
         if new_radiology_ids:
@@ -1532,11 +1609,12 @@ def update_consultation(
     if was_confirmed and changed_fields and consultation.token_number:
         patient_for_pdf = db.query(Patient).filter(Patient.id == consultation.patient_id).first()
         try:
+            from app.services import documents as _docs
+            _docs.mark_stale(f"rx:{consultation.id}")  # edited after confirmation: freeze the new version
             pdf_path = generate_prescription_pdf(
                 current_doctor, patient_for_pdf, consultation,
                 consultation.token_number, consultation.verify_hash or ""
             )
-            consultation.pdf_path = pdf_path
         except Exception:
             # Do not fail the save: the database record is the source of truth and the download route rebuilds the PDF from it.
             # But never hide it: a stale stored PDF must show up in the logs.
@@ -1764,13 +1842,13 @@ def admin_dashboard(
     from datetime import timedelta
     from sqlalchemy import func, case, and_
 
-    if current_doctor.role.value not in ["admin", "sub_admin", "super_admin"]:
+    if current_doctor.role.value not in ["admin", "super_admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
     hospital_id = current_doctor.hospital_id
     hospital_doctors = db.query(DoctorModel).filter(
         DoctorModel.hospital_id == hospital_id,
-        DoctorModel.role.in_(["doctor", "sub_admin"])
+        DoctorModel.role.in_(["doctor", "admin"])   # the admin is doctor 1
     ).all()
     doctor_ids = [d.id for d in hospital_doctors]
     doctor_map = {d.id: d for d in hospital_doctors}
@@ -1983,24 +2061,7 @@ def admin_dashboard(
 
     # Same counter ai_scribe_gate.py enforces, so this page and the real limit agree.
     _hosp = db.query(Hospital).filter(Hospital.id == hospital_id).first() if hospital_id else None
-    if _hosp and is_pilot(_hosp.tier):
-        _sc = get_ai_scribe_status(db, _hosp)
-        ai_scribe_block = {
-            "included": True,
-            "pilot": True,
-            "period": "week",
-            "week": _sc["week"],
-            "total_weeks": _sc["total_weeks"],
-            "resets_on": _sc["resets_on"],
-            "used": _sc["used"],
-            "cap": _sc["cap"],
-            "topup_remaining": 0,
-            "total_remaining": _sc["total_remaining"],
-            "allowed": _sc["allowed"],
-            "reason": _sc["reason"],
-            "message": _sc["message"],
-        }
-    elif _hosp and has_ai_scribe_at_all(_hosp.tier):
+    if _hosp and has_ai_scribe_at_all(db, _hosp):
         _sc = get_ai_scribe_status(db, _hosp)
         ai_scribe_block = {
             "included": True,
@@ -2074,7 +2135,7 @@ def admin_dashboard(
 @router.get("/patient-feedback/{patient_id}")
 def get_patient_feedback(
     patient_id: int,
-    current_doctor: Doctor = Depends(require_roles("doctor", "receptionist", "admin", "sub_admin")),
+    current_doctor: Doctor = Depends(require_roles("doctor", "receptionist", "admin")),
     db: Session = Depends(get_db),
 ):
     """All visit-feedback entries a patient has left, most recent first —
@@ -2110,7 +2171,7 @@ def admin_consultations(
     db: Session = Depends(get_db)
 ):
     from datetime import datetime
-    if current_doctor.role.value not in ["admin", "sub_admin", "super_admin"]:
+    if current_doctor.role.value not in ["admin", "super_admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
     # Admin view = who, when and billing only. No diagnosis, medicines or notes.
@@ -2119,7 +2180,7 @@ def admin_consultations(
     limit = min(max(limit, 1), 100)
 
     doctor_id_query = db.query(DoctorModel).filter(
-        DoctorModel.role.in_([UserRole.doctor, UserRole.sub_admin])
+        DoctorModel.role.in_([UserRole.doctor, UserRole.admin])
     )
     if current_doctor.role.value != "super_admin":
         doctor_id_query = doctor_id_query.filter(DoctorModel.hospital_id == current_doctor.hospital_id)

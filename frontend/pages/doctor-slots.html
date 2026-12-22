@@ -402,7 +402,7 @@
     loadNotifUnreadCount();
     setInterval(loadNotifUnreadCount, 30000);
     const doc = getDoctor();
-    const isManager = ['admin', 'sub_admin', 'super_admin', 'receptionist'].includes(doc?.role);
+    const isManager = ['admin', 'super_admin', 'receptionist'].includes(doc?.role);
     document.getElementById("profile-menu-name").textContent = `${doc?.title || ''} ${doc?.name || ''}`.trim();
 
     let targetDoctorId = doc?.role === 'doctor' ? doc.id : null;

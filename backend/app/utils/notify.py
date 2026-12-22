@@ -807,7 +807,7 @@ def notify_referral_admitted(db: Session, hospital_id: int, admission_id: int, p
 
 
 def notify_referral_admin(db: Session, hospital_id: int, referral_id: int, title: str, message: str):
-    """Admin-targeted (hospital-wide, admin/sub_admin visible) notice for the
+    """Admin-targeted (hospital-wide, admin visible) notice for the
     reject-after-departure and reject-and-forward admin-visibility
     requirements — always scoped to a single hospital_id, never cross-tenant."""
     key = f"referral_admin_note:{referral_id}:{now_ist_naive().isoformat()}"

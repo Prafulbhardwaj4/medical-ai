@@ -64,12 +64,14 @@ class EditMeIn(SafeTextModel):
     phone: str
     registration_number: Optional[str] = ""
     title: Optional[str] = None
+    phone_change_id: Optional[int] = None  # from /phone-change/verify, needed only when the number changes
 
 class DoctorOut(BaseModel):
     hospital_id: Optional[int] = None
     hospital_type: Optional[str] = None
     billing_enabled: bool = False
-    hospital_tier: str = "foundation"
+    facility_type: Optional[str] = None
+    is_main_doctor: bool = False
     radiology_enabled: bool = False
     default_consultation_fee: Optional[float] = None
     consultation_fee: Optional[float] = None

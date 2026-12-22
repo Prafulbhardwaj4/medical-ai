@@ -4,6 +4,7 @@ from datetime import datetime, date as date_cls, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
+from app.utils.pdf_response import pdf_response
 from sqlalchemy.orm import Session
 from sqlalchemy import func as sa_func
 
@@ -41,10 +42,10 @@ from app.schemas.admission import (
 from app.models.consultation import Consultation
 from app.models.doctor import UserRole
 from app.utils.auth import get_current_doctor, ist_today
-from app.utils.tier_gate import require_tier
+from app.utils.plan_gate import require_feature, hospital_has_feature
 from app.utils.timezone import now_ist_naive, ist_day_bounds, IST
 from app.utils.audit import log_action, stage_action, log_record_access
-from app.utils.roles import require_roles, ADMISSION_ROLES
+from app.utils.roles import require_roles, effective_role, ADMISSION_ROLES
 from app.utils import scoped
 from app.routers.patients import generate_patient_uid, generate_url_token
 from sqlalchemy.exc import IntegrityError
@@ -62,7 +63,7 @@ import os
 router = APIRouter(
     prefix="/admissions",
     tags=["admissions"],
-    dependencies=[Depends(require_tier("growth", "IPD / Admissions"))],
+    dependencies=[Depends(require_feature("ipd", "IPD / Admissions"))],
 )
 
 
@@ -231,7 +232,7 @@ def last_diagnosis(patient_id: int, current_doctor: Doctor = Depends(require_rol
 
 @router.patch("/{admission_id}/diagnosis")
 def update_diagnosis(admission_id: str, body: UpdateDiagnosisIn, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    require_roles("doctor", "nurse", "receptionist", "assistant", "admin", "sub_admin")(current_doctor)
+    require_roles("doctor", "nurse", "receptionist", "assistant", "admin")(current_doctor)
     if not body.diagnosis.strip():
         raise HTTPException(status_code=400, detail="Diagnosis cannot be empty")
     admission = _get_admission_or_404(db, admission_id, current_doctor.hospital_id)
@@ -376,7 +377,7 @@ def emergency_ward_status(current_doctor: Doctor = Depends(get_current_doctor), 
     """Gate check reception must call on every page load — Emergency Intake
     only appears if a ward type is currently flagged as the Emergency Ward.
     Checked against live data on purpose, never assumed/cached client-side."""
-    if current_doctor.role.value not in ["receptionist", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["receptionist", "admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
     wt = db.query(AdmissionWardType).filter(
         AdmissionWardType.hospital_id == current_doctor.hospital_id,
@@ -403,7 +404,7 @@ def admit_emergency(body: EmergencyAdmitIn, current_doctor: Doctor = Depends(get
     Bed assignment is re-checked at the moment of commit (not earlier in the
     request) so two emergencies arriving seconds apart can never collide on
     the same bed — see the retry loop below."""
-    if current_doctor.role.value not in ["receptionist", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["receptionist", "admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
     if not (body.reason or "").strip():
@@ -421,7 +422,7 @@ def admit_emergency(body: EmergencyAdmitIn, current_doctor: Doctor = Depends(get
         doctor = db.query(Doctor).filter(
             Doctor.id == body.doctor_id,
             Doctor.hospital_id == current_doctor.hospital_id,
-            Doctor.role.in_([UserRole.doctor, UserRole.sub_admin]),
+            Doctor.role.in_([UserRole.doctor, UserRole.admin]),
             Doctor.is_active == True,
         ).first()
         if not doctor:
@@ -434,7 +435,7 @@ def admit_emergency(body: EmergencyAdmitIn, current_doctor: Doctor = Depends(get
     if not doctor:
         doctor = db.query(Doctor).filter(
             Doctor.hospital_id == current_doctor.hospital_id,
-            Doctor.role.in_([UserRole.doctor, UserRole.sub_admin]),
+            Doctor.role.in_([UserRole.doctor, UserRole.admin]),
             Doctor.is_active == True,
         ).order_by(Doctor.id.asc()).first()
         if not doctor:
@@ -457,8 +458,8 @@ def admit_emergency(body: EmergencyAdmitIn, current_doctor: Doctor = Depends(get
         if inbound_referral.status != "departed":
             raise HTTPException(status_code=400, detail="This referral isn't ready for intake yet")
         this_hospital = db.query(Hospital).filter(Hospital.id == current_doctor.hospital_id).first()
-        if this_hospital and this_hospital.tier == "foundation":
-            raise HTTPException(status_code=403, detail="Foundation tier has no admission capability on this path — coordinate with the referring hospital offline")
+        if this_hospital and not hospital_has_feature(db, this_hospital.id, "ipd"):
+            raise HTTPException(status_code=403, detail="Admissions are not part of your hospital's plan. Coordinate with the referring hospital offline.")
 
     hospital = db.query(Hospital).filter(Hospital.id == current_doctor.hospital_id).first()
     hospital_code = hospital.hospital_code if hospital else "GEN"
@@ -611,7 +612,7 @@ def admit_emergency(body: EmergencyAdmitIn, current_doctor: Doctor = Depends(get
 
 @router.post("/referrals")
 def send_to_admission(body: SendToAdmissionIn, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["doctor", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["doctor", "admin"]:
         raise HTTPException(status_code=403, detail="Only a doctor can send a patient for admission")
 
     patient = db.query(Patient).filter(Patient.id == body.patient_id, Patient.hospital_id == current_doctor.hospital_id).first()
@@ -711,7 +712,7 @@ def list_referrals(current_doctor: Doctor = Depends(require_roles(*ADMISSION_ROL
 
 @router.delete("/referrals/{referral_id}")
 def cancel_referral(referral_id: int, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    require_roles("doctor", "receptionist", "admin", "sub_admin")(current_doctor)
+    require_roles("doctor", "receptionist", "admin")(current_doctor)
     r = db.query(AdmissionReferral).filter(
         AdmissionReferral.id == referral_id, AdmissionReferral.hospital_id == current_doctor.hospital_id
     ).first()
@@ -745,7 +746,7 @@ def refer_to_hospital(admission_id: str, body: dict, current_doctor: Doctor = De
 
     payload = InitiateReferralIn(**body)
 
-    if current_doctor.role.value not in ["nurse", "doctor"]:
+    if effective_role(current_doctor) not in ["nurse", "doctor"]:
         raise HTTPException(status_code=403, detail="Only a nurse or doctor can initiate a referral")
 
     hospital = db.query(Hospital).filter(Hospital.id == current_doctor.hospital_id).first()
@@ -797,7 +798,7 @@ def refer_to_hospital(admission_id: str, body: dict, current_doctor: Doctor = De
     referral.chain_id = chain_id_source or referral.id
 
     admission.pending_outbound_referral_id = referral.id
-    if current_doctor.role.value in ("nurse", "doctor"):
+    if effective_role(current_doctor) in ("nurse", "doctor"):
         admission.referral_discharge_authorized = True
 
     to_hospital = db.query(Hospital).filter(Hospital.id == payload.to_hospital_id).first()
@@ -822,7 +823,7 @@ def refer_to_hospital(admission_id: str, body: dict, current_doctor: Doctor = De
 
 @router.get("/test-catalog")
 def test_catalog_for_ward(current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["doctor", "nurse", "assistant", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["doctor", "nurse", "assistant", "admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
     from app.models.test_catalog import TestCatalogItem
     items = db.query(TestCatalogItem).filter(
@@ -833,7 +834,7 @@ def test_catalog_for_ward(current_doctor: Doctor = Depends(get_current_doctor), 
 
 @router.get("/radiology-catalog")
 def radiology_catalog_for_ward(current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["doctor", "nurse", "assistant", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["doctor", "nurse", "assistant", "admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
     from app.models.radiology_template import RadiologyTemplate
     if not settings.RADIOLOGY_ENABLED:
@@ -845,7 +846,7 @@ def radiology_catalog_for_ward(current_doctor: Doctor = Depends(get_current_doct
 
 @router.get("/medicine-catalog")
 def medicine_catalog_for_ward(dosage_form: str = "", current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["doctor", "nurse", "assistant", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["doctor", "nurse", "assistant", "admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
     query = db.query(HospitalMedicine).filter(
         HospitalMedicine.hospital_id == current_doctor.hospital_id,
@@ -913,7 +914,7 @@ def _clear_other_emergency_ward_flags(db: Session, hospital_id: int, keep_id: in
 
 @router.post("/ward-types", response_model=WardTypeOut)
 def create_ward_type(body: WardTypeCreateIn, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["admin", "sub_admin"]:
+    if current_doctor.role.value not in ["admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
     if body.daily_charge < 0 or body.default_deposit < 0:
         raise HTTPException(status_code=400, detail="Values cannot be negative")
@@ -933,7 +934,7 @@ def create_ward_type(body: WardTypeCreateIn, current_doctor: Doctor = Depends(ge
 
 @router.put("/ward-types/{ward_type_id}", response_model=WardTypeOut)
 def update_ward_type(ward_type_id: int, body: WardTypeCreateIn, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["admin", "sub_admin"]:
+    if current_doctor.role.value not in ["admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
     wt = db.query(AdmissionWardType).filter(AdmissionWardType.id == ward_type_id, AdmissionWardType.hospital_id == current_doctor.hospital_id).first()
     if not wt:
@@ -966,7 +967,7 @@ def update_ward_type(ward_type_id: int, body: WardTypeCreateIn, current_doctor: 
 
 @router.delete("/ward-types/{ward_type_id}")
 def delete_ward_type(ward_type_id: int, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["admin", "sub_admin"]:
+    if current_doctor.role.value not in ["admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
     wt = db.query(AdmissionWardType).filter(AdmissionWardType.id == ward_type_id, AdmissionWardType.hospital_id == current_doctor.hospital_id).first()
     if not wt:
@@ -1004,7 +1005,7 @@ VALID_ROOM_TYPES = {"general", "private"}
 
 @router.post("/ward-types/{ward_type_id}/rooms", response_model=RoomOut, status_code=201)
 def add_room(ward_type_id: int, body: RoomCreateIn, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["admin", "sub_admin"]:
+    if current_doctor.role.value not in ["admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
     wt = db.query(AdmissionWardType).filter(AdmissionWardType.id == ward_type_id, AdmissionWardType.hospital_id == current_doctor.hospital_id).first()
     if not wt:
@@ -1034,6 +1035,8 @@ def add_room(ward_type_id: int, body: RoomCreateIn, current_doctor: Doctor = Dep
         if dup_name:
             raise HTTPException(status_code=400, detail=f"Room name '{room_name}' already exists in this ward")
 
+    from app.utils.plan_gate import check_beds
+    check_beds(db, current_doctor.hospital_id, body.beds_count)
     daily_charge = body.daily_charge
     if room_type == "private":
         if daily_charge is None or daily_charge < 0:
@@ -1057,7 +1060,7 @@ def add_room(ward_type_id: int, body: RoomCreateIn, current_doctor: Doctor = Dep
 
 @router.put("/ward-types/{ward_type_id}/rooms/{room_id}", response_model=RoomOut)
 def update_room(ward_type_id: int, room_id: int, body: RoomCreateIn, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["admin", "sub_admin"]:
+    if current_doctor.role.value not in ["admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
     wt = db.query(AdmissionWardType).filter(AdmissionWardType.id == ward_type_id, AdmissionWardType.hospital_id == current_doctor.hospital_id).first()
     if not wt:
@@ -1111,6 +1114,8 @@ def update_room(ward_type_id: int, room_id: int, body: RoomCreateIn, current_doc
         raise HTTPException(status_code=400, detail=f"Cannot set beds below {occupied_in_room} — that many are currently occupied in this room")
     if room_number != room.room_number and occupied_in_room > 0:
         raise HTTPException(status_code=400, detail="Cannot rename a room with patients currently in it — discharge/move them first")
+    from app.utils.plan_gate import check_beds
+    check_beds(db, current_doctor.hospital_id, body.beds_count - room.beds_count)
     room.room_number = room_number
     room.room_name = room_name
     room.room_type = room_type
@@ -1124,7 +1129,7 @@ def update_room(ward_type_id: int, room_id: int, body: RoomCreateIn, current_doc
 
 @router.delete("/ward-types/{ward_type_id}/rooms/{room_id}")
 def delete_room(ward_type_id: int, room_id: int, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["admin", "sub_admin"]:
+    if current_doctor.role.value not in ["admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
     wt = db.query(AdmissionWardType).filter(AdmissionWardType.id == ward_type_id, AdmissionWardType.hospital_id == current_doctor.hospital_id).first()
     if not wt:
@@ -1261,7 +1266,7 @@ def get_admission(admission_id: str, current_doctor: Doctor = Depends(require_ro
     # total always matches what the discharge invoice will actually charge, tax included.
     billable_items, _pretax_payable_total = _build_discharge_bill(db, a)
     hospital_for_gst = db.query(Hospital).filter(Hospital.id == a.hospital_id).first()
-    _, gst_subtotal, gst_amount, gst_grand_total = apply_gst(billable_items, hospital_for_gst)
+    _, gst_subtotal, gst_amount, gst_grand_total = apply_gst(billable_items, hospital_for_gst, is_ipd=True)
 
     return {
         "id": a.public_token, "status": a.status, "ward": a.ward, "bed_number": a.bed_number,
@@ -1313,7 +1318,7 @@ def token_for_admission(admission_id: int, current_doctor: Doctor = Depends(get_
 def request_ward_change(admission_id: str, body: RequestWardChangeIn, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
     """Doctor or nurse flags that a patient should be moved to a different ward — this only
     notifies reception, it does not move anyone. Reception makes the actual change via /change-ward."""
-    if current_doctor.role.value not in ["doctor", "nurse", "assistant", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["doctor", "nurse", "assistant", "admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
     a = _get_admission_or_404(db, admission_id, current_doctor.hospital_id)
     if a.status != "admitted":
@@ -1340,7 +1345,7 @@ def change_ward(admission_id: str, body: ChangeWardIn, current_doctor: Doctor = 
     """Reception/admin actually moves the patient: closes the current ward-stay segment and
     opens a new one at the new ward's rate. Vacancy counts update automatically since they're
     computed live from Admission.ward_type_id, which this also updates."""
-    if current_doctor.role.value not in ["receptionist", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["receptionist", "admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
     a = _get_admission_or_404(db, admission_id, current_doctor.hospital_id)
     if a.status != "admitted":
@@ -1482,7 +1487,7 @@ def _request_schedule_x_authorization(db: Session, a: Admission, order: Admissio
 
 @router.post("/{admission_id}/medications")
 def add_medication_order(admission_id: str, body: AddMedicationOrderIn, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["doctor", "nurse", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["doctor", "nurse", "admin"]:
         raise HTTPException(status_code=403, detail="Only a doctor or nurse can order medications")
     a = _get_admission_or_404(db, admission_id, current_doctor.hospital_id)
     if a.status != "admitted":
@@ -1590,7 +1595,7 @@ def add_medication_order(admission_id: str, body: AddMedicationOrderIn, current_
 
 @router.patch("/{admission_id}/medications/{order_id}/stop")
 def stop_medication(admission_id: str, order_id: int, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["doctor", "nurse", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["doctor", "nurse", "admin"]:
         raise HTTPException(status_code=403, detail="Only a doctor or nurse can stop a medication")
     a = _get_admission_or_404(db, admission_id, current_doctor.hospital_id)
     order = db.query(AdmissionMedicationOrder).filter(AdmissionMedicationOrder.id == order_id, AdmissionMedicationOrder.admission_id == a.id).first()
@@ -1603,7 +1608,7 @@ def stop_medication(admission_id: str, order_id: int, current_doctor: Doctor = D
 
 @router.patch("/{admission_id}/medications/{order_id}/resume")
 def resume_medication(admission_id: str, order_id: int, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["doctor", "nurse", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["doctor", "nurse", "admin"]:
         raise HTTPException(status_code=403, detail="Only a doctor or nurse can resume a medication")
     a = _get_admission_or_404(db, admission_id, current_doctor.hospital_id)
     if a.status != "admitted":
@@ -1629,7 +1634,7 @@ class SubstitutionDecisionIn(_BM):
 
 @router.patch("/{admission_id}/medications/{order_id}/substitution")
 def decide_medicine_substitution(admission_id: str, order_id: int, body: SubstitutionDecisionIn, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["doctor", "sub_admin"]:
+    if effective_role(current_doctor) not in ["doctor"]:
         raise HTTPException(status_code=403, detail="Only a doctor can approve or reject a substitute medicine")
     a = _get_admission_or_404(db, admission_id, current_doctor.hospital_id)
     if a.status != "admitted":
@@ -1691,10 +1696,10 @@ def decide_medicine_substitution(admission_id: str, order_id: int, body: Substit
 @router.patch("/{admission_id}/medications/{order_id}/authorize-repeat")
 def authorize_ipd_schedule_x_repeat(admission_id: str, order_id: int, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
     """Doctor sign-off for a Schedule X repeat on an admitted patient. Same people
-    as OPD: the admitting or prescribing doctor, or admin/sub_admin as a separately
+    as OPD: the admitting or prescribing doctor, or admin as a separately
     audited override. Never automatic."""
     role = current_doctor.role.value
-    if role not in ["doctor", "sub_admin", "admin"]:
+    if role not in ["doctor", "admin"]:
         raise HTTPException(status_code=403, detail="Only a doctor can authorize a Schedule X repeat")
     a = _get_admission_or_404(db, admission_id, current_doctor.hospital_id)
     if a.status != "admitted":
@@ -1708,9 +1713,9 @@ def authorize_ipd_schedule_x_repeat(admission_id: str, order_id: int, current_do
         raise HTTPException(status_code=400, detail="There is no Schedule X authorization waiting on this order")
 
     is_override = False
-    if role in ("doctor", "sub_admin") and current_doctor.id in (a.admitting_doctor_id, order.prescribed_by):
+    if role in ("doctor",) and current_doctor.id in (a.admitting_doctor_id, order.prescribed_by):
         pass
-    elif role in ("admin", "sub_admin"):
+    elif role in ("admin",):
         is_override = True
     else:
         raise HTTPException(status_code=403, detail="Only the admitting or prescribing doctor can authorize this repeat")
@@ -1730,7 +1735,7 @@ def authorize_ipd_schedule_x_repeat(admission_id: str, order_id: int, current_do
 
 @router.post("/{admission_id}/medications/{order_id}/administer")
 def administer_medication(admission_id: str, order_id: int, body: AdministerMedicationIn, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["doctor", "nurse", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["doctor", "nurse", "admin"]:
         raise HTTPException(status_code=403, detail="Only a doctor or nurse can record a medication administration")
     a = _get_admission_or_404(db, admission_id, current_doctor.hospital_id)
     order = db.query(AdmissionMedicationOrder).filter(AdmissionMedicationOrder.id == order_id, AdmissionMedicationOrder.admission_id == a.id).first()
@@ -1831,7 +1836,7 @@ def return_medication(admission_id: str, order_id: int, body: ReturnMedicationIn
 
 @router.post("/{admission_id}/charges")
 def add_charge(admission_id: str, body: AddChargeIn, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["doctor", "receptionist", "nurse", "assistant", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["doctor", "receptionist", "nurse", "assistant", "admin"]:
         raise HTTPException(status_code=403, detail="Not authorized to add charges")
     a = _get_admission_or_404(db, admission_id, current_doctor.hospital_id)
     if a.status != "admitted":
@@ -1848,7 +1853,7 @@ def add_charge(admission_id: str, body: AddChargeIn, current_doctor: Doctor = De
 
 @router.post("/{admission_id}/consents")
 def add_admission_consent(admission_id: str, body: AdmissionConsentIn, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["doctor", "receptionist", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["doctor", "receptionist", "admin"]:
         raise HTTPException(status_code=403, detail="Not authorized to record consent")
     a = _get_admission_or_404(db, admission_id, current_doctor.hospital_id)
     if body.consent_type not in VALID_CONSENT_TYPES:
@@ -1894,7 +1899,7 @@ def place_discharge_order(admission_id: str, current_doctor: Doctor = Depends(ge
     discharge-order-to-actual-departure metric; nothing reports on it yet,
     this just makes sure the data exists. Re-callable — a later call just
     updates the timestamp (e.g. if the order needs to be re-confirmed)."""
-    if current_doctor.role.value not in ["doctor", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["doctor", "admin"]:
         raise HTTPException(status_code=403, detail="Only a doctor can place a discharge order")
     a = _get_admission_or_404(db, admission_id, current_doctor.hospital_id)
     if a.status != "admitted":
@@ -1977,7 +1982,7 @@ def raise_emergency_alert(admission_id: str, body: EmergencyAlertIn, current_doc
 
 @router.post("/{admission_id}/tests")
 def order_admission_test(admission_id: str, body: AddAdmissionTestIn, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["doctor", "nurse", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["doctor", "nurse", "admin"]:
         raise HTTPException(status_code=403, detail="Only a doctor or nurse can order tests")
     a = _get_admission_or_404(db, admission_id, current_doctor.hospital_id)
     if a.status != "admitted":
@@ -2028,7 +2033,7 @@ def order_admission_test(admission_id: str, body: AddAdmissionTestIn, current_do
 
 @router.post("/{admission_id}/radiology-orders")
 def order_admission_radiology(admission_id: str, body: AddAdmissionRadiologyOrderIn, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["doctor", "nurse", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["doctor", "nurse", "admin"]:
         raise HTTPException(status_code=403, detail="Only a doctor or nurse can order imaging")
     if not settings.RADIOLOGY_ENABLED:
         raise HTTPException(status_code=404, detail="Radiology is not enabled")
@@ -2168,7 +2173,7 @@ def _settlement_summary(db: Session, a: Admission):
     against the deposit."""
     items, _pretax_total = _build_discharge_bill(db, a)
     hospital = db.query(Hospital).filter(Hospital.id == a.hospital_id).first()
-    items, subtotal, gst_total, charges_total = apply_gst(items, hospital)
+    items, subtotal, gst_total, charges_total = apply_gst(items, hospital, is_ipd=True)
     deposit_total = _deposit_total(db, a)
 
     balance = charges_total - deposit_total
@@ -2202,7 +2207,7 @@ def get_deposit_summary(admission_id: str, current_doctor: Doctor = Depends(requ
 
 @router.post("/{admission_id}/topup-requests")
 def create_topup_request(admission_id: str, body: TopupRequestIn, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["receptionist", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["receptionist", "admin"]:
         raise HTTPException(status_code=403, detail="Only reception can raise a deposit top-up request")
     a = _get_admission_or_404(db, admission_id, current_doctor.hospital_id)
     if a.status != "admitted":
@@ -2231,7 +2236,7 @@ def create_topup_request(admission_id: str, body: TopupRequestIn, current_doctor
 
 @router.post("/{admission_id}/topup-requests/{request_id}/cancel")
 def cancel_topup_request(admission_id: str, request_id: int, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["receptionist", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["receptionist", "admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
     a = _get_admission_or_404(db, admission_id, current_doctor.hospital_id)
     req = db.query(AdmissionDepositTopupRequest).filter(AdmissionDepositTopupRequest.id == request_id, AdmissionDepositTopupRequest.admission_id == a.id).first()
@@ -2248,7 +2253,7 @@ def cancel_topup_request(admission_id: str, request_id: int, current_doctor: Doc
 
 @router.post("/{admission_id}/topup-requests/{request_id}/collect")
 def collect_topup_request(admission_id: str, request_id: int, body: CollectTopupIn, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["receptionist", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["receptionist", "admin"]:
         raise HTTPException(status_code=403, detail="Not authorized to collect payment")
     a = _get_admission_or_404(db, admission_id, current_doctor.hospital_id)
     req = db.query(AdmissionDepositTopupRequest).filter(AdmissionDepositTopupRequest.id == request_id, AdmissionDepositTopupRequest.admission_id == a.id).first()
@@ -2293,7 +2298,7 @@ def collect_balance(admission_id: str, body: CollectBalanceIn, current_doctor: D
     it, and only then does the Discharge Patient action become available.
     Re-collecting is allowed (e.g. a late charge added after the first
     collection) — it just overwrites the recorded method/timestamp."""
-    if current_doctor.role.value not in ["receptionist", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["receptionist", "admin"]:
         raise HTTPException(status_code=403, detail="Only reception can collect payment")
     a = _get_admission_or_404(db, admission_id, current_doctor.hospital_id)
     if a.status != "admitted":
@@ -2319,7 +2324,7 @@ def collect_balance(admission_id: str, body: CollectBalanceIn, current_doctor: D
 
 @router.post("/{admission_id}/discharge")
 def discharge_patient(admission_id: str, body: DischargeIn, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["receptionist", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["receptionist", "admin"]:
         raise HTTPException(status_code=403, detail="Only reception can discharge a patient")
     a = _get_admission_or_404(db, admission_id, current_doctor.hospital_id)
     if a.status != "admitted":
@@ -2446,7 +2451,6 @@ def discharge_patient(admission_id: str, body: DischargeIn, current_doctor: Doct
         subtotal=subtotal, gst_total=gst_total, verify_hash=invoice.verify_hash, is_duplicate=False,
         deposit_paid=deposit_total, amount_collected_now=amount_due, refund_due=refund_due,
     )
-    invoice.pdf_path = pdf_path
     a.discharge_invoice_id = invoice.id
 
     if refund_due > 0:
@@ -2482,7 +2486,7 @@ def download_discharge_invoice(admission_id: str, current_doctor: Doctor = Depen
     if not invoice:
         raise HTTPException(status_code=404, detail="Invoice not found")
 
-    if not invoice.pdf_path or not os.path.exists(invoice.pdf_path):
+    if True:  # always rebuild from stored data; Step 5 makes this in-memory
         # Self-heal (item 12): the file was lost (redeploy/disk swap/manual
         # cleanup) — regenerate from the invoice's own stored data instead
         # of permanently 404ing, same as the OPD download path already does.
@@ -2501,10 +2505,9 @@ def download_discharge_invoice(admission_id: str, current_doctor: Doctor = Depen
             is_duplicate=True, deposit_paid=deposit_total, amount_collected_now=invoice.amount_collected,
             refund_due=refund_due,
         )
-        invoice.pdf_path = pdf_path
         db.commit()
 
-    return FileResponse(invoice.pdf_path, media_type="application/pdf", filename=os.path.basename(invoice.pdf_path))
+    return pdf_response(pdf_path, f"discharge_invoice_{invoice.receipt_number or invoice.id}.pdf")
 
 
 # Ward-level critical thresholds for the standard IPD vitals fields — deliberately
@@ -2680,7 +2683,7 @@ def acknowledge_critical_vitals(admission_id: str, vitals_id: int, current_docto
         raise HTTPException(status_code=404, detail="Vitals reading not found")
     if not v.is_critical:
         raise HTTPException(status_code=400, detail="This reading has no active critical-vitals alert")
-    if current_doctor.role.value not in ("admin", "sub_admin") and current_doctor.id != a.admitting_doctor_id:
+    if current_doctor.role.value not in ("admin",) and current_doctor.id != a.admitting_doctor_id:
         raise HTTPException(status_code=403, detail="Only the admitting doctor or an admin can acknowledge this")
 
     v.critical_ack_at = now_ist_naive()
@@ -2717,7 +2720,7 @@ def list_progress_notes(admission_id: str, current_doctor: Doctor = Depends(requ
 
 @router.post("/{admission_id}/progress-notes")
 def add_progress_note(admission_id: str, body: ProgressNoteIn, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    if current_doctor.role.value not in ["doctor", "nurse", "admin", "sub_admin"]:
+    if current_doctor.role.value not in ["doctor", "nurse", "admin"]:
         raise HTTPException(status_code=403, detail="Only a doctor or nurse can add a progress note")
     a = _get_admission_or_404(db, admission_id, current_doctor.hospital_id)
     if not (body.note or "").strip():

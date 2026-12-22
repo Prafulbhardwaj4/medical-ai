@@ -19,6 +19,8 @@ from app.routers import consultations as consultations_router
 from app.routers import admin as admin_router
 from app.routers import superadmin_overview as superadmin_overview_router
 from app.routers import superadmin_hospital360 as superadmin_hospital360_router
+from app.routers import superadmin_billing as superadmin_billing_router
+from app.routers import superadmin_hospitals as superadmin_hospitals_router
 from app.routers import audit as audit_router
 from app.routers import nurses as nurses_router
 from app.routers import attendance as attendance_router
@@ -52,6 +54,11 @@ from app.routers import suggestions as suggestions_router
 from app.routers import referrals as referrals_router
 from app.routers import tutorials
 from app.routers import plan_inquiries as plan_inquiries_router
+from app.routers import plan_info as plan_info_router
+from app.routers import credits as credits_router
+from app.routers import portal_records as portal_records_router
+from app.routers import upgrade as upgrade_router
+from app.routers import phone_change as phone_change_router
 from app.routers import consents as consents_router
 from app.routers import data_rights as data_rights_router
 from app.routers import whatsapp_messages as whatsapp_messages_router
@@ -68,7 +75,6 @@ from app.models.test_catalog import TestCatalogItem
 from app.models.radiology_template import RadiologyTemplate
 from app.models.radiology_template_section import RadiologyTemplateSection
 from app.models.radiology_order import RadiologyOrder
-from app.models.ai_scribe_topup import AiScribeTopup
 from app.models.room import Room
 from app.models.hospital_medicine import HospitalMedicine
 from app.models.test_order import TestOrder
@@ -149,6 +155,11 @@ import app.models  # noqa: F401
 
 with boot_lock(engine, "schema"):
     Base.metadata.create_all(bind=engine)
+
+    from app.database import SessionLocal as _PlanSeedSession
+    from app.utils.plan_seed import seed_plans
+    with _PlanSeedSession() as _seed_db:
+        seed_plans(_seed_db)
 
 def _sql_literal(value):
     if value is None:
@@ -240,25 +251,6 @@ def _seed_master_catalog():
     except Exception:
         logger.exception("Master list auto-load failed at startup")
 
-
-def _backfill_billing_period():
-    """Existing hospitals default to monthly. Add-only: fills NULLs only, never overwrites a value.
-    Non-fatal: must not take the API down."""
-    try:
-        from app.database import SessionLocal
-        from app.models.hospital import Hospital
-        db = SessionLocal()
-        try:
-            db.query(Hospital).filter(Hospital.billing_period.is_(None)).update(
-                {Hospital.billing_period: "monthly"}, synchronize_session=False
-            )
-            db.commit()
-        finally:
-            db.close()
-    except Exception:
-        logger.exception("billing_period backfill failed at startup")
-
-
 def _run_boot_tasks():
     """Seeding and back-fills. Runs in a background thread once the server is answering requests
     (so a cold start is not held up), under a database lock so two instances never seed at once."""
@@ -272,7 +264,6 @@ def _run_boot_tasks():
                 _seed_master_catalog()
             else:
                 logger.info("MASTER_CATALOG_AUTOLOAD_ON_BOOT is off: master lists not topped up at startup.")
-            _backfill_billing_period()
     except Exception:
         logger.exception("Background boot tasks failed")
 
@@ -338,9 +329,30 @@ def _cors_origin_ok(origin: str) -> bool:
     )
 
 
+from app.utils.roles import ACTING_AS_DOCTOR
+
+
+class ActAsDoctorMiddleware:
+    """Reads the X-Act-As header into a per-request flag (see utils/roles.py::effective_role)."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        flag = any(k == b"x-act-as" and v.strip().lower() == b"doctor" for k, v in scope.get("headers", []))
+        token = ACTING_AS_DOCTOR.set(flag)
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            ACTING_AS_DOCTOR.reset(token)
+
+
 # Added BEFORE the CORS middleware so they sit inside it: their 413 / 429 answers still carry the CORS headers.
 app.add_middleware(DefaultRateLimitMiddleware, limit=settings.DEFAULT_RATE_LIMIT, storage_uri=settings.REDIS_URL or "memory://")
 app.add_middleware(BodyLimitMiddleware, max_bytes=settings.MAX_BODY_BYTES)
+app.add_middleware(ActAsDoctorMiddleware)
 app.add_middleware(SecurityHeadersMiddleware, hsts=_is_production(settings))
 
 app.add_middleware(
@@ -408,6 +420,8 @@ app.include_router(consultations_router.router)
 app.include_router(admin_router.router)
 app.include_router(superadmin_overview_router.router)
 app.include_router(superadmin_hospital360_router.router)
+app.include_router(superadmin_billing_router.router)
+app.include_router(superadmin_hospitals_router.router)
 app.include_router(audit_router.router)
 app.include_router(nurses_router.router)
 app.include_router(attendance_router.router)
@@ -422,6 +436,7 @@ app.include_router(master_select_medicines_router.router)
 app.include_router(radiology_templates_router.router)
 app.include_router(radiology_router.router)
 app.include_router(lab_router.router)
+app.include_router(lab_router.public_router)
 app.include_router(mlc_custody_router.router)
 app.include_router(pharmacy_router.router)
 app.include_router(billing_router.router)
@@ -440,12 +455,17 @@ app.include_router(suggestions_router.router)
 app.include_router(referrals_router.router)
 app.include_router(tutorials.router)
 app.include_router(plan_inquiries_router.router)
+app.include_router(plan_info_router.router)
+app.include_router(credits_router.router)
+app.include_router(portal_records_router.router)
+app.include_router(upgrade_router.router)
+app.include_router(phone_change_router.router)
 app.include_router(consents_router.router)
 app.include_router(data_rights_router.router)
 app.include_router(whatsapp_messages_router.router)
 app.include_router(whatsapp_webhook_router.router)
 
-os.makedirs("prescriptions", exist_ok=True)
+# PDFs are never stored: documents are frozen text and Export builds the PDF in memory
 
 @app.get("/")
 def root():

@@ -780,7 +780,7 @@
   <script src="../js/tutorial.js"></script>
   <script>
     if (!requireAuth()) { }
-    if (blockPageIfFoundation("IPD / Admissions")) throw new Error("tier-locked");
+    if (blockPageIfNoIpd("IPD / Admissions")) throw new Error("plan-locked");
     fillTopbar();
 
     async function toggleNotifPanel() {
@@ -872,7 +872,7 @@
     setInterval(loadNotifUnreadCount, 30000);
     document.getElementById("profile-menu-name").textContent = `${getDoctor()?.title || ''} ${getDoctor()?.name || ''}`.trim();
 
-    const isAdminTier = ["admin", "sub_admin"].includes(getDoctor()?.role);
+    const isAdminTier = ["admin"].includes(getDoctor()?.role);
     if (isAdminTier) {
       document.getElementById("sidebar-doctor").style.display = "none";
       document.getElementById("bottom-nav-doctor").style.display = "none";

@@ -1184,7 +1184,7 @@
   <script src="../js/tutorial.js"></script>
   <script>
     if (!requireAuth()) { }
-    if (blockPageIfFoundation("IPD / Admissions")) throw new Error("tier-locked");
+    if (blockPageIfNoIpd("IPD / Admissions")) throw new Error("plan-locked");
     if (getDoctor()?.role === "receptionist") {
       document.getElementById("sidebar-doctor").style.display = "none";
       document.getElementById("sidebar-receptionist").style.display = "";
@@ -1201,7 +1201,7 @@
       document.getElementById("sidebar-assistant").style.display = "";
       document.getElementById("bottom-nav-doctor").style.display = "none";
       document.getElementById("bottom-nav-assistant").style.display = "";
-    } else if (["admin", "sub_admin"].includes(getDoctor()?.role)) {
+    } else if (["admin"].includes(getDoctor()?.role)) {
       document.getElementById("sidebar-doctor").style.display = "none";
       document.getElementById("sidebar-receptionist").style.display = "none";
       document.getElementById("bottom-nav-doctor").style.display = "none";
@@ -1234,7 +1234,7 @@
           My Availability
         </a>`;
     }
-    // Admin/sub_admin are read-only viewers on this page — no ordering,
+    // The admin is a read-only viewer on this page — no ordering,
     // editing, or billing actions. Just "Back to Admissions" and vitals
     // history stay available to them.
     function canManageClinicalOrders() { return ["doctor", "nurse"].includes(getDoctor()?.role); }
@@ -1245,7 +1245,7 @@
     function canManageAllergies() { return ["doctor", "nurse"].includes(getDoctor()?.role); }
     function canAddProgressNote() { return ["doctor", "nurse"].includes(getDoctor()?.role); }
     function canReferPatient() { return ["doctor", "nurse"].includes(getDoctor()?.role); }
-    const isAdminViewer = ["admin", "sub_admin"].includes(getDoctor()?.role);
+    const isAdminViewer = ["admin"].includes(getDoctor()?.role);
     const isDoctorViewer = getDoctor()?.role === "doctor";
     if (!canManageMedOrders()) {
       document.getElementById("btn-add-med").style.display = "none";
@@ -1827,7 +1827,7 @@
             <div class="ph-info-label">Diagnosis</div>
             <div class="ph-diagnosis-line">
               <span id="diagnosis-display">${sanitize(a.diagnosis || '—')}</span>
-              ${getDoctor()?.role !== 'admin' && getDoctor()?.role !== 'sub_admin' ? `<button class="btn btn-primary btn-sm" onclick="openEditDiagnosis()">Edit</button>` : ''}
+              ${getDoctor()?.role !== 'admin' ? `<button class="btn btn-primary btn-sm" onclick="openEditDiagnosis()">Edit</button>` : ''}
             </div>
             <div id="diagnosis-edit-row" style="display:none;margin-top:8px;gap:8px;max-width:420px">
               <input class="form-control" id="diagnosis-edit-input" />
@@ -1901,7 +1901,7 @@
     // ---------- Refer to Another Hospital ----------
 
     function onReferClick() {
-      if (typeof isBelowScaleTier === "function" && isBelowScaleTier()) { openUpgradeModal(); return; }
+      if (typeof planLacks === "function" && planLacks("referral")) { openUpgradeModal(); return; }
       openReferModal();
     }
 
@@ -2169,7 +2169,7 @@
         <div class="med-card ${m.is_active ? '' : 'stopped'}">
           ${m.repeat_auth_status === 'pending' ? `<div style="background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
             <span>Schedule X repeat: needs doctor authorization before pharmacy can send it.</span>
-            ${['doctor', 'sub_admin', 'admin'].includes(getDoctor()?.role) && admissionData.status === 'admitted' ? `<button class="btn btn-primary btn-sm" onclick="authorizeXRepeat(${m.id})">Authorize</button>` : ''}
+            ${['doctor', 'admin'].includes(getDoctor()?.role) && admissionData.status === 'admitted' ? `<button class="btn btn-primary btn-sm" onclick="authorizeXRepeat(${m.id})">Authorize</button>` : ''}
           </div>` : ''}
           <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px">
             <div>

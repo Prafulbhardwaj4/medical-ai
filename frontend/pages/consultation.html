@@ -333,6 +333,13 @@
               <span class="pause-icon-play" id="pause-icon-play" style="display:none"></span>
             </button>
           </div>
+          <div id="dictation-check" style="display:none;text-align:center;margin-top:14px">
+            <p style="font-size:0.9rem;color:var(--navy);margin:0 0 10px">Is the recording fine?</p>
+            <div style="display:flex;justify-content:center;gap:12px">
+              <button class="btn btn-outline" id="dictation-cross" onclick="dictationCross()" aria-label="No, record again" title="No, record again">✕</button>
+              <button class="btn btn-primary" id="dictation-tick" onclick="dictationTick()" aria-label="Yes, it is fine" title="Yes, it is fine">✓</button>
+            </div>
+          </div>
           <div class="timer" id="timer">00:00</div>
           <p id="record-hint" class="record-status">Click to start recording</p>
           <p style="font-size:0.75rem;color:var(--slate-light);margin:6px 0 0;text-align:center">Avoid saying the patient's name or phone number while recording.</p>
@@ -457,7 +464,7 @@
         </div>
 
         <div style="display:flex;justify-content:space-between;margin-top:8px;flex-wrap:wrap;gap:10px">
-          <button class="btn btn-outline" id="panel-2-back-btn" onclick="(isReopenMode || isFoundationManualMode) ? goBack() : goStep(1)">← Back</button>
+          <button class="btn btn-outline" id="panel-2-back-btn" onclick="(isReopenMode || isManualEntryMode) ? goBack() : goStep(1)">← Back</button>
           <button class="btn btn-navy btn-lg" id="confirm-btn" onclick="doConfirm()">Confirm & Generate PDF →</button>
         </div>
       </div>
@@ -780,6 +787,41 @@
 
     let isPaused = false;
 
+    // ── Dictation plans: 60-second countdown, one take per visit, tick/cross check ──
+    let dictationMode = false;
+    let dictationSeconds = 60;
+    function _fmtClock(total) {
+      return String(Math.floor(total / 60)).padStart(2, "0") + ":" + String(total % 60).padStart(2, "0");
+    }
+    function applyDictationUI(secs) {
+      dictationMode = true;
+      dictationSeconds = secs || 60;
+      document.getElementById("timer").textContent = _fmtClock(dictationSeconds);
+      document.getElementById("transcript").closest("div").style.display = "none";
+      document.getElementById("btn-structure").parentElement.style.display = "none";
+    }
+    function showDictationCheck() {
+      document.getElementById("timer").style.display = "none";
+      document.getElementById("record-hint").style.display = "none";
+      document.getElementById("dictation-check").style.display = "";
+    }
+    async function dictationTick() {
+      const ok = await confirmModal("Use this recording?", { title: "Recording check", okLabel: "Yes, it is fine", cancelLabel: "No" });
+      if (!ok) return;
+      document.getElementById("dictation-check").style.display = "none";
+      const actions = document.getElementById("btn-structure").parentElement;
+      actions.style.display = "flex";
+      document.getElementById("btn-structure").disabled = false;
+    }
+    async function dictationCross() {
+      const ok = await confirmModal("Record again? The seconds already recorded are still counted.", { title: "Record again", okLabel: "Yes, record again", cancelLabel: "No" });
+      if (!ok) return;
+      try {
+        await api("POST", `/consultations/dictation/discard/${consultationId}`);
+        window.location.reload();
+      } catch (e) { toast(e.message, "error"); }
+    }
+
     function setRecordButtonIcon(recording) {
       document.getElementById("record-icon-mic").style.display = recording ? "none" : "";
       document.getElementById("record-icon-stop").style.display = recording ? "" : "none";
@@ -799,6 +841,12 @@
       clearInterval(timerInterval);
       timerInterval = setInterval(() => {
         seconds++;
+        if (dictationMode) {
+          const left = Math.max(dictationSeconds - seconds, 0);
+          document.getElementById("timer").textContent = _fmtClock(left);
+          if (left <= 0) { stopRecording(); }  // auto-stop at 0
+          return;
+        }
         const m = String(Math.floor(seconds / 60)).padStart(2, "0");
         const s = String(seconds % 60).padStart(2, "0");
         document.getElementById("timer").textContent = `${m}:${s}`;
@@ -864,6 +912,7 @@
         isRecording = true;
         isPaused = false;
         seconds = 0;
+        if (dictationMode) document.getElementById("timer").textContent = _fmtClock(dictationSeconds);
         document.getElementById("transcript").value = "";
 
         const { ticket } = await api("POST", `/consultations/ws-ticket/${patientId}`);
@@ -894,6 +943,12 @@
             document.getElementById("transcript").value = data.full;
           } else if (data.type === "done") {
             consultationId = data.consultation_id;
+            if (dictationMode) {
+              document.getElementById("transcript").value = data.transcript;
+              showDictationCheck();
+              if (wsConnection) wsConnection.close();
+              return;
+            }
             document.getElementById("transcript").value = data.transcript;
             document.getElementById("record-hint").textContent = "Done. Review transcript below.";
             document.getElementById("record-btn").disabled = false;
@@ -901,6 +956,10 @@
             document.getElementById("btn-retranscribe").style.display = "inline-flex";
             toast("Transcription complete", "success");
             if (wsConnection) wsConnection.close();
+          } else if (data.type === "limit" || data.type === "credits_finished") {
+            // Server ended the take (60-second dictation limit, or the credits ran out): stop the microphone; "done" follows.
+            if (data.type === "credits_finished") toast("AI scribe credits have finished. This recording was saved.", "info");
+            if (isRecording) stopRecording();
           } else if (data.type === "blocked") {
             // A billing/eligibility gate, not a transcription failure — kept
             // as its own message type so it doesn't get mislabeled as one.
@@ -932,7 +991,9 @@
         };
 
       } catch (e) {
-        toast("Microphone access denied.", "error");
+        toast(e && e.status ? e.message : "Microphone access denied.", "error");
+        isRecording = false;
+        if (currentStream) { currentStream.getTracks().forEach(t => t.stop()); currentStream = null; }
       }
     }
 
@@ -1218,15 +1279,15 @@
 
     // ── Confirm ─────────────────────────────────────────
     let isReopenMode = false;
-    let isFoundationManualMode = false;
+    let isManualEntryMode = false;
 
     // Draft creation needs patientId, which isn't resolved yet when
-    // applyFoundationTierGating() fires (it runs synchronously, before the
+    // applyNoScribeGating() fires (it runs synchronously, before the
     // patient-resolve call, to avoid a UI flash). Pulling this out lets it
     // be safely retried once patientId actually arrives, instead of
     // silently leaving consultationId null for the rest of the session.
     async function ensureManualDraftConsultation() {
-      if (isFoundationManualMode && !consultationId && patientId) {
+      if (isManualEntryMode && !consultationId && patientId) {
         try {
           const draft = await api("POST", `/consultations/draft/${patientId}`);
           consultationId = draft.consultation_id;
@@ -1237,7 +1298,7 @@
     }
 
     async function switchToManualEntryMode(reasonMessage) {
-      isFoundationManualMode = true;
+      isManualEntryMode = true;
       document.getElementById('steps').style.display = 'none';
       document.getElementById('panel-2-title').textContent = 'Consultation Details';
       document.getElementById('panel-2-ai-badge').style.display = 'none';
@@ -1251,21 +1312,22 @@
       await ensureManualDraftConsultation();
     }
 
-    function applyFoundationTierGating() {
+    function applyNoScribeGating() {
       if (window.location.hash === '#reopen') return;
-      if (typeof isFoundationTier !== 'function' || !isFoundationTier()) return;
+      if (typeof planLacks !== 'function' || !planLacks('scribe_dictation_or_consultation')) return;
       switchToManualEntryMode();
     }
 
-    // Growth/Scale hospitals aren't Foundation, but can still lose AI Scribe
+    // Plans that include the AI Scribe can still lose it
     // mid-cycle (cap reached, or the billing cycle rolled past cycle-end
     // per item 4) — checked proactively here so the doctor lands straight
     // on manual entry instead of hitting a dead "Analyse with AI" button.
     async function checkAiScribeAvailability() {
       if (window.location.hash === '#reopen') return;
-      if (typeof isFoundationTier === 'function' && isFoundationTier()) return; // already handled by applyFoundationTierGating
+      if (typeof planLacks === 'function' && planLacks('scribe_dictation_or_consultation')) return; // already handled by applyNoScribeGating
       try {
         const status = await api("GET", "/consultations/ai-scribe-status", null, false, true);
+        if (status.allowed && status.scribe_mode === "dictation") applyDictationUI(status.dictation_seconds);
         if (!status.allowed) {
           const reasonMessages = {
             cap_reached: "This plan's AI Scribe allowance is used up — continuing with manual entry.",
@@ -1710,15 +1772,15 @@
       runDoctorDemoConsultation();
     } else {
       // Applied synchronously, before the patient-resolve call below, so
-      // Foundation-tier doctors never see the AI Scribe recording panel
+      // Doctors on a plan without the AI Scribe never see the recording panel
       // flash on screen while that request is in flight.
-      applyFoundationTierGating();
+      applyNoScribeGating();
 
       (async () => {
         try {
           const r = await api("GET", `/patients/resolve/${patientToken}`);
           patientId = r.id;
-          await ensureManualDraftConsultation();  // catches Foundation-tier gating, which ran before patientId was available
+          await ensureManualDraftConsultation();  // catches the no-scribe gating, which ran before patientId was available
           loadPatient();
           loadLastVisit();
           loadTestCatalog();

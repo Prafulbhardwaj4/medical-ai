@@ -49,8 +49,12 @@ jobs:
           python scripts/run_migrations.py
           python scripts/check_alembic_head.py
           python scripts/check_schema_drift.py
-      - name: Tests
-        run: python -m pytest tests -q -p no:cacheprovider
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: All checks (backend tests + frontend tests), the same command as the pre-push hook
+        working-directory: .
+        run: python scripts/check_all.py
 
   migration-safety:
     runs-on: ubuntu-latest

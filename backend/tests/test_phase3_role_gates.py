@@ -9,13 +9,14 @@ import app.main
 from app.main import app
 from app.utils.auth import get_current_doctor
 from app.models.hospital import Hospital
+from plan_helpers import plan_kwargs
 from app.models.doctor import Doctor, UserRole
 
 ALL_ROLES = [r.value for r in UserRole]
 
 # (roles allowed, [(method, path), ...]). Every other role must get 403; an allowed role must NOT get 403.
 GATES = [
-    (('doctor', 'nurse', 'receptionist', 'assistant', 'admin', 'sub_admin'), [
+    (('doctor', 'nurse', 'receptionist', 'assistant', 'admin'), [
         ('GET', '/admissions/last-diagnosis/1'),
         ('POST', '/admissions'),
         ('GET', '/admissions/referrals'),
@@ -42,25 +43,25 @@ GATES = [
         ('PATCH', '/consultations/update/1'),
         ('POST', '/consultations/void/1'),
     ]),
-    (('doctor', 'receptionist', 'admin', 'sub_admin'), [
+    (('doctor', 'receptionist', 'admin'), [
         ('GET', '/consultations/patient-feedback/1'),
     ]),
-    (('lab', 'admin', 'sub_admin'), [
+    (('lab', 'admin'), [
         ('GET', '/lab/orders/1/tat-trace'),
     ]),
-    (('doctor', 'nurse', 'receptionist', 'assistant', 'admin', 'sub_admin', 'radiology'), [
+    ((), [   # radiology is in no plan: every role is refused
         ('GET', '/radiology/orders/1/pdf'),
     ]),
-    (('doctor', 'nurse', 'assistant', 'admin', 'sub_admin'), [
+    (('doctor', 'nurse', 'assistant', 'admin'), [
         ('GET', '/pharmacy/medicine-orders/schedule-x-status/1'),
     ]),
-    (('receptionist', 'admin', 'sub_admin', 'doctor', 'nurse', 'assistant', 'pharmacy'), [
+    (('receptionist', 'admin', 'doctor', 'nurse', 'assistant', 'pharmacy'), [
         ('GET', '/patients/lookup'),
         ('GET', '/patients/'),
         ('GET', '/patients/checkin-by-token/1'),
         ('GET', '/patients/1/documents'),
     ]),
-    (('receptionist', 'admin', 'sub_admin'), [
+    (('receptionist', 'admin'), [
         ('GET', '/patients/doctor-coverage-status/1'),
         ('GET', '/patients/1/preferred-doctor'),
         ('GET', '/patients/checkins/1/slip'),
@@ -71,7 +72,7 @@ GATES = [
         ('PATCH', '/patients/radiology-orders/1/toggle-include'),
         ('POST', '/patients/1/collect-radiology-payment'),
     ]),
-    (('receptionist', 'admin', 'sub_admin', 'doctor', 'nurse', 'assistant'), [
+    (('receptionist', 'admin', 'doctor', 'nurse', 'assistant'), [
         ('GET', '/patients/resolve/1'),
         ('GET', '/patients/1/checkin-today'),
         ('GET', '/patients/1'),
@@ -110,7 +111,7 @@ def env():
 
     app.dependency_overrides[get_db] = _get_db
     app.dependency_overrides[get_current_doctor] = _current
-    h = Hospital(name="H", hospital_code="HC1", tier="scale")
+    h = Hospital(name="H", hospital_code="HC1", **plan_kwargs(db))
     db.add(h); db.flush()
     users = {}
     for role in ALL_ROLES:

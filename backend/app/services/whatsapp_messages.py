@@ -150,14 +150,13 @@ _RESCHEDULED_BODY = (
 )
 
 ROLE_WORDS = {
-    "admin": "admin", "sub_admin": "sub-admin", "doctor": "doctor", "receptionist": "receptionist",
+    "admin": "admin", "doctor": "doctor", "receptionist": "receptionist",
     "nurse": "nurse", "pharmacy": "pharmacy", "lab": "lab", "assistant": "assistant",
     "radiology": "radiology", "patient": "patient",
 }
 
 ROLE_LINES = {
     "admin": "You can manage staff, rooms, billing and reports for your hospital from your dashboard.",
-    "sub_admin": "You can help manage staff, patients and daily hospital work from your dashboard.",
     "doctor": "You can see your patients, record consultations with the AI scribe and review their history from your dashboard.",
     "receptionist": "You can register patients, issue tokens and manage appointments and billing from your dashboard.",
     "nurse": "You can record vitals, manage ward duties and give medicines from your dashboard.",
@@ -236,6 +235,10 @@ def _wa(text: str, template: str, params: list) -> "WaText":
 def format_ist_date(dt) -> str:
     """'24 Oct 2026'"""
     return f"{dt.day} {dt.strftime('%b %Y')}" if dt else ""
+
+
+def format_ist_datetime(dt) -> str:
+    return f"{format_ist_date(dt)}, {format_ist_time(dt)}" if dt else ""
 
 
 def format_ist_time(dt) -> str:

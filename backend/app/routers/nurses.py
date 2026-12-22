@@ -13,6 +13,7 @@ from app.models.opd_charge import OpdCharge
 from app.utils.auth import get_current_doctor, ist_today
 from app.utils.timezone import now_ist_naive
 from app.utils.audit import log_action
+from app.utils.roles import effective_role
 
 router = APIRouter(prefix="/nurses", tags=["nurses"])
 
@@ -24,7 +25,8 @@ def _require_nurse_only(current_doctor: Doctor):
     # Recording a vitals reading is a nurse-only clinical action. Assistant
     # can view vitals status/queue (see vitals_queue below) but must never
     # submit a reading — that scope creep is what this guards against.
-    if current_doctor.role.value != "nurse":
+    # A doctor may also record vitals (backup when there is no nurse); the entry is audited as a doctor entry.
+    if current_doctor.role.value != "nurse" and effective_role(current_doctor) != "doctor":
         raise HTTPException(status_code=403, detail="Not authorized")
 
 @router.get("/vitals-queue")
@@ -221,8 +223,10 @@ def submit_vitals(
     current_doctor: Doctor = Depends(get_current_doctor)
 ):
     _require_nurse_only(current_doctor)
-    from app.routers.attendance import require_present
-    require_present(db, current_doctor)
+    by_doctor = current_doctor.role.value != "nurse"
+    if not by_doctor:
+        from app.routers.attendance import require_present
+        require_present(db, current_doctor)
 
     checkin = db.query(Checkin).filter(
         Checkin.id == checkin_id,
@@ -235,6 +239,9 @@ def submit_vitals(
     if not data:
         raise HTTPException(status_code=400, detail="At least one vitals field is required")
     _validate_vitals(data)
+
+    if by_doctor and checkin.doctor_id != current_doctor.id:
+        raise HTTPException(status_code=403, detail="You can record vitals only for your own patients")
 
     was_recheck = checkin.vitals_status == "sent_back"
 
@@ -278,7 +285,7 @@ def submit_vitals(
     patient = db.query(Patient).filter(Patient.id == checkin.patient_id).first()
     log_action(
         db, current_doctor,
-        action="vitals_rechecked" if was_recheck else "vitals_recorded",
+        action=("vitals_rechecked" if was_recheck else "vitals_recorded") + ("_by_doctor" if by_doctor else ""),
         target_type="patient",
         target_id=checkin.patient_id,
         target_label=f"{patient.name} ({patient.patient_uid})" if patient else str(checkin.patient_id),

@@ -1,5 +1,5 @@
 """Hospital: choose medicines from the MASTER list, set the MRP, done (ticks or a four-column Excel file).
-admin, sub_admin and pharmacy for their own hospital (same roles as the medicine catalog); super_admin on behalf
+admin and pharmacy for their own hospital (same roles as the medicine catalog); super_admin on behalf
 of a hospital (passes hospital_id). Not tier-gated. Pharmacy flows are not touched: the hospital just gets normal
 medicine rows with stock 0, exactly like the manual Add Medicine / Add Brand screens create them."""
 import io
@@ -29,7 +29,7 @@ router = APIRouter(prefix="/admin/master-select/medicines", tags=["master-select
 log = logging.getLogger(__name__)
 
 # Same roles as the existing medicine catalog, plus super_admin on behalf of a hospital.
-_roles = require_roles("admin", "sub_admin", "pharmacy", "super_admin")
+_roles = require_roles("admin", "pharmacy", "super_admin")
 
 
 class BrandLine(BaseModel):

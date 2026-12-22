@@ -10,6 +10,7 @@ import app.main
 from app.main import app
 from app.utils.auth import get_current_doctor
 from app.models.hospital import Hospital
+from plan_helpers import plan_kwargs
 from app.models.doctor import Doctor, UserRole
 from app.models.audit_log import AuditLog
 
@@ -38,10 +39,10 @@ def env():
 
     app.dependency_overrides[get_db] = _get_db
     app.dependency_overrides[get_current_doctor] = _current
-    h = Hospital(name="H", hospital_code="HC1", tier="scale")
+    h = Hospital(name="H", hospital_code="HC1", **plan_kwargs(db))
     db.add(h); db.flush()
     users = {}
-    for role in ("admin", "sub_admin", "receptionist", "pharmacy", "doctor", "nurse", "lab"):
+    for role in ("admin", "receptionist", "pharmacy", "doctor", "nurse", "lab"):
         d = Doctor(name=role, email=f"{role}@x.in", phone="9", specialization="GP",
                    hashed_password="x", hospital_id=h.id, role=UserRole(role))
         db.add(d); users[role] = d
@@ -58,12 +59,12 @@ def test_daily_export_roles_and_audit(env):
         state["user_id"] = users[role].id
         assert client.get("/billing/revenue-history/daily/export").status_code == 403
     assert db.query(AuditLog).filter(AuditLog.action == "billing_report_exported").count() == 0
-    for role in ("admin", "sub_admin"):
+    for role in ("admin",):
         state["user_id"] = users[role].id
         res = client.get("/billing/revenue-history/daily/export")
         assert res.status_code == 200 and res.headers["content-type"].startswith("text/csv")
     rows = db.query(AuditLog).filter(AuditLog.action == "billing_report_exported").all()
-    assert len(rows) == 2
+    assert len(rows) == 1
     assert json.loads(rows[0].details)["report"] == "revenue_history_daily"
     assert rows[0].hospital_id == h.id
 

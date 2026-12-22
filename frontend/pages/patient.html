@@ -696,7 +696,7 @@
     }
 
     function confirmSendAdmit() {
-      if (typeof isFoundationTier === 'function' && isFoundationTier()) {
+      if (typeof planLacks === 'function' && planLacks('ipd')) {
         openUpgradeModal();
         return;
       }
@@ -732,7 +732,7 @@
     }
 
     async function checkExistingAdmitReferral() {
-      if (typeof isFoundationTier === 'function' && isFoundationTier()) return;
+      if (typeof planLacks === 'function' && planLacks('ipd')) return;
       try {
         const referrals = await api("GET", "/admissions/referrals");
         if (referrals.some(r => r.patient_id === patientId)) markAdmitButtonSent();
@@ -797,6 +797,7 @@
         if (!p) return;
         document.getElementById("ep-name").value = p.name;
         document.getElementById("ep-phone").value = p.phone.replace("+91", "");
+        window._epOldPhone = p.phone;
         document.getElementById("ep-age").value = p.age;
         document.getElementById("ep-gender").value = (p.gender || "").toLowerCase();
         document.getElementById("ep-blood-group").value = p.blood_group || "";
@@ -818,6 +819,11 @@
         document.getElementById("ep-age").value
       );
       if (verr) { toast(verr, "error"); return; }
+      let phoneChangeId = null;
+      if (phoneChanged(window._epOldPhone, phone)) {
+        phoneChangeId = await askPhoneOtp("patient", patientId, phone);
+        if (!phoneChangeId) return;
+      }
 
       btn.disabled = true;
       btn.innerHTML = '<span class="spinner"></span>';
@@ -826,6 +832,7 @@
         await api("PUT", `/patients/${patientId}`, {
           name: document.getElementById("ep-name").value.trim(),
           phone: phone,
+          phone_change_id: phoneChangeId,
           age: parseInt(document.getElementById("ep-age").value),
           gender: document.getElementById("ep-gender").value,
           blood_group: document.getElementById("ep-blood-group").value || null,

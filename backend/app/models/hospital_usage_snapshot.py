@@ -16,6 +16,5 @@ class HospitalUsageSnapshot(Base):
     period_end = Column(DateTime, nullable=False)  # exclusive
     completed_consultations = Column(Integer, nullable=False, default=0)
     ai_scribe_consultations = Column(Integer, nullable=False, default=0)  # subset of completed that consumed an AI Scribe credit
-    tier = Column(String, nullable=True)  # tier when the window was stored
-    billing_period = Column(String, nullable=True)  # monthly/yearly when stored
+    plan_id = Column(Integer, ForeignKey("plans.id"), nullable=True)  # plan when the window was stored
     finalized_at = Column(DateTime, default=now_ist_naive)

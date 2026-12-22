@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.config import settings, _is_production
 from app.database import get_db
 from app.models.blacklisted_token import BlacklistedToken
-from app.utils.timezone import now_ist, now_ist_naive, ist_today, ist_day_bounds, ist_date, ist_day_bounds_utc, utc_naive_to_ist_date
+from app.utils.timezone import now_ist, now_ist_naive, ist_today, ist_day_bounds, ist_date, ist_day_bounds_utc
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 security = HTTPBearer()
@@ -292,12 +292,7 @@ def get_current_doctor(
     if token_predates_password_change(payload, doctor.password_changed_at):
         raise credentials_exception
     if doctor.role.value != "super_admin":
-        from app.utils.pilot_lifecycle import ensure_pilot_lifecycle
-        pilot_expired = ensure_pilot_lifecycle(db, hospital) if hospital else False  # pilot past grace: deactivated at the first request
-        if not hospital or not hospital.is_active or pilot_expired:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail=f"This hospital's account is deactivated. Please contact {settings.BRAND_NAME} support.",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
+        from app.utils.hospital_status import ensure_hospital_status
+        if not hospital or ensure_hospital_status(db, hospital):  # trial/plan ended: sessions stop at the next request
+            raise credentials_exception
     return doctor

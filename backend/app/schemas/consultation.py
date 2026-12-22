@@ -44,7 +44,6 @@ class ConsultationOut(BaseModel):
     followup: Optional[str] = None
     nurse_instructions: Optional[str] = None
     has_pending_tests: bool
-    pdf_path: Optional[str] = None
     whatsapp_status: str
     created_at: datetime
 

@@ -30,7 +30,6 @@
 
       #section-attendance.mobile-section {
         display: block !important;
-        margin-bottom: 20px;
       }
 
       #section-queue.active + #section-admitted.mobile-section {
@@ -551,24 +550,7 @@
 
       <!-- Attendance: mobile tab (3rd bottom-nav tab) / always-visible block on desktop -->
       <div class="mobile-section" id="section-attendance">
-        <div class="card att-card" id="lab-attendance-card">
-          <div class="card-header">
-            <h2>Today's Status</h2>
-          </div>
-          <div class="staff-att-status">
-            <span class="badge badge-grey" id="lab-attendance-badge">Not marked</span>
-          </div>
-          <div class="staff-att-actions">
-            <div id="lab-off-duty-time-line" style="display:none;font-size:13px;color:var(--slate)"></div>
-            <button class="btn btn-primary" id="lab-btn-present" onclick="markLabAttendance('present')">Mark
-              Present</button>
-            <button class="btn btn-outline" id="lab-btn-break" onclick="markLabAttendance('on_break')"
-              style="display:none">On Break</button>
-            <button class="btn btn-outline" id="lab-btn-offduty" onclick="markLabAttendance('off_duty')"
-              style="display:none;color:var(--danger);border-color:var(--danger)">Off Duty</button>
-          </div>
-        </div>
-      </div>
+        <div id="staff-attendance"></div>
 
       <!-- Home tab -->
       <div class="mobile-section active" id="section-queue">
@@ -862,7 +844,8 @@
   <div id="toast"></div>
   <script src="../config.js"></script>
   <script src="../js/api.js"></script>
-  <script src="../js/tier-catalog.js"></script>
+  <script src="../js/staff-attendance.js"></script>
+  <script src="../js/tier-catalog.js"></script>        <div class="card att-card" id="lab-attendance-card">
   <script src="../js/upgrade-gate.js"></script>
   <script src="../js/chat-widget.js"></script>
   <script src="../js/suggestion-widget.js"></script>
@@ -872,8 +855,6 @@
     if (getDoctor()?.role !== 'lab') window.location.href = 'login.html';
     if (getDoctor()?.is_hiv_authorized) document.getElementById('hiv-results-link').style.display = '';
     fillTopbar();
-
-    let labCurrentStatus = 'not_marked';
 
     function showLabSection(id) {
       ['queue', 'pending', 'attendance', 'reports', 'admitted'].forEach(s => {
@@ -1121,65 +1102,9 @@
       } catch (e) { toast(e.message, 'error'); }
     }
 
-    async function loadLabAttendance() {
-      try {
-        const data = await api("GET", "/doctors/attendance/my-status");
-        renderLabBadge(data.status);
-        renderOffDutyTimeLine('lab-off-duty-time-line', data.expected_off_duty_at);
-      } catch (e) { }
-    }
-
-    function renderLabBadge(status) {
-      labCurrentStatus = status;
-      const badge = document.getElementById('lab-attendance-badge');
-      const btnPresent = document.getElementById('lab-btn-present');
-      const btnBreak = document.getElementById('lab-btn-break');
-      const btnOffDuty = document.getElementById('lab-btn-offduty');
-      document.getElementById('lab-off-duty-time-line').style.display = (status === 'present' || status === 'on_break') ? '' : 'none';
-      if (status === 'present') {
-        badge.className = 'badge badge-green'; badge.textContent = 'Present';
-        btnPresent.style.display = 'none'; btnBreak.style.display = ''; btnOffDuty.style.display = '';
-      } else if (status === 'on_break') {
-        badge.className = 'badge badge-amber'; badge.textContent = 'On Break';
-        btnPresent.textContent = 'Resume'; btnPresent.style.display = ''; btnBreak.style.display = 'none'; btnOffDuty.style.display = '';
-      } else if (status === 'off_duty') {
-        badge.className = 'badge badge-red'; badge.textContent = 'Off Duty';
-        btnPresent.textContent = 'Mark Present'; btnPresent.style.display = ''; btnBreak.style.display = 'none'; btnOffDuty.style.display = 'none';
-      } else {
-        badge.className = 'badge badge-grey'; badge.textContent = 'Not marked';
-        btnPresent.textContent = 'Mark Present'; btnPresent.style.display = ''; btnBreak.style.display = 'none'; btnOffDuty.style.display = 'none';
-      }
-    }
-
-    function isLabPresent() {
-      const badge = document.getElementById('lab-attendance-badge');
-      return badge && (badge.textContent === 'Present' || badge.textContent === 'On Break');
-    }
-
-    async function markLabAttendance(status) {
-      try {
-        const wasAlreadyPresent = labCurrentStatus === status;
-        const alreadyActive = labCurrentStatus === "present" || labCurrentStatus === "on_break";
-        let expected_off_duty_at;
-        if (status === 'present' && !alreadyActive) {
-          expected_off_duty_at = await openOffDutyTimeModal();
-          if (!expected_off_duty_at) return;
-        }
-        await markAttendanceCommon(status, null, { expected_off_duty_at }, alreadyActive);
-        renderLabBadge(status);
-        if (status === 'present' || status === 'on_break') {
-          try {
-            const s = await api("GET", "/doctors/attendance/my-status", null, false, true);
-            renderOffDutyTimeLine('lab-off-duty-time-line', s.expected_off_duty_at);
-          } catch (e) { }
-        }
-        if (!wasAlreadyPresent) {
-          const labels = { present: "Marked present.", on_break: "On break.", off_duty: "Marked off duty." };
-          toast(labels[status] || "Status updated.", "success");
-        }
-      } catch (e) { toast(e.message, "error"); }
-    }
-
+    const labAtt = StaffAttendance.mount('staff-attendance', { prefix: 'lab' });
+    function loadLabAttendance() { return labAtt.load(); }
+    function isLabPresent() { return labAtt.isPresent(); }
     let labQueueData = [];
 
     function filterLabQueueData() {

@@ -6,6 +6,7 @@ from app.models.portal import Appointment, AppointmentStatus, AppointmentType
 from app.utils.portal_auth import create_portal_access_token
 from app.utils.queue_eta import average_consult_minutes, eta_for_appointment
 from app.utils.timezone import ist_today, now_ist_naive
+from plan_helpers import plan_kwargs
 
 _n = [0]
 
@@ -33,7 +34,7 @@ def make_checkin(db, hospital, doctor, patient, appt=None, started=None, finishe
 
 
 def setup(db, make_hospital, make_user, make_patient, make_portal_account):
-    h = make_hospital(tier="scale")
+    h = make_hospital(**plan_kwargs(db))
     return h, make_user(h, "doctor"), make_portal_account(), make_patient
 
 
@@ -111,7 +112,7 @@ def test_portal_endpoint_shows_only_own_appointments_and_no_counts(client, db, m
 
 
 def test_consult_start_is_recorded_once_and_only_for_the_doctors_own_patient(client, db, make_hospital, make_user, make_patient, auth_headers):
-    h = make_hospital(tier="scale")
+    h = make_hospital(**plan_kwargs(db))
     doc, other_doc, rec = make_user(h, "doctor"), make_user(h, "doctor"), make_user(h, "receptionist")
     patient = make_patient(h)
     c = make_checkin(db, h, doc, patient)
@@ -130,7 +131,7 @@ def test_consult_start_is_recorded_once_and_only_for_the_doctors_own_patient(cli
 def test_confirming_the_prescription_records_the_finish_time(client, db, make_hospital, make_user, make_patient, auth_headers):
     import json
     from app.models.consultation import Consultation
-    h = make_hospital(tier="scale")
+    h = make_hospital(**plan_kwargs(db))
     doc = make_user(h, "doctor")
     patient = make_patient(h)
     c = make_checkin(db, h, doc, patient)

@@ -13,7 +13,7 @@ from app.utils.audit import log_action
 
 router = APIRouter(prefix="/mlc-custody", tags=["mlc-custody"])
 
-_ALLOWED_ROLES = ["doctor", "nurse", "assistant", "receptionist", "lab", "admin", "sub_admin"]
+_ALLOWED_ROLES = ["doctor", "nurse", "assistant", "receptionist", "lab", "admin"]
 _VALID_STAGES = {
     "collected_from_patient", "handed_to_transport", "received_at_lab",
     "moved_to_storage", "processing_started", "released_to_authority", "rejected", "other",

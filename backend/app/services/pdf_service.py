@@ -30,20 +30,17 @@ def _esc(value) -> str:
     return _sax_escape(str(value))
 
 
-from app.services.storage import mirror_generated
+from app.services.documents import frozen_pdf, issued_at_now as _doc_now  # documents are frozen text; PDFs are built in memory
 
 PRESCRIPTIONS_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "prescriptions")
 REPORTS_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "reports")
 TOKEN_SLIPS_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "token_slips")
 
 def ensure_dir():
-    os.makedirs(PRESCRIPTIONS_DIR, exist_ok=True)
+    pass  # nothing is stored on disk
 
 def ensure_reports_dir():
-    os.makedirs(REPORTS_DIR, exist_ok=True)
-
-def ensure_token_slips_dir():
-    os.makedirs(TOKEN_SLIPS_DIR, exist_ok=True)
+    pass  # nothing is stored on disk
 
 def cap_sentence(text: str) -> str:
     if not text:
@@ -399,7 +396,7 @@ def build_letterhead(hospital, subtitle=None):
 
     return elements
 
-@mirror_generated
+@frozen_pdf
 def generate_prescription_pdf(
     doctor: object,
     patient: object,
@@ -409,8 +406,7 @@ def generate_prescription_pdf(
 ) -> str:
     ensure_dir()
 
-    filename = f"{token_number}.pdf"
-    filepath = os.path.join(PRESCRIPTIONS_DIR, filename)
+    filepath = io.BytesIO()  # built in memory, never saved
 
     doc = SimpleDocTemplate(
         filepath,
@@ -473,7 +469,7 @@ def generate_prescription_pdf(
         doctor_lines.append(Paragraph(f"Reg. No: <b>{_esc(doctor.registration_number)}</b>", biz_style))
 
     # Date / Time — separate block under patient details, with a gap
-    rx_now = now_ist()
+    rx_now = _doc_now()
     datetime_lines = [
         Paragraph(f"Date: {rx_now.strftime('%d %b %Y')}", biz_style),
         Paragraph(f"Time: {rx_now.strftime('%I:%M %p')}", biz_style),
@@ -748,7 +744,7 @@ def generate_prescription_pdf(
     doc.build(elements, canvasmaker=_make_numbered_canvas(""))
     return filepath
 
-@mirror_generated
+@frozen_pdf
 def generate_test_report_pdf(
     order: object,
     patient: object,
@@ -763,8 +759,7 @@ def generate_test_report_pdf(
 ) -> str:
     ensure_reports_dir()
 
-    filename = f"report_{order.id}.pdf"
-    filepath = os.path.join(REPORTS_DIR, filename)
+    filepath = io.BytesIO()
 
     doc = SimpleDocTemplate(
         filepath,
@@ -783,7 +778,7 @@ def generate_test_report_pdf(
     section_style = ParagraphStyle("section", fontSize=11, fontName="Helvetica-Bold", textColor=colors.HexColor("#1a237e"), spaceAfter=2*mm)
     body_style = ParagraphStyle("body", fontSize=10, fontName="Helvetica", leading=14)
 
-    report_dt = order.verified_at if getattr(order, "verified_at", None) else now_ist()
+    report_dt = order.verified_at if getattr(order, "verified_at", None) else _doc_now()
     elements.extend(_build_report_header_block(
         hospital, patient, ordering_doctor, report_dt,
         token_number=token_number, report_created_by=report_created_by,
@@ -1015,12 +1010,11 @@ def _flag_for(value_str, range_str):
     return "N"
 
 
-@mirror_generated
+@frozen_pdf
 def generate_combined_test_report_pdf(order_id_key, tests_payload, patient, ordering_doctor, lab_staff, hospital, verify_hash: str = None, token_number: str = None, report_created_by: object = None) -> str:
     ensure_reports_dir()
 
-    filename = f"combined_report_{order_id_key}.pdf"
-    filepath = os.path.join(REPORTS_DIR, filename)
+    filepath = io.BytesIO()
 
     doc = SimpleDocTemplate(
         filepath,
@@ -1040,7 +1034,7 @@ def generate_combined_test_report_pdf(order_id_key, tests_payload, patient, orde
     body_style = ParagraphStyle("body", fontSize=10, fontName="Helvetica", leading=14)
 
     latest_verified = max((t["verified_at"] for t in tests_payload if t.get("verified_at")), default=None)
-    report_dt = latest_verified if latest_verified else now_ist()
+    report_dt = latest_verified if latest_verified else _doc_now()
     elements.extend(_build_report_header_block(
         hospital, patient, ordering_doctor, report_dt,
         token_number=token_number, report_created_by=report_created_by,
@@ -1155,12 +1149,11 @@ def generate_combined_test_report_pdf(order_id_key, tests_payload, patient, orde
     doc.build(elements, canvasmaker=_make_numbered_canvas(""))
     return filepath
 
-@mirror_generated
+@frozen_pdf
 def generate_radiology_report_pdf(order: object, patient: object, ordering_doctor: object, radiology_staff: object, hospital: object, verify_hash: str = None, reporting_staff: object = None) -> str:
     ensure_reports_dir()
 
-    filename = f"radiology_report_{order.id}.pdf"
-    filepath = os.path.join(REPORTS_DIR, filename)
+    filepath = io.BytesIO()
 
     doc = SimpleDocTemplate(
         filepath, pagesize=A4,
@@ -1190,7 +1183,7 @@ def generate_radiology_report_pdf(order: object, patient: object, ordering_docto
         elements.append(Paragraph(f"<b>Address:</b> {patient.address}", styles["Normal"]))
     if getattr(order, "report_reference", None):
         elements.append(Paragraph(f"<b>Report Ref:</b> {order.report_reference}", styles["Normal"]))
-    report_dt = order.verified_at if order.verified_at else now_ist()
+    report_dt = order.verified_at if order.verified_at else _doc_now()
     elements.append(Paragraph(f"<b>Report Date:</b> {report_dt.strftime('%d %b %Y, %I:%M %p')}", styles["Normal"]))
     elements.append(Spacer(1, 4*mm))
     elements.append(HRFlowable(width="100%", thickness=0.5, color=colors.lightgrey))
@@ -1288,7 +1281,7 @@ def generate_radiology_report_pdf(order: object, patient: object, ordering_docto
     return filepath
 
 
-@mirror_generated
+@frozen_pdf
 def generate_invoice_pdf(
     invoice_id: int, hospital, items: list, grand_total: float, patient, doctor=None,
     receipt_number=None, place_of_supply=None, admission_date=None, discharge_date=None,
@@ -1297,13 +1290,12 @@ def generate_invoice_pdf(
 ) -> str:
     ensure_reports_dir()
     invoices_dir = os.path.join(os.path.dirname(__file__), "..", "..", "invoices")
-    os.makedirs(invoices_dir, exist_ok=True)
 
     invoice_hash = hashlib.sha256(f"invoice-{invoice_id}-{settings.SECRET_KEY}".encode()).hexdigest()[:6].upper()
     hospital_uid = re.sub(r'[^A-Za-z0-9]', '', (getattr(hospital, "hospital_code", "") or ""))[:5].upper().ljust(5, "0")
-    invoice_ref = f"{hospital_uid}-{invoice_hash}-{now_ist().strftime('%m%d')}"
+    invoice_ref = f"{hospital_uid}-{invoice_hash}-{_doc_now().strftime('%m%d')}"
     safe_invoice_ref = re.sub(r'[^A-Za-z0-9_-]', '_', invoice_ref)
-    filepath = os.path.join(invoices_dir, f"Invoice_{safe_invoice_ref}.pdf")
+    filepath = io.BytesIO()
 
     doc = SimpleDocTemplate(
         filepath, pagesize=A4,
@@ -1504,7 +1496,7 @@ def generate_invoice_pdf(
         decl_style
     ))
     elements.append(Spacer(1, 8*mm))
-    now_dt = now_ist()
+    now_dt = _doc_now()
     footer_label_style = ParagraphStyle("footlabel", fontSize=8.5, fontName="Helvetica", textColor=colors.HexColor("#334155"), leading=12)
     footer_right_style = ParagraphStyle("footright", fontSize=8.5, fontName="Helvetica", alignment=TA_RIGHT, textColor=colors.HexColor("#334155"), leading=12)
     footer_band = Table(
@@ -1563,7 +1555,7 @@ def generate_invoice_pdf(
     doc.build(elements, canvasmaker=_make_numbered_canvas(""))
     return filepath
 
-@mirror_generated
+@frozen_pdf
 def generate_credit_debit_note_pdf(note, invoice, hospital, patient) -> str:
     """Credit/debit note PDF — mirrors generate_invoice_pdf's letterhead
     conventions (item 4). `note` is a CreditDebitNote row, `invoice` the
@@ -1571,8 +1563,7 @@ def generate_credit_debit_note_pdf(note, invoice, hospital, patient) -> str:
     — the invoice_number/invoice_date snapshot on the note covers that)."""
     ensure_reports_dir()
     invoices_dir = os.path.join(os.path.dirname(__file__), "..", "..", "invoices")
-    os.makedirs(invoices_dir, exist_ok=True)
-    filepath = os.path.join(invoices_dir, f"note_{note.id}.pdf")
+    filepath = io.BytesIO()
 
     doc = SimpleDocTemplate(
         filepath, pagesize=A4,

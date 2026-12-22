@@ -92,12 +92,11 @@ def test_ensure_helpers():
 
 
 def test_admin_models_use_the_check():
-    from app.routers.admin import CreateDoctorIn, CreateAdminIn, UpdateAccountIn, LeadToHospitalIn
+    from app.routers.admin import CreateDoctorIn, CreateAdminIn, UpdateAccountIn
     with pytest.raises(ValidationError):
         CreateDoctorIn(hospital_id=1, name="<b>x</b>", email="a@b.co", phone="9999999999")
     with pytest.raises(ValidationError):
         CreateAdminIn(hospital_id=1, name="x", email="a@b.co", phone="9999999999", specialization="<i>")
     with pytest.raises(ValidationError):
         UpdateAccountIn(name="<x>", email="a@b.co", phone="9999999999")
-    with pytest.raises(ValidationError):
-        LeadToHospitalIn(name="<x>")
+    pass
