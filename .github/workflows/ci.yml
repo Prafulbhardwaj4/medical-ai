@@ -83,7 +83,8 @@ jobs:
       - name: Known vulnerabilities in dependencies
         run: |
           pip install pip-audit
-          pip-audit -r backend/requirements.txt
+          # Pillow CVE-2026-137940 (ImageMath, unused by us): remove this ignore once Pillow 13.1.0 is out
+          pip-audit -r backend/requirements.txt --ignore-vuln CVE-2026-137940
 
   secret-scan:
     runs-on: ubuntu-latest
