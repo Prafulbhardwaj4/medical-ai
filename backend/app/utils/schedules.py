@@ -35,21 +35,27 @@ def _add(index: dict, name, schedule):
 
 
 def apply_schedules(db, hospital_id: int, medicines) -> list:
-    """Sets each medicine's schedule: hospital's own list, then the master list, else rx_verify."""
+    """Sets each medicine's schedule from the hospital's list and the verified master list, else rx_verify."""
     from app.models.hospital_medicine import HospitalMedicine
     from app.models.master_medicine import MasterMedicine
     meds = [dict(m) for m in (medicines or []) if isinstance(m, dict)]
     if not meds:
         return []
-    own, master = {}, {}
+    own, master, copied_unchecked = {}, {}, {}
+    for r in db.query(MasterMedicine).filter(MasterMedicine.is_active == True):  # noqa: E712
+        if r.verified:
+            for name in [r.generic_name, *(r.brand_names or "").split(";")]:
+                _add(master, name, r.schedule)
+        else:
+            copied_unchecked[r.id] = r.schedule
     for r in db.query(HospitalMedicine).filter(HospitalMedicine.hospital_id == hospital_id,
                                                HospitalMedicine.is_active == True):  # noqa: E712
+        if copied_unchecked.get(r.master_medicine_id) == r.schedule:
+            continue  # copied as it was from an unverified master entry
         for name in [r.generic_name, r.brand_name, *(r.brand_names or "").split(",")]:
             _add(own, name, r.schedule)
-    for r in db.query(MasterMedicine).filter(MasterMedicine.is_active == True):  # noqa: E712
-        _add(master, r.generic_name, r.schedule)
     for m in meds:
         keys = _query_keys(m)
-        hits = [own[k] for k in keys if k in own] or [master[k] for k in keys if k in master]
+        hits = [index[k] for index in (own, master) for k in keys if k in index]  # the strictest of both
         m["schedule"] = max(hits, key=_RANK.get) if hits else UNVERIFIED
     return meds

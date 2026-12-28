@@ -486,6 +486,7 @@
           <datalist id="freq-options"></datalist>
           <datalist id="dur-options"></datalist>
           <div id="med-rows" style="margin-top:12px"></div>
+          <div id="attention-box" style="display:none;margin-top:10px;padding:10px 12px;border:1px solid #dc2626;border-radius:8px;font-size:13px"></div>
           <div id="safety-warnings" style="display:none;margin-top:10px;padding:10px 12px;border:1px solid #f59e0b;border-radius:8px;background:var(--smoke);font-size:13px"></div>
           <div id="not-mentioned" style="margin-top:10px;font-size:13px;color:var(--slate)"></div>
           <details id="record-box" style="margin-top:10px;font-size:13px">
@@ -1242,6 +1243,9 @@
         Object.entries(s.vitals || {}).forEach(([k, val]) => setVital(k, val, false));
 
         renderMedRows(s.medicines || []);
+        const attentionBox = document.getElementById("attention-box");
+        attentionBox.style.display = (data.attention || []).length ? "block" : "none";
+        attentionBox.innerHTML = "<strong>Needs your attention</strong>" + (data.attention || []).map(a => `<div>• ${sanitize(a)}</div>`).join("");
         matchedTestsFromAI = data.matched_tests || [];
         autoMatchTests();
 

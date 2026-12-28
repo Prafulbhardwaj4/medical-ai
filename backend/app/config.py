@@ -22,6 +22,7 @@ class Settings(BaseSettings):
 
     SARVAM_API_KEY: str = ""
     GROQ_API_KEY: str = ""
+    STT_MODE: str = "translate"  # "translate" (English) or "transcribe" (original language)
     LLM_PROVIDER: str = "groq"  # "groq" or "sarvam"
     LLM_MODEL: str = ""  # empty = the provider's default
 

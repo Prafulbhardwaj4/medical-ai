@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime
+from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, Text
 from sqlalchemy import event as _event
 from app.database import Base
 from app.utils.timezone import now_ist_naive
@@ -21,6 +21,8 @@ class MasterMedicine(Base):
     gst_percent = Column(Float, nullable=True)
     hsn_code = Column(String, nullable=True)
     category = Column(String, nullable=True)
+    brand_names = Column(Text, nullable=True)  # ";" separated
+    verified = Column(Boolean, default=False, server_default="0", nullable=False)  # schedule checked by a person
     display_name = Column(String, nullable=False)          # "generic strength form" (derived on every save)
     name_norm = Column(String, nullable=False, unique=True, index=True)  # normalized display_name
     is_active = Column(Boolean, default=True, nullable=False)

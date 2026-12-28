@@ -20,7 +20,7 @@ from app.utils.roles import require_roles, effective_role
 from app.utils.audit import log_action
 from app.utils.plan_gate import hospital_has_feature
 from app.services.ai_scribe import structure_transcript
-from app.services.groq_service import match_tests_to_catalog, match_radiology_to_catalog
+from app.utils import guardrails, test_match
 from app.services.pdf_service import generate_prescription_pdf
 from app.services.sarvam_stream import stream_transcribe
 from app.models.doctor import Doctor as DoctorModel
@@ -338,7 +338,8 @@ async def websocket_transcribe(
     transcript_queue = asyncio.Queue()
 
     stream_task = asyncio.create_task(
-        stream_transcribe(audio_queue, transcript_queue)
+        stream_transcribe(audio_queue, transcript_queue,
+                          **({"translate": False} if settings.STT_MODE == "transcribe" else {}))
     )
 
     full_transcript = ""
@@ -952,6 +953,15 @@ async def structure(
     _require_open_draft(consultation)
     structured = clean_structured(structured)
     structured["medicines"] = reconcile(structured["medicines"], ctx, consultation.raw_transcript)
+    # Guardrails: remove what was not said, then one entry per spoken test.
+    _said = consultation.raw_transcript
+    structured["tests"] = list(structured.get("tests") or []) + list(structured.pop("imaging", None) or [])
+    attention = guardrails.apply(structured, _said, ctx["aliases"])
+    matched_tests, _notes = test_match.finalize(db, current_doctor.hospital_id, structured["tests"], _said)
+    structured["tests"] = [t["test_name"] for t in matched_tests]
+    attention += _notes
+    if settings.STT_MODE == "transcribe":
+        consultation.raw_transcript = None  # original-language text is kept only while processing
     structured["medicines"] = apply_schedules(db, current_doctor.hospital_id, structured.get("medicines"))
 
     consultation.chief_complaint = structured.get("chief_complaint", "")
@@ -969,66 +979,12 @@ async def structure(
     db.commit()
     db.refresh(consultation)
 
-    # Only match tests against this hospital's own catalog when tests were actually
-    # dictated — keeps the extra Groq call off the hot path for the majority of visits
-    # with no tests ordered. Catalog is fetched fresh per-hospital every time, never
-    # hardcoded/shared, so this scales to any hospital's own test list with no admin setup.
-    matched_tests = []
-    raw_tests = structured.get("tests", [])
-    if raw_tests:
-        catalog_items = db.query(TestCatalogItem).filter(
-            TestCatalogItem.hospital_id == current_doctor.hospital_id,
-            TestCatalogItem.is_active == True
-        ).all()
-        if catalog_items:
-            catalog_by_name = {c.name: c for c in catalog_items}
-            raw_matches = await match_tests_to_catalog(raw_tests, list(catalog_by_name.keys()))
-            for m in raw_matches:
-                matched_name = m.get("matched_test_name")
-                if matched_name and matched_name in catalog_by_name:
-                    c = catalog_by_name[matched_name]
-                    matched_tests.append({"raw_term": m.get("raw_term", ""), "test_id": c.id, "test_name": c.name})
-
-    # Not in the hospital's list: use the master name (no price), else keep it exactly as dictated
-    if raw_tests:
-        from app.models.master_test import MasterTest
-        done = {m["raw_term"].strip().lower() for m in matched_tests}
-        master = {t.name.lower(): t.name for t in db.query(MasterTest).filter(MasterTest.is_active == True)}  # noqa: E712
-        for raw in raw_tests:
-            said = str(raw).strip()
-            if not said or said.lower() in done:
-                continue
-            words = set(said.lower().replace(",", " ").split())
-            if any(words <= set(m["test_name"].lower().replace("(", " ").replace(")", " ").split()) for m in matched_tests):
-                continue  # a fragment of a test already added, e.g. "Dengue" beside "Dengue NS1 Antigen"
-            name = master.get(said.lower()) or next((v for k, v in master.items() if f"({said.lower()})" in k), said)
-            matched_tests.append({"raw_term": said, "test_id": None, "test_name": name})
-
-    # Same pattern as tests, one step behind — matches dictated imaging
-    # studies (X-ray/CT/MRI/USG) against this hospital's own radiology
-    # catalog, so the doctor doesn't have to say a test and then separately
-    # re-search/re-click it as a radiology chip too.
-    matched_radiology = []
-    raw_imaging = structured.get("imaging", [])
-    if raw_imaging and settings.RADIOLOGY_ENABLED and hospital_has_feature(db, current_doctor.hospital_id, "radiology"):
-        radiology_items = db.query(RadiologyTemplate).filter(
-            RadiologyTemplate.hospital_id == current_doctor.hospital_id,
-            RadiologyTemplate.is_active == True
-        ).all()
-        if radiology_items:
-            radiology_by_name = {r.name: r for r in radiology_items}
-            raw_rad_matches = await match_radiology_to_catalog(raw_imaging, list(radiology_by_name.keys()))
-            for m in raw_rad_matches:
-                matched_name = m.get("matched_study_name")
-                if matched_name and matched_name in radiology_by_name:
-                    r = radiology_by_name[matched_name]
-                    matched_radiology.append({"raw_term": m.get("raw_term", ""), "template_id": r.id, "study_name": r.name})
-
     return {
         "consultation_id": consultation.id,
         "structured": structured,
         "matched_tests": matched_tests,
-        "matched_radiology": matched_radiology
+        "matched_radiology": [],  # imaging is a plain advised test name, never auto-matched
+        "attention": attention
     }
 
 

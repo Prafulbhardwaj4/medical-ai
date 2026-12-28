@@ -1,10 +1,13 @@
 {
   "framework": null,
-  "buildCommand": "node scripts/stamp-version.js && node scripts/build-seo.js && node scripts/build-pages.js && node scripts/build-hi.js",
+  "buildCommand": "node scripts/stamp-version.js && node scripts/build.js",
   "outputDirectory": ".",
   "redirects": [
     { "source": "/terms", "destination": "/pages/terms", "permanent": false },
-    { "source": "/privacy", "destination": "/pages/privacy", "permanent": false }
+    { "source": "/privacy", "destination": "/pages/privacy", "permanent": false },
+    { "source": "/pages/home", "destination": "/", "permanent": true },
+    { "source": "/pages/hi", "destination": "/hi", "permanent": true },
+    { "source": "/pages/:slug(pricing|clinic-software|nursing-home-software|hospital-management-software|ai-medical-scribe-india|pharmacy-and-lab-software|features|about-contact)", "destination": "/:slug", "permanent": true }
   ],
   "rewrites": [
     {
@@ -19,7 +22,10 @@
       "source": "/pricing",
       "destination": "/pages/pricing"
     },
-    { "source": "/hi", "destination": "/pages/hi" },
+    { "source": "/hi", "destination": "/pages/hi/home" },
+    { "source": "/features", "destination": "/pages/features" },
+    { "source": "/about-contact", "destination": "/pages/about-contact" },
+    { "source": "/hi/:slug", "destination": "/pages/hi/:slug" },
     { "source": "/clinic-software", "destination": "/pages/clinic-software" },
     { "source": "/nursing-home-software", "destination": "/pages/nursing-home-software" },
     { "source": "/hospital-management-software", "destination": "/pages/hospital-management-software" },

@@ -19,6 +19,7 @@ from app.models.master_import_preview import MasterImportPreview
 from app.models.master_medicine import MasterMedicine
 from app.models.master_test import MasterTest, MasterTestParameter
 from app.services import master_catalog_service as svc
+from app.services.master_csv import export_csv, import_csv
 from app.services.import_common import ImportFileError, MAX_IMPORT_BYTES, XLSX_MIME, check_xlsx_bytes
 from app.services.medicine_import_parser import BILLING_CHOICES, FORMS, GST_CHOICES, SCHEDULE_CHOICES
 from app.services.medicine_import_template import build_medicine_template
@@ -213,6 +214,8 @@ def update_master_medicine(medicine_id: int, payload: svc.MasterMedicineIn, db: 
     data = svc.clean_medicine_payload(payload)
     if svc.medicine_conflict(db, data["generic_name"], data["strength"], data["dosage_form"], exclude_id=m.id):
         raise HTTPException(status_code=409, detail="This medicine (same name, strength and form) is already in the master list")
+    if data["schedule"] != m.schedule:
+        m.verified = False  # a changed schedule has to be checked again
     try:
         for f, v in data.items():
             setattr(m, f, v)
@@ -237,6 +240,32 @@ def set_master_medicine_active(medicine_id: int, body: ActiveIn, db: Session = D
                  "master_medicine", m.id, m.display_name, hospital_id=None)
     db.commit()
     return {"id": m.id, "is_active": m.is_active}
+
+
+# ----------------------------- CSV export / import -----------------------------
+
+@router.get("/csv/{kind}")
+@limiter.limit("30/hour")
+def master_csv_export(request: Request, kind: str, db: Session = Depends(get_db),
+                      current_doctor: Doctor = Depends(require_super_admin)):
+    data = export_csv(db, _kind(kind)).encode("utf-8-sig")
+    return StreamingResponse(io.BytesIO(data), media_type="text/csv",
+                             headers={"Content-Disposition": f'attachment; filename="master_{kind}.csv"'})
+
+
+@router.post("/csv/{kind}")
+@limiter.limit("20/hour")
+async def master_csv_import(request: Request, kind: str, file: UploadFile = File(...), dry_run: bool = True,
+                            db: Session = Depends(get_db), current_doctor: Doctor = Depends(require_super_admin)):
+    content = await file.read(MAX_IMPORT_BYTES + 1)
+    if len(content) > MAX_IMPORT_BYTES:
+        raise HTTPException(status_code=413, detail="The file is too large. Nothing was saved.")
+    counts = import_csv(db, _kind(kind), content, dry_run)
+    if not dry_run:
+        stage_action(db, current_doctor, f"master_{kind}_csv_imported", "master_catalog", None, kind,
+                     details=", ".join(f"{k}={v}" for k, v in counts.items()), hospital_id=None)
+        db.commit()
+    return counts
 
 
 # ----------------------------- Excel master-list upload -----------------------------

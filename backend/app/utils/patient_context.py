@@ -27,6 +27,12 @@ def drug_aliases(db, hospital_id) -> dict:
         for brand in [r.brand_name, *(r.brand_names or "").split(",")]:
             if _flat(brand) and _flat(r.generic_name):
                 out[_flat(brand)] = _flat(r.generic_name)
+    from app.models.master_medicine import MasterMedicine
+    for r in db.query(MasterMedicine).filter(MasterMedicine.is_active == True,  # noqa: E712
+                                             MasterMedicine.brand_names != None):  # noqa: E711
+        for brand in r.brand_names.split(";"):
+            if _flat(brand):
+                out.setdefault(_flat(brand), _flat(r.generic_name))
     return out
 
 

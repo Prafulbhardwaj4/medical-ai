@@ -16,6 +16,7 @@ from app.services.master_catalog_service import (
 )
 from scripts.master_data_medicines import MASTER_MEDICINES
 from scripts.master_data_tests import MASTER_TESTS
+from scripts.master_data_extra import EXTRA_TESTS
 
 log = logging.getLogger(__name__)
 
@@ -26,7 +27,7 @@ def _problem(label, exc):
 
 def run():
     problems, tests, meds = [], [], []
-    for raw in MASTER_TESTS:
+    for raw in MASTER_TESTS + EXTRA_TESTS:
         try:
             tests.append(clean_test_payload(MasterTestIn(**raw)))
         except Exception as e:  # noqa: BLE001

@@ -163,6 +163,7 @@ Also read straight from the environment: `RENDER` (set by Render) and `ENVIRONME
 | `GROQ_API_KEY` | `(empty)` | AI structuring provider key. |
 | `LLM_PROVIDER` | `groq` | Who structures notes: `groq` or `sarvam` (uses `SARVAM_API_KEY`). Restart after changing. |
 | `LLM_MODEL` | `(empty)` | Override the provider's default model. |
+| `STT_MODE` | `translate` | `translate` gives English text; `transcribe` keeps the original language (deleted after structuring). |
 | `BASE_URL` | `http://localhost:8000` | This API's own address. |
 | `PUBLIC_FRONTEND_URL` | `https://scribekare.com` | Staff site address. It is printed inside every prescription and invoice QR code, so it must be your permanent domain. |
 | `PORTAL_INVITE_SECRET` | `(weak placeholder, must be set)` | Signs patient invite and registration links. Random, 32+ characters. |

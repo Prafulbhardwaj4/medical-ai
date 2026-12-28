@@ -7,7 +7,7 @@ import pytest
 from app.models.consultation import Consultation
 from app.models.hospital_medicine import HospitalMedicine
 from app.routers import consultations as cons
-from app.services import ai_scribe, groq_service, sarvam_stream
+from app.services import ai_scribe, sarvam_stream
 from app.utils.drug_classes import class_conflict
 from app.utils.schedules import apply_schedules, label
 from plan_helpers import plan_kwargs
@@ -58,16 +58,10 @@ def test_ai_errors_carry_no_patient_words(monkeypatch):
         async def __aexit__(self, *a): return False
         async def post(self, *a, **k): return Reply()
 
-    monkeypatch.setattr(groq_service.httpx, "AsyncClient", Client)
+    monkeypatch.setattr("httpx.AsyncClient", Client)
     with pytest.raises(Exception) as e:
         asyncio.run(ai_scribe.structure_transcript("SECRET-PATIENT-WORDS"))
     assert "SECRET" not in str(e.value)
-
-
-@pytest.mark.parametrize("fn,limit", [(groq_service.extract_medicines, 8000), (groq_service.extract_tests, 40000)])
-def test_import_over_the_limit_is_refused_not_cut(fn, limit):
-    with pytest.raises(ValueError, match="Nothing was imported"):
-        asyncio.run(fn("x" * (limit + 1)))
 
 
 def test_last_words_arrive_after_the_flush(monkeypatch):

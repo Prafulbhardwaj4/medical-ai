@@ -49,6 +49,8 @@
         ${filter}
         <button class="btn btn-primary btn-sm" data-action="add" data-kind="${kind}">${isT ? "Add master test" : "Add master medicine"}</button>
         <button class="btn btn-outline btn-sm" data-action="upload" data-kind="${kind}">Upload master list (Excel)</button>
+        <button class="btn btn-outline btn-sm" data-action="csv-export" data-kind="${kind}">Export CSV</button>
+        <button class="btn btn-outline btn-sm" data-action="csv-import" data-kind="${kind}">Import CSV</button>
       </div>
       <div id="mc-count-${kind}" class="xi-note" style="margin:8px 0"></div>
       <div class="table-wrap" id="mc-table-${kind}"><p style="color:var(--slate);padding:12px 0">Loading…</p></div>`;
@@ -422,6 +424,27 @@
   }
 
   // ------------------------------------------------------------------ events
+  function importCsv(kind) {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".csv";
+    input.onchange = async () => {
+      const send = (dry) => {
+        const fd = new FormData();
+        fd.append("file", input.files[0]);
+        return api("POST", `${BASE}/csv/${kind}?dry_run=${dry}`, fd, true);
+      };
+      try {
+        const c = await send(true);
+        if (!c || !window.confirm(`New: ${c.to_create}, updated: ${c.to_update}, unchanged: ${c.unchanged}. Save?`)) return;
+        await send(false);
+        toast("Master list saved.", "success");
+        load(kind);
+      } catch (e) { window.alert(e.message); }
+    };
+    input.click();
+  }
+
   function init() {
     const root = $("mc-root");
     if (!root) return;
@@ -436,6 +459,8 @@
       else if (a === "add") { if (kind === "tests") openTestForm(null); else if (kind === "medicines") openMedicineForm(null); }
       else if (a === "edit") { if (kind === "tests") openTestForm(id); else if (kind === "medicines") openMedicineForm(id); }
       else if (a === "upload") { if (kind === "tests" || kind === "medicines") openUpload(kind); }
+      else if (a === "csv-export") downloadFile(`${BASE}/csv/${kind}`, `master_${kind}.csv`);
+      else if (a === "csv-import") importCsv(kind);
       else if (a === "m-close") closeModal_();
       else if (a === "m-save") { if (st.edit && st.edit.kind === "tests") saveTest(); else if (st.edit) saveMedicine(); }
       else if (a === "p-add") { st.params.push({ name: "", unit: "", reference_range_male: "", reference_range_female: "", purpose: "", critical_low: "", critical_high: "" }); renderParams(); }

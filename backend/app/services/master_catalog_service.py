@@ -79,6 +79,7 @@ class MasterMedicineIn(BaseModel):
     gst_percent: Optional[float] = None
     hsn_code: Optional[str] = ""
     category: Optional[str] = ""
+    brand_names: Optional[str] = None  # None = leave as it is
 
 
 def _bad(msg):
@@ -165,7 +166,9 @@ def clean_medicine_payload(p: MasterMedicineIn) -> dict:
         _bad(f"Units per pack must be between 1 and {MAX_PACK_SIZE:,}")
     if p.gst_percent is None or p.gst_percent not in GST_CHOICES:
         _bad(f"GST % must be one of {', '.join(str(g) for g in GST_CHOICES)}")
+    extra = {} if p.brand_names is None else {"brand_names": _limit(p.brand_names, 500, "Brand names") or None}
     return {
+        **extra,
         "generic_name": generic, "strength": strength, "dosage_form": form, "schedule": schedule,
         "default_pack_size": pack, "default_billing_mode": mode, "gst_percent": float(p.gst_percent),
         "hsn_code": _limit(p.hsn_code, 20, "HSN code") or None,
@@ -224,6 +227,7 @@ def serialize_medicine(m: MasterMedicine) -> dict:
             "strength": m.strength or "", "dosage_form": m.dosage_form or "", "schedule": m.schedule,
             "default_pack_size": m.default_pack_size, "default_billing_mode": m.default_billing_mode,
             "gst_percent": m.gst_percent, "hsn_code": m.hsn_code or "", "category": m.category or "",
+            "brand_names": m.brand_names or "", "verified": bool(m.verified),
             "is_active": m.is_active}
 
 

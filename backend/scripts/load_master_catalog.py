@@ -27,6 +27,7 @@ from app.services.master_catalog_service import (  # noqa: E402
 )
 from master_data_medicines import MASTER_MEDICINES  # noqa: E402
 from master_data_tests import MASTER_TESTS  # noqa: E402
+from scripts.master_data_extra import EXTRA_TESTS  # noqa: E402
 
 
 def _problem(label, exc):
@@ -36,7 +37,7 @@ def _problem(label, exc):
 
 def main():
     problems, tests, meds = [], [], []
-    for raw in MASTER_TESTS:
+    for raw in MASTER_TESTS + EXTRA_TESTS:
         label = f"Test '{raw.get('test_name', '?')}'"
         try:
             tests.append(clean_test_payload(MasterTestIn(**raw)))

@@ -39,7 +39,9 @@ _ROWS = [
     ("Methylphenidate", "10mg", "Tablet", "x", 10, "per_pack", 5, "CNS stimulant"),
 ]
 
-MASTER_MEDICINES = [
+from scripts.master_data_extra import EXTRA_MEDICINES  # noqa: E402
+
+MASTER_MEDICINES = EXTRA_MEDICINES + [
     {"generic_name": g, "strength": s, "dosage_form": f, "schedule": sch, "default_pack_size": pack,
      "default_billing_mode": mode, "gst_percent": gst, "hsn_code": HSN_CODE, "category": cat}
     for (g, s, f, sch, pack, mode, gst, cat) in _ROWS
