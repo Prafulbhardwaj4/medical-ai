@@ -32,7 +32,7 @@
         display: block !important;
       }
 
-      #section-queue.active + #section-admitted.mobile-section {
+      #section-queue.active + #section-admitted.mobile-section:not([data-plan-hidden]) {
         display: block !important;
         margin-bottom: 20px;
       }
@@ -408,6 +408,54 @@
       }
     }
   </style>
+  <style>
+    @media (min-width: 901px) {
+      .lab-board { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+      .lab-board > .mobile-section > .card { display: flex; flex-direction: column; height: calc(100vh - 220px); min-height: 440px; margin: 0; }
+      #lab-queue-list, #lab-admission-queue-list { flex: 1; min-height: 0; overflow-y: auto; }
+      .lab-board:has(> #section-admitted[data-plan-hidden]) { grid-template-columns: 1fr; }
+      .lab-board:has(> #section-admitted[data-plan-hidden]) #lab-queue-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; align-content: start; }
+    }
+    .lt-card { border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 10px; cursor: pointer; background: var(--white); }
+    .lt-card:hover { border-color: var(--teal); }
+    #patient-tests-list .lp-item { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px; font-size: 13px; }
+    .lp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; font-size: 15px; }
+    .lp-head .badge { flex: none; }
+    .lp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .lp-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; border-top: 1px solid var(--border); padding-top: 10px; margin-top: auto; }
+    .lp-links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+    @media (max-width: 700px) {
+      .lp-foot { flex-direction: column; align-items: stretch; }
+      .lp-actions button { width: 100%; }
+    }
+    #modal-bulk-results .modal, #modal-results-confirm .modal { width: 96vw; max-width: 1000px !important; max-height: 92vh !important; }
+    #modal-patient-tests .modal, #modal-patient-reports .modal { width: 96vw; max-width: 940px; max-height: 92vh; overflow-y: auto; }
+    #patient-tests-list, #patient-reports-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 14px; align-items: start; }
+    #patient-tests-list > * { border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin: 0; }
+    .bulk-test-block { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 14px; }
+    .bulk-test-block > * { grid-column: 1 / -1; }
+    .bulk-test-block > .bulk-param-row { grid-column: auto; display: flex; flex-direction: column; align-items: stretch; gap: 8px; border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin: 0; }
+    .bulk-param-meta .range-text { display: block; color: var(--slate); }
+    .rc-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .rc-table th { text-align: left; background: var(--smoke); font-size: 11px; text-transform: uppercase; color: var(--slate); }
+    .rc-table th, .rc-table td { padding: 10px 12px; border: 1px solid var(--border); }
+    #lab-reports-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: 16px; }
+    #lab-reports-list .lr-card { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 20px; margin: 0; }
+    .lr-item { display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin: 0; }
+    .lr-test-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+    .lr-item-actions { display: flex; justify-content: flex-end; }
+    #modal-patient-reports .modal { max-width: 720px; }
+    #patient-reports-list { display: block; }
+    .lrx-visit { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-bottom: 16px; text-align: left; }
+    .lrx-head, .lrx-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 18px; }
+    .lrx-head { background: var(--smoke); }
+    .lrx-date { font-weight: 700; color: var(--navy); }
+    .lrx-sub { font-size: 12px; color: var(--slate); margin-top: 2px; }
+    .lrx-row { border-top: 1px solid var(--border); font-weight: 600; color: var(--navy); }
+    .lt-row { display: flex; align-items: center; gap: 10px; }
+    .lt-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--teal); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; flex: none; }
+    .lt-chip { background: var(--smoke); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; font-size: 12px; }
+  </style>
 </head>
 
 <body>
@@ -479,7 +527,7 @@
           <path stroke-linecap="round" stroke-linejoin="round"
             d="M9 3h6m-6 0v5.586a1 1 0 01-.293.707L4.293 13.707A1 1 0 004 14.414V19a2 2 0 002 2h12a2 2 0 002-2v-4.586a1 1 0 00-.293-.707l-4.414-4.414A1 1 0 0115 8.586V3" />
         </svg>
-        Home
+        Dashboard
       </div>
       <div class="nav-item" id="sidebar-tab-pending" onclick="showLabSection('pending')">
         <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -517,7 +565,7 @@
           <path stroke-linecap="round" stroke-linejoin="round"
             d="M9 3h6m-6 0v5.586a1 1 0 01-.293.707L4.293 13.707A1 1 0 004 14.414V19a2 2 0 002 2h12a2 2 0 002-2v-4.586a1 1 0 00-.293-.707l-4.414-4.414A1 1 0 0115 8.586V3" />
         </svg>
-        Home
+        Dashboard
       </button>
       <button class="bottom-nav-item" id="tab-btn-admitted" onclick="showLabSection('admitted')">
         <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -551,8 +599,10 @@
       <!-- Attendance: mobile tab (3rd bottom-nav tab) / always-visible block on desktop -->
       <div class="mobile-section" id="section-attendance">
         <div id="staff-attendance"></div>
+      </div>
 
-      <!-- Home tab -->
+      <!-- Dashboard -->
+      <div class="lab-board">
       <div class="mobile-section active" id="section-queue">
         <div class="card" id="lab-queue-card">
           <div class="card-header" style="flex-wrap:wrap;gap:10px">
@@ -594,6 +644,7 @@
       </div>
 
       <!-- Pending tab -->
+      </div><!-- /lab-board -->
       <div class="mobile-section" id="section-pending">
         <div class="card">
           <div class="card-header">
@@ -791,7 +842,6 @@
         <h2 style="margin:0">Confirm Patient Identity</h2>
         <button class="modal-close" onclick="closeIdentityConfirmModal()">×</button>
       </div>
-      <p style="font-size:13px;color:var(--slate);margin-bottom:10px">Confirm against at least two identifiers before drawing the sample.</p>
       <div id="identity-confirm-body" style="background:var(--smoke-mid);border-radius:8px;padding:12px;margin-bottom:14px;font-size:14px"></div>
       <div id="identity-fasting-question" style="display:none;margin-bottom:14px">
         <label class="form-label">Was the patient fasting?</label>
@@ -800,7 +850,7 @@
           <button class="btn btn-outline btn-sm" id="fasting-no-btn" style="flex:1" onclick="setFastingAnswer(false)">No</button>
         </div>
       </div>
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
+      <div id="identity-iv-row" style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
         <input type="checkbox" id="identity-iv-line" style="width:auto" />
         <label class="form-label" for="identity-iv-line" style="margin:0">Drawn from IV-line arm</label>
       </div>
@@ -820,7 +870,7 @@
       <div id="results-confirm-body" style="overflow-y:auto;flex:1;padding-right:4px"></div>
       <div style="display:flex;gap:12px;padding-top:12px;border-top:1px solid var(--border)">
         <button class="btn btn-outline" style="flex:1;background:#fff" onclick="editBulkResults()">Edit</button>
-        <button class="btn" style="flex:1;background:var(--success);color:#fff" id="btn-generate-report-confirm" onclick="confirmGenerateReport()">Save Results</button>
+        <button class="btn btn-primary" style="flex:1" id="btn-generate-report-confirm" onclick="confirmGenerateReport()">Save Results</button>
       </div>
     </div>
   </div>
@@ -845,7 +895,7 @@
   <script src="../config.js"></script>
   <script src="../js/api.js"></script>
   <script src="../js/staff-attendance.js"></script>
-  <script src="../js/tier-catalog.js"></script>        <div class="card att-card" id="lab-attendance-card">
+  <script src="../js/tier-catalog.js"></script>
   <script src="../js/upgrade-gate.js"></script>
   <script src="../js/chat-widget.js"></script>
   <script src="../js/suggestion-widget.js"></script>
@@ -1015,22 +1065,20 @@
       document.getElementById('patient-reports-modal-sub').textContent =
         r.patient_uid ? `UID ${r.patient_uid}` : '';
       document.getElementById('patient-reports-list').innerHTML = r.visits.map((v, vIdx) => `
-        <div class="lr-item">
-          <div class="lr-item-body">
-            <div class="lr-item-date">${v.completed_at ? formatDateTime(v.completed_at) : 'Date unknown'}${v.token_number ? ' · Token #' + sanitize(v.token_number) : ''}</div>
-            <div class="lr-item-tests">
-              ${v.order_ids.map((oid, i) => `
-                <div class="lr-test-row">
-                  <span class="lr-test-row-name">${sanitize(v.test_names[i] || '')}</span>
-                  <a href="#" onclick="openEditReportModal(${oid}, ${jsArg(v.test_names[i] || '')});return false;">Edit</a>
-                </div>
-              `).join('')}
+        <section class="lrx-visit">
+          <header class="lrx-head">
+            <div>
+              <div class="lrx-date">${v.completed_at ? formatDateTime(v.completed_at) : 'Date unknown'}</div>
+              <div class="lrx-sub">${v.token_number ? 'Token #' + sanitize(v.token_number) + ' · ' : ''}${v.order_ids.length} test${v.order_ids.length > 1 ? 's' : ''}</div>
             </div>
-          </div>
-          <div class="lr-item-actions">
-            <button class="btn btn-outline btn-sm" onclick="downloadReport([${v.order_ids.join(',')}])">Download</button>
-          </div>
-        </div>
+            <button class="btn btn-primary btn-sm" onclick="downloadReport([${v.order_ids.join(',')}])">Export</button>
+          </header>
+          ${v.order_ids.map((oid, i) => `
+            <div class="lrx-row">
+              <span>${sanitize(v.test_names[i] || '')}</span>
+              <button type="button" class="btn btn-outline btn-sm" onclick="openEditReportModal(${oid}, ${jsArg(v.test_names[i] || '')})">Edit</button>
+            </div>`).join('')}
+        </section>
       `).join('');
       document.getElementById('modal-patient-reports').classList.add('open');
     }
@@ -1251,18 +1299,19 @@
           : '';
         const cardBorder = (g.topPriority === 0 || g.tests.some(t => t.sample_overdue)) ? 'border-left:4px solid var(--danger)' : g.topPriority === 1 ? 'border-left:4px solid #f59e0b' : '';
         return `
-        <div class="lq-card" style="${cardBorder}" onclick="openPatientTestsModal(${jsArg(g.key)})">
-          <div class="lq-card-head">
-            <div class="lq-top">
-              ${priorityBadge}
-              ${overdueBadge}
-              ${sampleOverdueBadge}
-              <strong class="lq-name">${sanitize(g.patient_name)}</strong>
-              ${g.is_admission ? `<div class="lq-sub">${g.tests.length} test${g.tests.length > 1 ? 's' : ''}</div>` : ''}
+        <div class="lt-card" style="${cardBorder}" onclick="openPatientTestsModal(${jsArg(g.key)})">
+          <div class="lt-row">
+            <span class="lt-avatar">${sanitize(g.patient_name.charAt(0).toUpperCase())}</span>
+            <div style="flex:1;min-width:0">
+              <strong>${sanitize(g.patient_name)}</strong>
               ${locationLine}
             </div>
+            ${summaryBadge}
           </div>
-          ${summaryBadge}
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">
+            ${priorityBadge}${overdueBadge}${sampleOverdueBadge}
+            ${g.tests.map(t => `<span class="lt-chip">${sanitize(t.test_name)}</span>`).join('')}
+          </div>
         </div>
       `;
       }).join('');
@@ -1307,7 +1356,7 @@
       el.innerHTML = group.tests.map(o => {
         const detail = o.test_id != null ? testDetailCache[o.test_id] : null;
         const subtestsLine = (detail && detail.is_panel && detail.parameters.length)
-          ? `<div style="font-size:12px;color:var(--slate);margin-top:2px">${detail.parameters.map(p => sanitize(p.name)).join(', ')}</div>`
+          ? `<div class="lp-chips">${detail.parameters.map(p => `<span class="lt-chip">${sanitize(p.name)}</span>`).join('')}</div>`
           : '';
         let actionHtml;
         if (o.status === 'paid' && o._deferred) {
@@ -1343,19 +1392,15 @@
           : `<div style="font-size:11px;margin-top:2px"><a href="javascript:void(0)" onclick="openTatTraceModal(${o.id})" style="color:var(--teal)">Timeline</a></div>`;
         return `
         <div class="lp-item">
-          <div style="font-size:13px">
+          <div class="lp-head">
             <strong>${testPriorityBadge}${sanitize(o.test_name)}</strong>
-            ${subtestsLine}
-            ${indicationLine}
-            ${fastingLine}
-            ${tubeLine}
-            <div class="lp-mlc-status-row">
-              <div class="lp-mlc-status-links">${mlcLine}${accessionLine}</div>
-              <span class="badge ${sanitize(STATUS_BADGE[o.status] || 'badge-grey')}" id="lp-status-${o.id}">${sanitize(STATUS_LABEL[o.status] || o.status)}</span>
-            </div>
+            <span class="badge ${sanitize(STATUS_BADGE[o.status] || 'badge-grey')}" id="lp-status-${o.id}">${sanitize(STATUS_LABEL[o.status] || o.status)}</span>
           </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
-            ${actionHtml}
+          ${subtestsLine}
+          <div>${tubeLine}${fastingLine}${indicationLine}</div>
+          <div class="lp-foot">
+            <div class="lp-links">${mlcLine}${accessionLine}</div>
+            <div class="lp-actions">${actionHtml}</div>
           </div>
         </div>
       `;
@@ -1389,7 +1434,7 @@
         btn.onclick = () => { if (!isLabPresent()) { toast('Mark yourself Present first.', 'info'); return; } openBulkResultsModal(); };
       } else if (releasedTests.length) {
         btn.style.display = '';
-        btn.textContent = 'Download Report';
+        btn.textContent = 'Export Report';
         btn.onclick = () => downloadReport(releasedTests.map(t => t.id));
       } else {
         btn.style.display = 'none';
@@ -1596,6 +1641,7 @@
       document.getElementById('fasting-no-btn').classList.remove('btn-primary');
       document.getElementById('identity-confirm-btn').disabled = needsFasting;
       document.getElementById('identity-iv-line').checked = false;
+      document.getElementById('identity-iv-row').style.display = group.is_admission ? 'flex' : 'none';
 
       document.getElementById('modal-confirm-identity').classList.add('open');
     }
@@ -1820,7 +1866,7 @@
           for (const p of test.params) {
             const val = document.getElementById(`bulk-val-${test.orderId}-${p.id}`).value.trim();
             if (val === '-') { anyMarked = true; continue; } // "Not tested": left out of the report
-            if (!val) continue; // not ready: skipped, doesn't block anything
+            if (!val) { errEl.textContent = `${test.testName}: enter ${p.name} or tick Not tested.`; return null; }
             if (p.unit && !NUM_RE.test(val)) { errEl.textContent = `${test.testName} — ${p.name} must be a number.`; return null; }
             results[p.name] = val;
             anyFilled = true;
@@ -1835,20 +1881,22 @@
           }
           for (const p of test.params) {
             const val = document.getElementById(`bulk-val-${test.orderId}-${p.id}`).value.trim();
-            review.push({ test: test.testName, param: p.name, value: (val && val !== '-') ? val : null, unit: p.unit });
+            review.push({ test: test.testName, param: p.name, value: (val && val !== '-') ? val : null, unit: p.unit, range: p.range,
+              flag: document.getElementById(`bulk-val-${test.orderId}-${p.id}`).nextElementSibling.textContent });
           }
           const _panelNote = (document.getElementById(`bulk-notes-${test.orderId}`) || {}).value;
           if (_panelNote && _panelNote.trim()) results.notes = _panelNote.trim();
           payloads.push({ orderId: test.orderId, results, idsp: test.notifiable ? !!(document.getElementById(`bulk-idsp-${test.orderId}`) || {}).checked : undefined });
         } else {
           const val = document.getElementById(`bulk-val-${test.orderId}-single`).value.trim();
-          if (!val) { skipped.push(test.testName); continue; }  // not ready yet — comes back next time
+          if (!val) { errEl.textContent = `Enter the result for ${test.testName}.`; return null; }
           if (test.unit && !NUM_RE.test(val)) { errEl.textContent = `${test.testName} must be a number.`; return null; }
           const _singleResults = { value: val };
           const _singleNote = (document.getElementById(`bulk-notes-${test.orderId}`) || {}).value;
           if (_singleNote && _singleNote.trim()) _singleResults.notes = _singleNote.trim();
           payloads.push({ orderId: test.orderId, results: _singleResults, idsp: test.notifiable ? !!(document.getElementById(`bulk-idsp-${test.orderId}`) || {}).checked : undefined });
-          review.push({ test: test.testName, param: null, value: val, unit: test.unit });
+          review.push({ test: test.testName, param: null, value: val, unit: test.unit, range: test.range,
+            flag: document.getElementById(`bulk-val-${test.orderId}-single`).nextElementSibling.textContent });
         }
       }
       if (!payloads.length) { errEl.textContent = "Enter at least one test's result before saving."; return null; }
@@ -1862,12 +1910,23 @@
       const skippedNote = validated.skipped.length
         ? `<p style="color:var(--slate);font-size:13px;margin-bottom:10px">Not saving yet — still pending: <strong>${validated.skipped.map(sanitize).join(', ')}</strong>. These stay in the queue for later.</p>`
         : '';
-      document.getElementById('results-confirm-body').innerHTML = skippedNote + bulkResultsDraft.review.map(r => `
-        <div class="bulk-param-row">
-          <div class="bulk-param-meta"><strong>${sanitize(r.test)}${r.param ? ' — ' + sanitize(r.param) : ''}</strong></div>
-          <div>${r.value !== null ? sanitize(r.value) + (r.unit ? ' ' + sanitize(r.unit) : '') : '<span style="color:var(--slate-light)">- (not tested)</span>'}</div>
-        </div>
-      `).join('');
+      const color = f => f === 'Normal' ? '#15803d' : /LOW|HIGH/.test(f) ? '#b91c1c' : 'inherit';
+      const byTest = {};
+      validated.review.forEach(r => (byTest[r.test] = byTest[r.test] || []).push(r));
+      document.getElementById('results-confirm-body').innerHTML = skippedNote + Object.entries(byTest).map(([name, rows]) => `
+        <h3 style="margin:16px 0 8px">${sanitize(name)}</h3>
+        <div style="overflow-x:auto">
+          <table class="rc-table">
+            <thead><tr><th>Parameter</th><th>Result</th><th>Unit</th><th>Reference</th><th>Status</th></tr></thead>
+            <tbody>${rows.map(r => `<tr>
+              <td>${sanitize(r.param || 'Result')}</td>
+              <td style="font-weight:700;color:${color(r.flag)}">${r.value !== null ? sanitize(r.value) : 'Not tested'}</td>
+              <td>${sanitize(r.unit || '—')}</td>
+              <td>${sanitize(r.range || '—')}</td>
+              <td style="font-weight:700;color:${color(r.flag)}">${r.value !== null ? sanitize(r.flag || '—') : '—'}</td>
+            </tr>`).join('')}</tbody>
+          </table>
+        </div>`).join('');
       document.getElementById('modal-bulk-results').classList.remove('open');
       document.getElementById('modal-results-confirm').classList.add('open');
     }
@@ -1898,7 +1957,8 @@
         toast('Results saved and released.', 'success');
         document.getElementById('modal-results-confirm').classList.remove('open');
         closeBulkResultsModal();
-        refreshOpenPatientModal();
+        closePatientTestsModal();
+        showLabSection('queue');
         bulkResultsDraft = null;
       } catch (e) {
         toast(e.message, 'error');

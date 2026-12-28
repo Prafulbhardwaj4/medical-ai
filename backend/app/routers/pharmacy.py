@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from datetime import datetime
 from typing import Optional
 from app.database import get_db
+from app.utils.note_fields import active, stopped_names
 from app.models.doctor import Doctor
 from app.utils.plan_gate import require_feature
 from app.models.patient import Patient
@@ -570,7 +571,8 @@ def get_pharmacy_prescription(
         "patient_gender": patient.gender,
         "doctor_name": f"{doctor.title} {doctor.name}" if doctor else "—",
         "confirmed_at": consultation.created_at.isoformat(),
-        "medicines": medicines,
+        "medicines": active(medicines),
+        "stop_medicines": stopped_names(medicines),
         "medicine_orders": [serialize_medicine_order(m, db) for m in medicine_orders],
         "is_dispensed": consultation.is_dispensed,
         "dispensed_at": consultation.dispensed_at.isoformat() if consultation.dispensed_at else None,

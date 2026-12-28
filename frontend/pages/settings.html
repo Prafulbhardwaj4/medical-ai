@@ -6,30 +6,44 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ScribeKare — Settings</title>
   <link rel="stylesheet" href="../css/style.css" />
-  <script src="../js/api.js"></script>
+  <link rel="stylesheet" href="../css/legal.css" />
   <style>
-    .settings-wrap { max-width: 560px; margin: 0 auto; padding: 40px 20px; }
-    .settings-back { background: none; border: none; color: var(--teal); font-size: 14px; cursor: pointer; padding: 0; margin-bottom: 18px; }
-    .settings-title { margin: 0 0 20px; color: var(--navy); }
-    .settings-option { display: flex; align-items: center; justify-content: space-between; width: 100%; text-align: left;
-      padding: 16px 18px; margin-bottom: 12px; background: var(--white); border: 1.5px solid var(--border);
-      border-radius: var(--radius-lg); cursor: pointer; font-size: 15px; font-weight: 600; color: var(--navy); }
-    .settings-option:hover { border-color: var(--teal); }
-    .settings-option small { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 400; color: var(--slate); }
+    .settings-wrap { padding-top: 24px; padding-bottom: 48px; }
+    .settings-back { background: none; border: none; color: var(--teal); font-size: 14px; cursor: pointer; padding: 0; margin-bottom: 14px; }
+    .settings-title { margin: 0 0 18px; color: var(--navy); }
   </style>
 </head>
 
-<body>
-  <main class="settings-wrap">
+<body class="lg-page">
+  <main class="lg-wrap settings-wrap">
     <button type="button" class="settings-back" onclick="history.length > 1 ? history.back() : (window.location.href = 'login.html')">&larr; Back</button>
     <h1 class="settings-title">Settings</h1>
-    <button type="button" class="settings-option" onclick="Legal.open('privacy')">
-      <span>Privacy Policy<small>How information is used and protected</small></span><span aria-hidden="true">&rsaquo;</span>
-    </button>
-    <button type="button" class="settings-option" onclick="Legal.open('terms')">
-      <span>Terms of Service<small>The terms for using ScribeKare</small></span><span aria-hidden="true">&rsaquo;</span>
-    </button>
+    <div class="lg-pagetabs" role="tablist" aria-label="Document">
+      <button type="button" class="lg-ptab" role="tab" data-doc="terms" aria-selected="true"><strong>Terms of Service</strong><span>The terms for using ScribeKare</span></button>
+      <button type="button" class="lg-ptab" role="tab" data-doc="privacy" aria-selected="false"><strong>Privacy Policy</strong><span>How information is used and protected</span></button>
+    </div>
+    <div id="doc-terms"></div>
+    <div id="doc-privacy" hidden></div>
   </main>
+
+  <script src="../js/brand.js"></script>
+  <script src="../js/legal-content.js"></script>
+  <script src="../js/legal.js"></script>
+  <script>
+    (function () {
+      // Patients see only the patient version, staff only the hospital version
+      var aud = new URLSearchParams(location.search).get("for") === "patient" ? "patients" : "hospitals";
+      var mounted = {};
+      var tabs = document.querySelectorAll("[data-doc]");
+      function show(key) {
+        tabs.forEach(function (t) { t.setAttribute("aria-selected", t.dataset.doc === key ? "true" : "false"); });
+        ["terms", "privacy"].forEach(function (k) { document.getElementById("doc-" + k).hidden = k !== key; });
+        if (!mounted[key]) { mounted[key] = true; Legal.mountPage(document.getElementById("doc-" + key), key, aud); }
+      }
+      tabs.forEach(function (t) { t.addEventListener("click", function () { show(t.dataset.doc); }); });
+      show("terms");
+    })();
+  </script>
 </body>
 
 </html>

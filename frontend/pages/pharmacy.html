@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-IN">
 
 <head>
   <meta charset="UTF-8" />
@@ -59,6 +59,32 @@
       #pharmacy-admission-view.mobile-section:not(.d-active) {
         display: none !important;
       }
+    }
+  </style>
+  <style>
+    [data-plan-hidden] { display: none !important; }
+    .ph-card { border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 10px; cursor: pointer; background: var(--white); display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .ph-card:hover { border-color: var(--teal); }
+    @media (min-width: 901px) {
+      .ph-board:has(> #pharm-admission-card-desktop[data-plan-hidden]) #pharmacy-queue-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; align-content: start; }
+      .ph-board:has(> #pharm-admission-card-desktop[data-plan-hidden]) #pharmacy-queue-list > .ph-card { margin: 0; align-self: start; }
+      .ph-board:has(> #pharm-admission-card-desktop[data-plan-hidden]) #pharmacy-queue-list > p { grid-column: 1 / -1; }
+    }
+    .ph-av { width: 40px; height: 40px; border-radius: 50%; background: var(--teal); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; flex: none; }
+    .ph-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .ph-chip { background: var(--smoke); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; font-size: 12px; color: var(--navy); }
+    #rx-medicines, #adm-med-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: 14px; align-content: start; }
+    #rx-medicines > button, #rx-medicines > p { grid-column: 1 / -1; }
+    .rx-card { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 12px; padding: 14px; font-size: 14px; }
+    .rx-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border-top: 1px solid var(--border); padding-top: 10px; margin-top: auto; }
+    .rx-card .ph-chips { margin-bottom: 10px; }
+    #pharm-patients-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; }
+    #pharm-patients-list .ph-card { cursor: default; margin: 0; flex-wrap: wrap; }
+    @media (min-width: 901px) {
+      .ph-board { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+      .ph-board > .card { display: flex; flex-direction: column; height: calc(100vh - 220px); min-height: 440px; margin: 0 !important; }
+      #pharmacy-queue-list, #home-admission-pharm-queue { flex: 1; min-height: 0; overflow-y: auto; }
+      .ph-board:has(> #pharm-admission-card-desktop[data-plan-hidden]) { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -242,8 +268,10 @@
     <main class="main-content">
       <div class="mobile-section" id="section-attendance">
         <div id="staff-attendance"></div>
+      </div>
 
       <div id="pharmacy-home-view" class="mobile-section active">
+        <div class="ph-board">
         <div class="card" id="pharm-queue-card">
           <div class="card-header"
             style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
@@ -282,9 +310,11 @@
             <p style="color:var(--slate)">Loading…</p>
           </div>
         </div>
+        </div><!-- /ph-board -->
       </div>
 
       <div id="pharmacy-admission-view" class="mobile-section">
+        <!-- admitted list on phones -->
         <div class="card" id="pharm-admission-card-mobile">
           <div class="card-header">
             <h2 style="margin:0">Admitted Patients</h2>
@@ -724,7 +754,7 @@
 
   <!-- Admitted-Patient Medicines Modal -->
   <div class="modal-overlay" id="modal-admission-meds">
-    <div class="modal" style="max-width:520px">
+    <div class="modal" style="width:96vw;max-width:940px;max-height:92vh;overflow-y:auto">
       <div class="modal-header">
         <h2 id="adm-med-patient">Medicines</h2>
         <button class="modal-close" onclick="closeAdmissionMedModal()">×</button>
@@ -755,7 +785,7 @@
 
   <!-- Prescription Detail Modal -->
   <div class="modal-overlay" id="modal-prescription">
-    <div class="modal" style="max-width:600px">
+    <div class="modal" style="width:96vw;max-width:940px;max-height:92vh;overflow-y:auto">
       <div class="modal-header">
         <h2>Prescription — <span id="rx-token"></span></h2>
         <button class="modal-close" onclick="closePrescriptionModal()">×</button>
@@ -862,6 +892,7 @@
   <div id="toast"></div>
   <script src="../config.js"></script>
   <script src="../js/api.js"></script>
+  <script src="../js/bill-preview.js"></script>
   <script src="../js/staff-attendance.js"></script>
   <script src="../js/tier-catalog.js"></script>
   <script src="../js/upgrade-gate.js"></script>
@@ -921,7 +952,9 @@
                 <div>
                   ${d.doctor_name ? `<span style="font-size:12.5px;font-weight:600;color:var(--slate)">${sanitize(d.doctor_name)}</span>` : ''}
                 </div>
-                <button class="btn btn-primary btn-sm" onclick="confirmGenerateBill(${d.checkin_id}, this)" ${d.needs_regenerate ? '' : 'disabled title="Nothing new to bill since it was generated"'}>🧾 Generate Bill</button>
+                <button class="btn btn-primary btn-sm" onclick="doGenerateBill(${d.checkin_id}, this)" ${d.needs_regenerate ? '' : 'disabled title="Nothing new to bill since it was generated"'}>🧾 Generate Bill</button>
+                <button class="btn btn-outline btn-sm" onclick="viewBill(${d.checkin_id})">👁 Preview</button>
+                <button class="btn btn-outline btn-sm" onclick="printBills(${d.checkin_id})">🖨️ Print</button>
               </div>
               <div id="bills-confirm-${d.checkin_id}" style="display:none;margin-top:8px;padding:10px;background:#fef9c3;border-radius:var(--radius);font-size:13px">
                 Generate this bill now? <button class="btn btn-primary btn-sm" onclick="doGenerateBill(${d.checkin_id}, this)">Yes, generate</button>
@@ -956,7 +989,6 @@
       try {
         const invoice = await api("POST", `/billing/checkins/${checkinId}/finalize-invoice`, {});
         toast(`Bill generated — Rs.${invoice.grand_total}`, 'success');
-        downloadFile(`/billing/invoices/${invoice.id}/pdf`, `invoice_${invoice.id}.pdf`);
         openBillsModal();
       } catch (e) {
         toast(e.message, 'error');
@@ -1069,6 +1101,15 @@
     }
 
     let queueData = [];
+
+    async function loadQueue() {
+      try {
+        queueData = await api("GET", "/pharmacy/queue");
+        renderQueue();
+      } catch (e) {
+        document.getElementById('pharmacy-queue-list').innerHTML = `<p style="color:var(--danger)">${sanitize(e.message)}</p>`;
+      }
+    }
     let currentRxToken = null;
     let currentRxHash = null;
 
@@ -1142,15 +1183,17 @@
             ? `${PRESCRIBER_ROLE_LABEL[first.prescriber_role] || ''} ${first.prescriber_name}`.trim()
             : null;
           return `
-            <div class="item-card" style="cursor:pointer" onclick="openAdmissionMedModal(${first.admission_id})">
-              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
-                <div>
+            <div class="ph-card" style="display:block" onclick="openAdmissionMedModal(${first.admission_id})">
+              <div style="display:flex;align-items:center;gap:10px">
+                <span class="ph-av">${sanitize(first.patient_name.charAt(0).toUpperCase())}</span>
+                <div style="flex:1;min-width:0">
                   <strong>${sanitize(first.patient_name)}</strong>
                   <div style="font-size:12.5px;color:var(--slate)">${sanitize(first.ward)}, Bed ${sanitize(first.bed_number)}</div>
                   ${orderer ? `<div style="font-size:12.5px;color:var(--slate-light)">Ordered by ${sanitize(orderer)}</div>` : ''}
                 </div>
                 <span class="badge ${pendingCount ? 'badge-amber' : 'badge-green'}">${pendingCount ? pendingCount + ' to send' : 'All sent'}</span>
               </div>
+              <div class="ph-chips">${items.map(i => `<span class="ph-chip">${sanitize(i.medicine_name)}</span>`).join('')}</div>
             </div>
           `;
         }).join('');
@@ -1182,12 +1225,10 @@
                  <button class="btn btn-primary btn-sm" onclick="dispenseAdmissionMed(${i.id})">Mark Sent</button>
                </div>`;
         return `
-          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);gap:10px">
-            <div>
-              <strong>${sanitize(i.medicine_name)}</strong>
-              <div style="font-size:12.5px;color:var(--slate)">${i.quantity ?? 1} strip(s) · Ordered by ${sanitize(orderer)}</div>
-            </div>
-            ${actionHtml}
+          <div class="rx-card">
+            <strong>${sanitize(i.medicine_name)}</strong>
+            <div class="ph-chips"><span class="ph-chip">${i.quantity ?? 1} strip(s)</span><span class="ph-chip">Ordered by ${sanitize(orderer)}</span></div>
+            <div class="rx-foot" style="justify-content:flex-end">${actionHtml}</div>
           </div>
         `;
       }).join('');
@@ -1327,13 +1368,12 @@
       }
 
       el.innerHTML = items.map(i => `
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--border);gap:10px;flex-wrap:wrap;cursor:pointer"
-          onclick="openPrescription(${jsArg(i.token_number)})">
-          <div style="flex:1;min-width:200px">
-            <span class="badge badge-navy">${sanitize(i.token_number)}</span>
-            <strong style="margin-left:8px">${sanitize(i.patient_name)}</strong>
+        <div class="ph-card" onclick="openPrescription(${jsArg(i.token_number)})">
+          <span class="ph-av">${sanitize(i.patient_name.charAt(0).toUpperCase())}</span>
+          <div style="flex:1;min-width:0">
+            <strong>${sanitize(i.patient_name)}</strong>
+            <div style="font-size:12px;color:var(--slate);margin-top:4px">Token #${sanitize(i.token_number)} · ${timeSince(i.confirmed_at)}</div>
           </div>
-          <div style="font-size:12px;color:var(--slate);min-width:120px">${timeSince(i.confirmed_at)}</div>
           <div>${i.is_dispensed
           ? '<span class="badge badge-green">Dispensed</span>'
           : '<span class="badge badge-amber">Pending</span>'}</div>
@@ -1426,16 +1466,13 @@
         const queueEntry = p.checked_in_today && p.last_token ? queueByToken.get(p.last_token) : null;
         const inQueue = !!queueEntry && !queueEntry.is_dispensed;
         return `
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--border);gap:10px;flex-wrap:wrap">
+        <div class="ph-card">
           <div>
             <strong>${sanitize(p.name)}</strong> <span class="badge badge-navy">${sanitize(p.patient_uid)}</span>
-            <div style="font-size:12px;color:var(--slate)">${sanitize(p.phone)} · ${p.age}y / ${sanitize(p.gender || '')}</div>
+            <div style="font-size:12px;color:var(--slate)">${sanitize(formatPhone(p.phone))} · ${p.age}y / ${sanitize(p.gender || '')}</div>
           </div>
           <div style="display:flex;gap:8px">
-            <button class="btn btn-outline btn-sm" onclick="openDocumentsModal(${p.id}, ${jsArg(p.name)})">📄 Docs</button>
-            ${inQueue
-            ? `<button class="btn btn-primary btn-sm" onclick="openPrescription(${jsArg(p.last_token)})">💊 Medicine</button>`
-            : `<button class="btn btn-outline btn-sm" disabled title="No active order in today's queue">💊 No Active Order</button>`}
+            <button class="btn btn-outline btn-sm" onclick="openDocumentsModal(${p.id}, ${jsArg(p.name)})">📄 Prescriptions &amp; Bills</button>
           </div>
         </div>
       `;
@@ -1498,18 +1535,18 @@
         const packNote = (m.pack_size_rule && m.status === 'advised')
           ? `<div style="color:var(--slate-light);font-size:12px;margin-top:2px">Sold in whole packs of ${m.pack_size_rule}</div>` : '';
         const outOfStockNote = outOfStock
-          ? `<div style="color:var(--danger);font-weight:600;font-size:12px;margin-top:2px">Out of stock — substitute or mark advised outside</div>` : '';
+          ? `<div style="color:var(--danger);font-weight:600;font-size:12px;margin-top:2px">Out of stock: substitute it, or untick it if the patient buys outside</div>` : '';
         const partialStockNote = partialStock
           ? `<div style="color:var(--danger);font-size:12px;margin-top:2px">Only ${m.stock_quantity} left</div>` : '';
         return `
-        <div style="padding:10px 0;border-bottom:1px solid var(--border);font-size:14px;${m.included ? '' : 'opacity:0.45'}">
+        <div class="rx-card" style="${m.included ? '' : 'opacity:0.45'}">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
             <label style="display:flex;align-items:flex-start;gap:8px;cursor:${checkboxLocked ? 'default' : 'pointer'};flex:1">
               <input type="checkbox" ${m.included ? 'checked' : ''} ${checkboxLocked ? 'disabled' : ''}
                 onchange="toggleMedicineInclude(${m.id})" style="width:16px;height:16px;margin-top:2px" />
               <span>
                 <strong>${sanitize(m.medicine_name)}</strong>${m.brand_name ? ` (${sanitize(m.brand_name)})` : ''}
-                <div style="color:var(--slate);font-size:12px">${sanitize(m.dosage || '')} — ${sanitize(m.frequency || '')}${m.duration ? ' × ' + sanitize(m.duration) : ''}</div>
+                <div class="ph-chips">${[m.dosage, m.frequency, m.duration].filter(Boolean).map(x => `<span class="ph-chip">${sanitize(x)}</span>`).join('')}</div>
                 ${partialStockNote}
                 ${outOfStockNote}
                 ${ceilingNote}
@@ -1519,7 +1556,7 @@
             </label>
             <span class="badge ${m.status === 'dispensed' ? 'badge-green' : m.status === 'paid' ? 'badge-navy' : m.status === 'unavailable' ? 'badge-grey' : 'badge-amber'}" style="flex-shrink:0">${m.status === 'unavailable' ? 'advised outside' : m.status}</span>
           </div>
-          <div style="display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap;padding-left:24px">
+          <div class="rx-foot">
             ${m.catalog_medicine_id
             ? `<span style="font-size:13px;color:var(--slate)">Rs.${Number(m.unit_price).toFixed(2)}/unit</span>`
             : `<button class="btn btn-outline btn-sm" ${locked ? 'disabled' : ''} onclick="openLinkCatalogModal(${m.id})">Link to Catalog for Price</button>`}
@@ -1531,7 +1568,6 @@
             </label>
             ${m.line_total != null ? `<span style="font-size:13px;font-weight:600">= Rs.${Number(m.line_total).toFixed(2)}</span>` : ''}
             ${!locked ? `<button class="btn btn-outline btn-sm" onclick="openAddMedicineModal(${m.id})">Add Substitute</button>` : ''}
-            ${m.status === 'advised' ? `<button class="btn btn-outline btn-sm" onclick="markMedicineAdvisedOutside(${m.id})">Advised Outside</button>` : ''}
             ${m.schedule === 'x' && !locked ? `<button class="btn btn-outline btn-sm" style="border-color:#b91c1c;color:#b91c1c" onclick="authorizeScheduleXRepeat(${m.id})">${m.repeat_authorized ? '✓ Repeat Authorized' : 'Authorize Repeat (Sch. X)'}</button>` : ''}
             ${(m.shortfall_quantity || 0) > 0 && (m.status === 'paid' || m.status === 'dispensed') ? `<button class="btn btn-outline btn-sm" onclick="billShortfall(${m.id})">Bill remaining ${m.shortfall_quantity}</button>` : ''}
             ${m.status === 'paid' ? `<button class="btn btn-outline btn-sm" onclick="openReturnModal(${m.id}, ${jsArg(m.medicine_name)}, ${m.billed_quantity || 0}, true)">Refund (not collected)</button>` : ''}
@@ -2084,8 +2120,8 @@
 
     let currentRegisterSchedule = 'h1';
     function openRegisterModal() {
-      const today = new Date().toISOString().slice(0, 10);
-      const monthAgo = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+      const today = istDateStr();
+      const monthAgo = istDateStr(new Date(Date.now() - 30 * 86400000));
       document.getElementById('register-start-date').value = monthAgo;
       document.getElementById('register-end-date').value = today;
       switchRegisterTab('h1');
@@ -2628,7 +2664,7 @@
         el.innerHTML = '<p style="color:var(--slate-light);padding:12px 0">No stock batches recorded yet.</p>';
         return;
       }
-      const today = new Date().toISOString().slice(0, 10);
+      const today = istDateStr();
       el.innerHTML = batches.map(b => {
         let badge = '';
         if (b.expiry_date) {

@@ -153,6 +153,7 @@ def create_hospital(db: Session, actor, d: dict):
     if is_trial:
         h.is_trial = True
         h.trial_started_at = now
+        h.trial_credits = d.get("trial_credits")
         h.trial_ends_at = now + timedelta(days=plan.trial_days or 7)
     else:
         h.plan_start_date, h.plan_end_date, h.plan_year_number = start, start + relativedelta(years=1), 1
@@ -265,7 +266,7 @@ def extend(db: Session, actor, h: Hospital, d: dict) -> Hospital:
         bad("Give a reason for the extension.")
     old = current
     if h.is_trial:
-        h.trial_ends_at = new_end
+        bad("A free trial lasts 7 days and can't be extended. Start a paid plan instead.")
     else:
         h.plan_end_date = new_end
         h.plan_end_notice_sent_at = None

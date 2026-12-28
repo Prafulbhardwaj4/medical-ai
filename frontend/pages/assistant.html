@@ -567,7 +567,7 @@
         document.getElementById('up-next-content').style.display = 'block';
         document.getElementById('up-next-name').textContent = nextPatient.patient_name;
         document.getElementById('up-next-uid').textContent = nextPatient.patient_uid || '';
-        document.getElementById('up-next-phone').textContent = nextPatient.phone || '';
+        document.getElementById('up-next-phone').textContent = formatPhone(nextPatient.phone);
         document.getElementById('up-next-vitals').innerHTML = vitalsCellHtml(nextPatient);
         document.getElementById('up-next-type').textContent = nextPatient.source === 'online' ? '' : 'Walk-in';
         document.getElementById('up-next-btn').dataset.checkinId = nextPatient.checkin_id;

@@ -1646,7 +1646,7 @@
       el.innerHTML = referrals.map(r => `
         <div class="select-row-card" style="padding:12px 14px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;cursor:pointer" onclick='selectAdmitPatient(${r.patient_id}, ${jsArg(r.patient_name)}, ${r.referral_id}, ${r.referred_by}, ${jsArg(r.reason || '')})'>
           <div style="font-weight:600">${sanitize(r.patient_name)}</div>
-          <div style="font-size:12px;color:var(--slate-light)">${sanitize(r.patient_uid || '')} · ${sanitize(r.phone || '')}</div>
+          <div style="font-size:12px;color:var(--slate-light)">${sanitize(r.patient_uid || '')} · ${sanitize(formatPhone(r.phone))}</div>
           <div style="font-size:12px;color:var(--teal);margin-top:4px">Sent by ${sanitize(r.referred_by_name)}${r.reason ? ' — ' + sanitize(r.reason) : ''}</div>
         </div>`).join('');
     }
@@ -1671,8 +1671,7 @@
       document.getElementById("admit-step-details").style.display = "block";
       document.getElementById("admit-diagnosis").value = "";
       document.getElementById("admit-type").value = "planned";
-      const now = new Date(Date.now() - new Date().getTimezoneOffset() * 60000);
-      document.getElementById("admit-datetime").value = now.toISOString().slice(0, 16);
+      document.getElementById("admit-datetime").value = istDateTimeStr();
       if (referralReason) {
         document.getElementById("admit-diagnosis").value = referralReason;
       } else {
@@ -1720,7 +1719,7 @@
           diagnosis: diagnosis, admitting_doctor_id: parseInt(doctorId, 10),
           deposit_amount: depositAmount, deposit_payment_method: depositAmount > 0 ? depositMethod : null,
           admission_type: document.getElementById("admit-type").value,
-          admission_date: new Date(admitDatetime).toISOString(),
+          admission_date: admitDatetime + "+05:30",   // the field is IST
         });
         toast("Patient admitted", "success");
         closeAdmitModal();

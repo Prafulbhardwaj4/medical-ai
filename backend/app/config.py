@@ -22,6 +22,8 @@ class Settings(BaseSettings):
 
     SARVAM_API_KEY: str = ""
     GROQ_API_KEY: str = ""
+    LLM_PROVIDER: str = "groq"  # "groq" or "sarvam"
+    LLM_MODEL: str = ""  # empty = the provider's default
 
     BASE_URL: str = "http://localhost:8000"
 

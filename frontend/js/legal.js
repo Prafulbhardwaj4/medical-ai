@@ -14,7 +14,7 @@
 
   var path = location.pathname || "";
   var ON_PUBLIC = path === "/" || /(^|\/)(home|login|privacy|terms|verify|index)(\.html)?\/?$/i.test(path);
-  var PORTAL = /\/my-(health|appointments)(\.html)?\/?$/i.test(path);
+  var PORTAL = /\/my-(health|appointments|records)(\.html)?\/?$/i.test(path);
   var DEFAULT_AUD = PORTAL ? "patients" : "hospitals";
   var BRAND = window.BRAND_NAME || "ScribeKare";
   var COMPANY = window.COMPANY_LEGAL_NAME || BRAND;
@@ -270,6 +270,20 @@
     if (menu.querySelector("[data-legal-settings]")) return true;
     var editItem = menu.querySelector('.profile-menu-item[onclick*="openEditDetailsModal"]');   // its icon was the same gear
     if (editItem && editItem.querySelector("svg")) editItem.querySelector("svg").outerHTML = USER;
+    var me = typeof getDoctor === "function" && getDoctor();
+    menu.querySelectorAll('.profile-menu-item[onclick*="section=settings"], .profile-menu-item[onclick*="showSection(\'settings\')"]')
+      .forEach(function (b) { b.remove(); });
+    if (me && me.role === "admin" && editItem) {
+      var details = el("button", "profile-menu-item");
+      details.type = "button";
+      details.innerHTML = GEAR + "<span>Hospital Details</span>";
+      details.addEventListener("click", function () {
+        if (typeof closeProfileMenu === "function") closeProfileMenu();
+        if (/analytics/.test(location.pathname) && typeof showSection === "function") showSection("settings");
+        else location.href = "/pages/analytics.html?section=settings";
+      });
+      menu.insertBefore(details, editItem);
+    }
     var wrap = el("div", "lg-settings");
     wrap.setAttribute("data-legal-settings", "");
     var head = el("button", "profile-menu-item lg-settings-head");
@@ -288,7 +302,7 @@
     });
     head.addEventListener("click", function () {   // Settings is its own page now: Privacy Policy and Terms of Service live there
       if (typeof closeProfileMenu === "function") closeProfileMenu();
-      window.location.href = "/pages/settings.html";
+      window.location.href = "/pages/settings.html" + (PORTAL ? "?for=patient" : "");
     });
     wrap.append(head, sub);
     var danger = menu.querySelector(".profile-menu-item.danger");
@@ -352,12 +366,12 @@
   }
 
   // ------------------------------------------------------------------ full page (privacy.html / terms.html)
-  function mountPage(root, docKey) {
+  function mountPage(root, docKey, lockedAud) {   // lockedAud: show only that audience, no chooser
     var KEY = "sk_legal_view";
     var saved = {};
     try { saved = JSON.parse(sessionStorage.getItem(KEY) || "{}"); } catch (e) { saved = {}; }
-    var st = { aud: saved.aud === "patients" ? "patients" : "hospitals", all: !!saved.all, i: 0, q: "" };
-    function save() { try { sessionStorage.setItem(KEY, JSON.stringify({ aud: st.aud, all: st.all })); } catch (e) { /* ignore */ } }
+    var st = { aud: lockedAud || (saved.aud === "patients" ? "patients" : "hospitals"), all: !!saved.all, i: 0, q: "" };
+    function save() { if (lockedAud) return; try { sessionStorage.setItem(KEY, JSON.stringify({ aud: st.aud, all: st.all })); } catch (e) { /* ignore */ } }
 
     root.textContent = "";
     var tabs = el("div", "lg-pagetabs");
@@ -413,7 +427,7 @@
     foot.append(prevB, nextB);
     reader.append(bar, body, foot);
     shell.append(side, reader);
-    root.append(tabs, shell);
+    if (lockedAud) root.append(shell); else root.append(tabs, shell);
 
     var cache = {};
     function items(aud) {
@@ -530,7 +544,7 @@
       if (st.all) { items(st.aud)[st.i].node.scrollIntoView({ block: "start" }); } else { toReaderTop(); }
     });
     document.addEventListener("keydown", function (e) {
-      if (st.all || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (st.all || e.metaKey || e.ctrlKey || e.altKey || !root.offsetParent) return;   // a hidden reader ignores the arrow keys
       var t = e.target;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
       if (e.key === "ArrowRight") go(st.i + 1);

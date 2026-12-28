@@ -177,8 +177,6 @@
         <button class="btn btn-outline btn-sm" id="df-lab" onclick="setDoctorFilter('lab')">Lab Staff</button>
         <button class="btn btn-outline btn-sm" id="df-pharmacy"
           onclick="setDoctorFilter('pharmacy')">Pharmacists</button>
-        <button class="btn btn-outline btn-sm" id="df-radiology"
-          onclick="setDoctorFilter('radiology')">Radiology</button>
       </div>
       <select class="form-control staff-filter-select" id="df-mobile-select" onchange="setDoctorFilter(this.value)"
         style="display:none;margin-bottom:20px">
@@ -189,7 +187,6 @@
         <option value="assistant">Assistants</option>
         <option value="lab">Lab Staff</option>
         <option value="pharmacy">Pharmacists</option>
-        <option value="radiology">Radiology</option>
       </select>
       <div class="card" id="doctors-list">
         <p>Loading...</p>
@@ -506,7 +503,8 @@
                 </span>
               </div>
               <div style="color:var(--slate);font-size:13px;margin-top:4px">${sanitize(d.specialization)}</div>
-              <div style="color:var(--slate);font-size:13px;margin-top:2px">${sanitize(d.email)} · ${sanitize(d.phone)}</div>
+              <div style="color:var(--slate);font-size:13px;margin-top:2px">${sanitize(d.email)} · ${sanitize(formatPhone(d.phone))}</div>
+              ${(d.role === 'doctor' || d.role === 'admin') && d.doctor_uid ? `<div style="color:var(--slate-light);font-size:12px;margin-top:2px">ID: ${sanitize(d.doctor_uid)}</div>` : ''}
               ${d.registration_number ? `<div style="color:var(--slate-light);font-size:12px;margin-top:2px">Reg: ${sanitize(d.registration_number)}</div>` : ''}
               ${d.role === 'doctor' ? `
               <div class="staff-stats-row" style="display:flex;gap:16px;margin-top:8px">
@@ -527,7 +525,41 @@
       `).join('');
     }
 
+    // Roles this page can offer: [value, label in the Add modal, label in the filter].
+    const STAFF_ROLES = [
+      ['doctor', 'Doctor', 'Doctors'], ['receptionist', 'Receptionist', 'Receptionists'], ['nurse', 'Nurse', 'Nurses'],
+      ['assistant', 'Assistant', 'Assistants'], ['lab', 'Lab', 'Lab Staff'], ['pharmacy', 'Pharmacy', 'Pharmacists']
+    ];
+    let planInfo = null;   // fresh /plan/me: creatable roles, doctor limit and doctors in use
+
+    function rolesOffered() {
+      return STAFF_ROLES.filter(([value]) => !planInfo || planInfo.creatable_roles.includes(value));
+    }
+
+    function doctorLimitReached() {
+      return !!planInfo && planInfo.usage.doctors >= planInfo.limits.doctors;
+    }
+
+    function applyPlanFilters() {
+      const offered = rolesOffered();
+      STAFF_ROLES.forEach(([value]) => {
+        const btn = document.getElementById(`df-${value}`);
+        if (btn) btn.style.display = offered.some(r => r[0] === value) ? '' : 'none';
+      });
+      const select = document.getElementById('df-mobile-select');
+      select.innerHTML = '<option value="all">All Staff</option>' +
+        offered.map(([value, , plural]) => `<option value="${value}">${plural}</option>`).join('');
+      select.value = doctorFilter;
+    }
+
+    async function loadPlanInfo() {
+      // Not cached: the doctor count changes as soon as staff are added or deactivated.
+      try { planInfo = await api('GET', '/plan/me'); } catch (e) { /* the server still enforces the plan */ }
+      applyPlanFilters();
+    }
+
     async function loadDoctors() {
+      loadPlanInfo();
       const container = document.getElementById('doctors-list');
       try {
         const data = await api('GET', '/admin/doctors');
@@ -540,14 +572,12 @@
 
     loadDoctors();
 
-    // Only the roles this hospital's plan includes (the server refuses the rest).
+    // Only the roles this hospital's plan includes, and no Doctor once the doctor limit is reached.
+    // The options are rebuilt (not disabled) so the themed dropdown never shows a greyed-out role.
     function fillRoleOptions() {
-      const allowed = window.PlanUI && PlanUI.creatableRoles();
-      document.querySelectorAll('#d-role option').forEach(o => {
-        const ok = allowed ? allowed.includes(o.value) : o.value !== 'radiology';
-        o.hidden = !ok;
-        o.disabled = !ok;
-      });
+      document.getElementById('d-role').innerHTML = rolesOffered()
+        .filter(([value]) => value !== 'doctor' || !doctorLimitReached())
+        .map(([value, label]) => `<option value="${value}">${label}</option>`).join('');
     }
 
     function openAddModal() {
@@ -558,11 +588,8 @@
       document.getElementById('d-reg').value = '';
       document.getElementById('d-fee').value = getDoctor()?.default_consultation_fee ?? '';
       fillRoleOptions();
-      document.getElementById('d-role').value = 'doctor';
-      const titleSel = document.getElementById('d-title');
-      titleSel.value = 'Dr.';
-      titleSel.dispatchEvent(new Event('change'));
-      toggleRoleFields();
+      // The first option is selected; this sets the title and shows the right fields for it.
+      document.getElementById('d-role').dispatchEvent(new Event('change'));
       document.getElementById('modal-err').textContent = '';
       document.getElementById('modal-overlay').style.display = 'flex';
     }

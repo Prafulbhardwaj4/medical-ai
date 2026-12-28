@@ -603,6 +603,7 @@
   <script src="../js/suggestion-widget.js"></script>
   <script src="../config.js"></script>
   <script src="../js/api.js"></script>
+  <script src="../js/patient-menu.js"></script>
   <script src="../js/tutorial.js"></script>
   <script src="../js/patient-appointment-demo.js"></script> 
   <script>
@@ -940,17 +941,17 @@
         d.setDate(today.getDate() + i);
         days.push(d);
       }
-      const monthLabel = days[0].toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+      const monthLabel = days[0].toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', month: 'long', year: 'numeric' });
 
       area.innerHTML = `
         <div class="date-scroll-wrap">
           <div class="date-month-label">${monthLabel}</div>
           <div class="date-scroll" id="date-scroll">
             ${days.map(d => {
-        const iso = d.toISOString().split('T')[0];
-        const dayNum = d.getDate();
-        const abbr = d.toLocaleDateString('en-IN', { weekday: 'short' });
-        return `<div class="date-pill" data-date="${iso}" data-label="${abbr}, ${dayNum} ${d.toLocaleDateString('en-IN', { month: 'short' })}">
+        const iso = istDateStr(d);
+        const dayNum = Number(iso.slice(8));
+        const abbr = d.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short' });
+        return `<div class="date-pill" data-date="${iso}" data-label="${abbr}, ${dayNum} ${d.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', month: 'short' })}">
                 <div class="dnum">${dayNum}</div><div class="dabbr">${abbr}</div></div>`;
       }).join('')}
           </div>

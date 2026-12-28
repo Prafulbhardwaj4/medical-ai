@@ -27,7 +27,7 @@ MASTER_TESTS = [
          P("MCV", "fL", "83-101", "83-101"),
          P("MCH", "pg", "27-32", "27-32"),
          P("MCHC", "g/dL", "31.5-34.5", "31.5-34.5"),
-         P("Platelet Count", "lakh/cumm", "1.5-4.1", "1.5-4.1", 0.5, 10.0),
+         P("Platelet Count", "/cumm", "150000-410000", "150000-410000", 50000.0, 1000000.0),
      ]},
     {"test_name": "Lipid Profile", "category": "Biochemistry", "aliases": "Lipid Panel, Cholesterol Profile",
      "required_tube": "Plain (red top)", "fasting_required": True, "turnaround_hours": 6, "is_panel": True,

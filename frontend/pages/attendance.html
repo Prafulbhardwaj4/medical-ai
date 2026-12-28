@@ -152,11 +152,10 @@
                 <button class="btn btn-outline btn-sm" onclick="setStaffFilter('receptionist')"
                     id="sf-receptionist">Receptionists</button>
                 <button class="btn btn-outline btn-sm" onclick="setStaffFilter('nurse')" id="sf-nurse">Nurses</button>
+                <button class="btn btn-outline btn-sm" onclick="setStaffFilter('assistant')" id="sf-assistant">Assistants</button>
                 <button class="btn btn-outline btn-sm" onclick="setStaffFilter('lab')" id="sf-lab">Lab Staff</button>
                 <button class="btn btn-outline btn-sm" onclick="setStaffFilter('pharmacy')"
                     id="sf-pharmacy">Pharmacists</button>
-                <button class="btn btn-outline btn-sm" onclick="setStaffFilter('radiology')"
-                    id="sf-radiology">Radiology</button>
             </div>
             <select class="form-control staff-filter-select" id="sf-mobile-select" onchange="setStaffFilter(this.value)"
                 style="display:none;margin-bottom:16px">
@@ -332,7 +331,7 @@
         let allStaff = [];
         function setStaffFilter(f) {
             staffFilter = f;
-            ['all', 'doctor', 'receptionist', 'nurse', 'lab', 'pharmacy'].forEach(x => {
+            ['all', 'doctor', 'receptionist', 'nurse', 'assistant', 'lab', 'pharmacy'].forEach(x => {
                 const btn = document.getElementById(`sf-${x}`);
                 if (!btn) return;
                 btn.className = x === f ? 'btn btn-sm' : 'btn btn-outline btn-sm';
@@ -350,12 +349,12 @@
         }
         function renderStaffList() {
             const list = staffFilter === 'all' ? allStaff : allStaff.filter(d => d.role === staffFilter);
-            const roleLabels = { doctor: 'Doctor', nurse: 'Nurse', receptionist: 'Receptionist', lab: 'Lab Staff', pharmacy: 'Pharmacist' };
+            const roleLabels = { doctor: 'Doctor', nurse: 'Nurse', assistant: 'Assistant', receptionist: 'Receptionist', lab: 'Lab Staff', pharmacy: 'Pharmacist' };
             document.getElementById('attendance-list').innerHTML = list.length ? list.map(d => `
           <div class="att-staff-row" style="display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid var(--border);gap:10px;flex-wrap:wrap">
             <div style="min-width:0">
               <strong>${sanitize(d.name)}</strong>
-              <span style="display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600;background:#f1f5f9;color:#64748b;margin-left:6px">${roleLabels[d.role] || sanitize(d.role)}</span>
+              <span style="display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600;background:#f1f5f9;color:#64748b;margin-left:6px;text-transform:capitalize">${roleLabels[d.role] || sanitize(d.role)}</span>
               <div style="color:var(--slate);font-size:13px;margin-top:2px">${sanitize(d.specialization)}${d.room_number && d.room_number !== '—' ? ` · Room ${sanitize(d.room_number)}` : ''}</div>
             </div>
             ${badgeFor(d.status)}
@@ -390,14 +389,36 @@
             } catch (e) { toast(e.message, "error"); }
         }
 
+        // Filters offer only the roles this hospital's plan includes.
+        const FILTER_ROLES = [['doctor', 'Doctors'], ['receptionist', 'Receptionists'], ['nurse', 'Nurses'],
+            ['assistant', 'Assistants'], ['lab', 'Lab Staff'], ['pharmacy', 'Pharmacists']];
+
+        function applyPlanRoles(planRoles) {
+            const offered = FILTER_ROLES.filter(([value]) => planRoles.includes(value));
+            FILTER_ROLES.forEach(([value]) => {
+                // Removed, not hidden: setStaffFilter() rewrites each button's style.
+                if (!planRoles.includes(value)) document.getElementById(`sf-${value}`)?.remove();
+            });
+            const options = '<option value="all">All Staff</option>' +
+                offered.map(([value, label]) => `<option value="${value}">${label}</option>`).join('');
+            ['sf-mobile-select', 'hist-role'].forEach(id => {
+                const select = document.getElementById(id);
+                const chosen = select.value;
+                select.innerHTML = options;
+                select.value = planRoles.includes(chosen) ? chosen : 'all';
+            });
+        }
+
+        api("GET", "/plan/me").then(plan => applyPlanRoles(plan.creatable_roles)).catch(e => toast(e.message, "error"));
+
         loadAttendance();
         setInterval(loadAttendance, 30000);
 
         function openHistoryModal() {
             const today = new Date();
             const monthAgo = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
-            document.getElementById('hist-to').value = today.toISOString().slice(0, 10);
-            document.getElementById('hist-from').value = monthAgo.toISOString().slice(0, 10);
+            document.getElementById('hist-to').value = istDateStr(today);
+            document.getElementById('hist-from').value = istDateStr(monthAgo);
             document.getElementById('hist-role').value = staffFilter;
             document.getElementById('modal-att-history').classList.add('open');
             loadHistStaffList();
@@ -440,23 +461,30 @@
                     el.innerHTML = '<p style="color:var(--slate-light)">No attendance records in this range.</p>';
                     return;
                 }
-                el.innerHTML = `
-          <table class="data-table" style="width:100%">
-            <thead><tr><th>Date</th><th>Name</th><th>Role</th><th>Status</th><th>Shift Started</th><th>Shift Ended</th></tr></thead>
+                const tableFor = rows => `
+          <table class="data-table responsive-cards" style="width:100%">
+            <thead><tr><th>Date</th><th>Name</th><th>Role</th><th>Status</th><th>Present At</th><th>Off Duty At</th></tr></thead>
             <tbody>
               ${rows.map(r => `
                 <tr>
-                  <td>${new Date(r.date).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' })}</td>
-                  <td>${sanitize(r.name)}</td>
-                  <td>${sanitize(r.role || '')}</td>
-                  <td>${histBadge(r)}</td>
-                  <td>${histTime(r.shift_started_at)}</td>
-                  <td>${r.status === 'off_duty' ? histTime(r.shift_ended_at) + (r.auto_marked ? ' <span style="font-size:11px;color:var(--slate-light)">(auto)</span>' : '') : '<span style="color:var(--slate-light)">on shift</span>'}</td>
+                  <td data-label="Date">${new Date(r.date).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' })}</td>
+                  <td data-label="Name">${sanitize(r.name)}</td>
+                  <td data-label="Role" style="text-transform:capitalize">${sanitize((r.role || '').replace(/_/g, ' '))}</td>
+                  <td data-label="Status">${histBadge(r)}</td>
+                  <td data-label="Present At">${histTime(r.shift_started_at)}</td>
+                  <td data-label="Off Duty At">${r.status === 'off_duty' ? (r.shift_ended_at ? histTime(r.shift_ended_at) : 'Not recorded') : '<span style="color:var(--slate-light)">on shift</span>'}</td>
                 </tr>
               `).join('')}
             </tbody>
           </table>
         `;
+                const byDate = {};
+                rows.forEach(r => (byDate[r.date] = byDate[r.date] || []).push(r));
+                el.innerHTML = Object.keys(byDate).sort().reverse().map((d, i) => `
+                  <details ${i ? '' : 'open'} style="border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;margin-bottom:10px">
+                    <summary style="cursor:pointer;font-weight:700">${new Date(d).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' })} · ${byDate[d].length} staff</summary>
+                    ${tableFor(byDate[d])}
+                  </details>`).join('');
             } catch (e) {
                 el.innerHTML = `<p style="color:var(--danger)">${sanitize(e.message)}</p>`;
             }

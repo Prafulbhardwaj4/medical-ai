@@ -47,6 +47,7 @@ class Hospital(Base):
     # --- Free trial ---
     is_trial = Column(Boolean, nullable=False, default=False)
     trial_started_at = Column(DateTime, nullable=True)
+    trial_credits = Column(Integer, nullable=True)  # chosen by the super admin, at most 1000
     trial_ends_at = Column(DateTime, nullable=True)  # 7 days; the 1,000-credit pool may end it sooner
 
     # --- Status ---

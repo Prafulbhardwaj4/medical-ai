@@ -1,8 +1,14 @@
 const BASE = window.MEDSCRIBE_API_BASE || (["localhost", "127.0.0.1"].includes(window.location.hostname) ? "http://localhost:8000" : "");
 
+// Calendar dates and date/time field values are always IST, whatever zone the device or the clock hour.
+// (toISOString() alone gives UTC, which is yesterday's date between 12:00 am and 5:30 am in India.)
+const IST_OFFSET_MS = 330 * 60 * 1000;
+function istDateTimeStr(d = new Date()) { return new Date(d.getTime() + IST_OFFSET_MS).toISOString().slice(0, 16); }
+function istDateStr(d = new Date()) { return istDateTimeStr(d).slice(0, 10); }
+
 // Plan-based hiding (menus, buttons) lives in plan-ui.js. Staff pages only; the file is loaded from here.
 (function () {
-  if (/\/(login|home|privacy|terms|verify|superadmin|my-health|my-appointments)(\.html)?\/?$/.test(location.pathname)) return;
+  if (/\/(login|home|privacy|terms|verify|superadmin|settings|my-health|my-appointments|my-records)(\.html)?\/?$/.test(location.pathname)) return;
   var s = document.createElement("script");
   s.src = ((document.currentScript && document.currentScript.src) || "").replace(/api\.js[^/]*$/, "plan-ui.js");
   if (s.src) document.head.appendChild(s);
@@ -73,7 +79,7 @@ function formatNotifTimestamp(iso) {
 // the portal keys; every other page reads the staff keys.
 const _SK_STAFF = { t: "ms_token", d: "ms_doctor" };
 const _SK_PORTAL = { t: "ms_portal_token", d: "ms_portal_doctor" };
-const _IS_PORTAL_PAGE = /\/my-(health|appointments)(\.html)?\/?$/.test(window.location.pathname);
+const _IS_PORTAL_PAGE = /\/my-(health|appointments|records)(\.html)?\/?$/.test(window.location.pathname);
 const _SK = _IS_PORTAL_PAGE ? _SK_PORTAL : _SK_STAFF;
 
 function getToken() {
@@ -386,6 +392,99 @@ function forceContentRepaint() {
 
 // Profile dropdown (header) — no full-screen dimming, just a normal
 // dropdown that closes itself when you click anywhere outside it.
+// Page numbers: all of them up to 4 pages, else "1 2 3...9", "1...4 5 6...9", "1...7 8 9"
+function renderPager(el, page, pages, onGo, total) {
+  el.innerHTML = "";
+  if (pages <= 1) return;
+  const step = (text, to) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn btn-outline btn-sm"; b.textContent = text;
+    b.disabled = to < 1 || to > pages;
+    b.onclick = () => onGo(to);
+    return b;
+  };
+  el.style.cssText = "display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:20px";
+  const info = document.createElement("span");
+  info.style.color = "var(--slate)";
+  info.textContent = `Page ${page} of ${pages}` + (Number.isFinite(total) ? ` · ${total} total` : "");
+  const buttons = document.createElement("div");
+  buttons.style.cssText = "display:flex;gap:8px";
+  if (page > 1) buttons.append(step("← Previous", page - 1));
+  if (page < pages) buttons.append(step("Next →", page + 1));
+  el.append(info, buttons);
+}
+
+function animateHeight(el, from, to, done) {
+  el.style.overflow = "hidden";
+  el.animate({ height: [from + "px", to + "px"] }, { duration: 220, easing: "ease" }).onfinish = () => { el.style.overflow = ""; if (done) done(); };
+}
+
+function toggleSmooth(body) {
+  if (body.classList.contains("open")) animateHeight(body, body.offsetHeight, 0, () => body.classList.remove("open"));
+  else { body.classList.add("open"); animateHeight(body, 0, body.offsetHeight); }
+}
+
+document.addEventListener("click", e => {
+  const summary = e.target.closest("summary");
+  if (!summary || e.defaultPrevented) return;
+  const box = summary.parentElement, from = box.offsetHeight, opening = !box.open;
+  e.preventDefault();
+  box.open = opening;
+  const to = box.offsetHeight;
+  box.open = true;
+  animateHeight(box, from, to, () => { box.open = opening; });
+});
+
+// Phone bottom bar for patients: Records, Admitted, Appointments, Stats
+function setupPatientNav() {
+  const page = (location.pathname.match(/my-(health|records|appointments)/) || [])[1];
+  const nav = document.querySelector(".bottom-nav");
+  if (!page || !nav) return;
+  const phone = window.innerWidth < 901;
+  const tab = new URLSearchParams(location.search).get("tab");
+  if (phone && page === "health" && !location.search) { location.replace("my-records.html"); return; }
+
+  const active = page !== "health" ? page : (tab === "admissions" ? "admissions" : "stats");
+  const icon = d => `<svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="${d}"/></svg>`;
+  const items = [
+    ["records", "Records", "M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h6l6 6v10a2 2 0 01-2 2z", "my-records.html"],
+    ["admissions", "Admitted", "M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0H3m9-13v4m-2-2h4", "my-health.html?tab=admissions"],
+    ["appointments", "Appointments", "M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z", "my-appointments.html"],
+    ["stats", "Stats", "M5 20V10m7 10V4m7 16v-7", "my-health.html?tab=stats"],
+  ];
+  nav.innerHTML = "";
+  items.forEach(([id, label, path, url]) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.id = "bn-" + id;
+    b.className = "bottom-nav-item" + (id === active ? " active" : "");
+    b.innerHTML = icon(path) + label;
+    b.onclick = () => {
+      if (page === "health" && (id === "stats" || id === "admissions")) showMobileSection(id);
+      else location.href = url;
+    };
+    nav.appendChild(b);
+  });
+
+  if (page === "health") document.querySelectorAll("#profile-menu .profile-menu-item").forEach(b => { if (/Tutorial/.test(b.textContent)) b.remove(); });
+  const logo = document.querySelector(".topbar img");
+  if (phone && logo) {
+    const word = document.createElement("span");
+    word.style.cssText = "font-weight:800;font-size:18px;color:var(--navy);margin-left:8px;vertical-align:middle;white-space:nowrap";
+    word.innerHTML = 'Scribe<span style="color:var(--teal)">Kare</span>';
+    logo.after(word);
+  }
+  const title = document.querySelector("main h1");
+  if (page === "records" && phone && title) title.textContent = `Welcome, ${getDoctor()?.name || "Patient"}`;
+}
+document.addEventListener("DOMContentLoaded", setupPatientNav);
+
+// Five stars, filled to the exact value (4.3 fills 86%)
+function ratingStars(value) {
+  const n = Math.max(0, Math.min(5, Number(value) || 0));
+  return `<span title="${n} out of 5" style="position:relative;display:inline-block;color:#cbd5e1;letter-spacing:2px;white-space:nowrap">★★★★★<span style="position:absolute;left:0;top:0;overflow:hidden;width:${n * 20}%;color:#f59e0b">★★★★★</span></span>`;
+}
+
 function toggleProfileMenu() {
   const menu = document.getElementById("profile-menu");
   if (!menu) return;
@@ -673,13 +772,30 @@ function ensureDeactivateAccountModal() {
   document.body.appendChild(wrap.firstElementChild);
 }
 
+function _eyeIcon(shown) {
+  const paths = shown
+    ? '<path d="M3 3l18 18"/><path d="M10.6 6.1A10.7 10.7 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 3.9M6.6 6.7C3.8 8.5 2 12 2 12s4 7 10 7c1.5 0 2.9-.4 4.1-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>'
+    : '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
+  return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+}
+
+function _eyeButton(inputId) {
+  return `<button type="button" data-eye="${inputId}" aria-label="Show password" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;padding:4px;cursor:pointer;color:var(--slate);display:flex">${_eyeIcon(false)}</button>`;
+}
+
 function openChangePassword() {
   closeProfileMenu();
   const overlay = _createOverlayModal("Change password", 420);
   const body = overlay.querySelector(".generic-modal-body");
   body.innerHTML = `
-    <input type="password" class="form-control" id="cp-old" placeholder="Current password" autocomplete="current-password" style="margin-bottom:10px" />
-    <input type="password" class="form-control" id="cp-new" placeholder="New password (8+ characters, 1 number, 1 capital)" autocomplete="new-password" style="margin-bottom:10px" />
+    <div style="position:relative;margin-bottom:10px">
+      <input type="password" class="form-control" id="cp-old" placeholder="Current password" autocomplete="current-password" style="padding-right:42px" />
+      ${_eyeButton("cp-old")}
+    </div>
+    <div style="position:relative;margin-bottom:10px">
+      <input type="password" class="form-control" id="cp-new" placeholder="New password (8+ characters, 1 number, 1 capital)" autocomplete="new-password" style="padding-right:42px" />
+      ${_eyeButton("cp-new")}
+    </div>
     <input type="password" class="form-control" id="cp-new2" placeholder="Repeat new password" autocomplete="new-password" style="margin-bottom:8px" />
     <div id="cp-err" style="color:#c0392b;font-size:13px;min-height:18px;margin-bottom:10px"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end">
@@ -687,6 +803,13 @@ function openChangePassword() {
       <button class="btn btn-primary btn-sm" id="cp-save">Change password</button>
     </div>`;
   const errEl = body.querySelector("#cp-err");
+  body.querySelectorAll("[data-eye]").forEach(b => b.addEventListener("click", () => {
+    const input = body.querySelector("#" + b.dataset.eye);
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    b.innerHTML = _eyeIcon(show);
+    b.setAttribute("aria-label", show ? "Hide password" : "Show password");
+  }));
   body.querySelector("#cp-cancel").addEventListener("click", () => overlay.remove());
   body.querySelector("#cp-save").addEventListener("click", async () => {
     const oldP = body.querySelector("#cp-old").value;
@@ -1084,6 +1207,7 @@ function _renderReportsVisitsHtml(visits, opts) {
                 </tbody>
               </table>
             ` : `<p style="font-size:13px;color:var(--slate-light)">No values recorded.</p>`}
+            ${t.notes ? `<div style="margin-top:8px"><strong>Lab note</strong><div style="color:var(--slate)">${sanitize(t.notes)}</div></div>` : ''}
           </div>
         `).join('')}
       </div>
@@ -1191,6 +1315,10 @@ async function exportVisitReports(idsCsv) {
 async function openReportsModal(patientId) {
   if (!patientId) {
     toast("Still loading this patient — try again in a moment.", "info");
+    return;
+  }
+  if (window.PlanUI && PlanUI.known() && !PlanUI.has("lab")) {
+    toast("Test reports are not part of your plan.", "info");
     return;
   }
   const overlay = _createOverlayModal("Reports");

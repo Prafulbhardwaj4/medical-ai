@@ -50,7 +50,7 @@ EXAMPLE_ROWS = [
     ["Haemoglobin", "Complete Blood Count", None, None, None, None, None, None, None, "g/dL", 13, 17, 12, 15.5, None, 7, 20, 1, "Oxygen-carrying protein in red cells"],
     ["RBC Count", "Complete Blood Count", None, None, None, None, None, None, None, "million/uL", 4.5, 5.5, 4, 5, None, None, None, 2],
     ["WBC Count", "Complete Blood Count", None, None, None, None, None, None, None, "/uL", 4000, 11000, 4000, 11000, None, 2000, 30000, 3],
-    ["Platelet Count", "Complete Blood Count", None, None, None, None, None, None, None, "lakh/uL", 1.5, 4.5, 1.5, 4.5, None, 0.5, 10, 4],
+    ["Platelet Count", "Complete Blood Count", None, None, None, None, None, None, None, "/uL", 150000, 410000, 150000, 410000, None, 50000, 1000000, 4],
     ["Haematocrit", "Complete Blood Count", None, None, None, None, None, None, None, "%", 40, 50, 36, 46, None, None, None, 5],
     ["MCV", "Complete Blood Count", None, None, None, None, None, None, None, "fL", 80, 100, 80, 100, None, None, None, 6],
     ["Fasting Blood Sugar", None, "N", "Biochemistry", 120, "Fluoride (grey top)", "Y", 2, "FBS, Fasting Glucose", "mg/dL", 70, 100, 70, 100, None, 40, 400, None, "Screens for diabetes", "N", "N", "Y"],

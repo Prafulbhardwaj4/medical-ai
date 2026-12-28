@@ -1,5 +1,6 @@
 from pydantic import BaseModel, Field, validator
 from app.utils.text_safety import SafeTextModel
+from app.utils.timezone import ist_today
 from datetime import datetime, date
 from typing import Optional, Dict, List
 
@@ -23,7 +24,7 @@ class PatientCreate(SafeTextModel):
     def validate_dob(cls, v):
         if v is None:
             return v
-        today = date.today()
+        today = ist_today()
         if v > today:
             raise ValueError("Date of birth can't be in the future")
         if (today - v).days > 365 * 120:

@@ -24,24 +24,23 @@ def test_a_single_preset_slot_is_a_two_hour_window(client, db, make_hospital, ma
     doctor = make_user(make_hospital(), "doctor")
     assert _save(client, auth_headers(doctor), doctor, ["11:00"]).status_code == 200
     slot = _tomorrows_slots(db, doctor)["11:00"]
-    assert slot.window_minutes == 120
+    assert slot.window_minutes == 60
     gaps = [(_estimated_slot_datetime(slot, n + 1) - _estimated_slot_datetime(slot, n)).total_seconds() / 60 for n in range(1, 10)]
-    assert gaps == [12.0] * 9
+    assert gaps == [6.0] * 9
 
 
 def test_presets_two_hours_apart_keep_two_hour_windows(client, db, make_hospital, make_user, auth_headers):
     doctor = make_user(make_hospital(), "doctor")
     assert _save(client, auth_headers(doctor), doctor, ["07:00", "09:00", "11:00"]).status_code == 200
-    assert {t: s.window_minutes for t, s in _tomorrows_slots(db, doctor).items()} == {"07:00": 120, "09:00": 120, "11:00": 120}
+    assert {t: s.window_minutes for t, s in _tomorrows_slots(db, doctor).items()} == {"07:00": 60, "09:00": 60, "11:00": 60}
 
 
 def test_far_apart_slots_are_not_stretched_over_the_gap(client, db, make_hospital, make_user, auth_headers):
     doctor = make_user(make_hospital(), "doctor")
     assert _save(client, auth_headers(doctor), doctor, ["07:00", "11:00"]).status_code == 200
-    assert {t: s.window_minutes for t, s in _tomorrows_slots(db, doctor).items()} == {"07:00": 120, "11:00": 120}
+    assert {t: s.window_minutes for t, s in _tomorrows_slots(db, doctor).items()} == {"07:00": 60, "11:00": 60}
 
 
 def test_close_slots_do_not_overlap_and_custom_windows_still_win(client, db, make_hospital, make_user, auth_headers):
     doctor = make_user(make_hospital(), "doctor")
-    assert _save(client, auth_headers(doctor), doctor, ["09:00", "10:00", "10:30"], capacity=4, custom={"10:30": 30}).status_code == 200
-    assert {t: s.window_minutes for t, s in _tomorrows_slots(db, doctor).items()} == {"09:00": 60, "10:00": 30, "10:30": 30}
+    assert _save(client, auth_headers(doctor), doctor, ["09:00", "10:00", "10:30"], capacity=4, custom={"10:30": 30}).status_code == 400

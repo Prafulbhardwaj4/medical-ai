@@ -184,7 +184,7 @@ class Sim:
     def bill_scribe(self, ctx, drow, cons_id):
         if ctx.scribe_mode == "none":
             return
-        secs = self.rng.randint(40, 150) if ctx.scribe_mode == "dictation" else self.rng.randint(240, 720)
+        secs = self.rng.randint(40, credit_engine.DICTATION_CAP_SECONDS) if ctx.scribe_mode == "dictation" else self.rng.randint(240, 720)
         h = self.db.query(Hospital).get(ctx.id)
         credit_engine.bill_seconds(self.db, h, secs, doctor_id=drow.id, consultation_id=cons_id, reason="recording", now=clock.now())
         self.db.commit()

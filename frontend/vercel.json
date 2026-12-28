@@ -1,6 +1,6 @@
 {
   "framework": null,
-  "buildCommand": "node scripts/stamp-version.js",
+  "buildCommand": "node scripts/stamp-version.js && node scripts/build-seo.js && node scripts/build-pages.js && node scripts/build-hi.js",
   "outputDirectory": ".",
   "redirects": [
     { "source": "/terms", "destination": "/pages/terms", "permanent": false },
@@ -14,7 +14,17 @@
     {
       "source": "/login",
       "destination": "/pages/login"
-    }
+    },
+    {
+      "source": "/pricing",
+      "destination": "/pages/pricing"
+    },
+    { "source": "/hi", "destination": "/pages/hi" },
+    { "source": "/clinic-software", "destination": "/pages/clinic-software" },
+    { "source": "/nursing-home-software", "destination": "/pages/nursing-home-software" },
+    { "source": "/hospital-management-software", "destination": "/pages/hospital-management-software" },
+    { "source": "/ai-medical-scribe-india", "destination": "/pages/ai-medical-scribe-india" },
+    { "source": "/pharmacy-and-lab-software", "destination": "/pages/pharmacy-and-lab-software" }
   ],
   "headers": [
     {
@@ -23,7 +33,7 @@
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "X-Frame-Options", "value": "DENY" },
         { "key": "Referrer-Policy", "value": "no-referrer" },
-        { "key": "Content-Security-Policy", "value": "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; connect-src 'self' https://medical-ai-mvv1.onrender.com wss://medical-ai-mvv1.onrender.com" },
+        { "key": "Content-Security-Policy", "value": "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; connect-src 'self' https://medical-ai-mvv1.onrender.com wss://medical-ai-mvv1.onrender.com https://cdn.jsdelivr.net" },
         { "key": "Permissions-Policy", "value": "camera=(), geolocation=(), payment=(), microphone=(self)" }
       ]
     },
@@ -42,6 +52,18 @@
     {
       "source": "/css/(.*)",
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+    },
+    {
+      "source": "/pages/(admission-detail|admissions|analytics|assistant|attendance|audit|consultation|dashboard|doctor-slots|doctors|hiv-lab|lab|login|medicines|my-appointments|my-health|my-records|nurse|patient|pharmacy|pilot-sheet|radiology-templates|radiology|receptionist|refunds|rooms|settings|superadmin|tests-catalog|verify)",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+    },
+    {
+      "source": "/login",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+    },
+    {
+      "source": "/img/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400" }]
     },
     {
       "source": "/version.json",

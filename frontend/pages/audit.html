@@ -332,6 +332,11 @@
 
   <script src="../config.js"></script>
   <script src="../js/api.js"></script>
+  <script>
+    ['patient_created', 'patient_checked_in', 'vitals_recorded', 'post_consult_task_completed', 'prescription_confirmed',
+      'test_fee_paid', 'test_fees_collected', 'test_fees_collected_anyday', 'medicine_fees_collected', 'record_access']
+      .forEach(v => document.querySelectorAll(`option[value="${v}"]`).forEach(o => o.remove()));
+  </script>
   <script src="../js/whatsapp-messages.js"></script>
   <script src="../js/nav-admin.js"></script>
   <script src="../js/tier-catalog.js"></script>
@@ -515,14 +520,7 @@
 
     function renderPagination(total, page, pages) {
       const el = document.getElementById("pagination");
-      if (pages <= 1) { el.innerHTML = ""; return; }
-      let html = "";
-      if (page > 1) html += `<button class="btn btn-outline btn-sm" onclick="loadLogs(${page - 1})">← Prev</button>`;
-      for (let i = Math.max(1, page - 2); i <= Math.min(pages, page + 2); i++) {
-        html += `<button class="btn btn-sm ${i === page ? 'btn-primary' : 'btn-outline'}" onclick="loadLogs(${i})">${i}</button>`;
-      }
-      if (page < pages) html += `<button class="btn btn-outline btn-sm" onclick="loadLogs(${page + 1})">Next →</button>`;
-      el.innerHTML = html;
+      renderPager(el, page, pages, loadLogs, total);
     }
 
     function actionLabel(a) { return ACTION_LABELS[a] || prettifyKey(a); }
@@ -566,7 +564,7 @@
       if (cat) p.append("category", cat);
       if (from) p.append("from_date", from);
       if (to) p.append("to_date", to);
-      await downloadFile(`/audit/export?${p.toString()}`, `scribekare-audit-${new Date().toISOString().slice(0, 10)}.csv`);
+      await downloadFile(`/audit/export?${p.toString()}`, `scribekare-audit-${istDateStr()}.csv`);
     }
 
     function exportCSVPageOnly() {
@@ -586,7 +584,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `scribekare-audit-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = `scribekare-audit-${istDateStr()}.csv`;
       a.click();
       URL.revokeObjectURL(url);
     }

@@ -51,6 +51,7 @@ const ADMIN_NAV_ITEMS = [
     section: "tests",
     href: "analytics.html?section=tests",
     label: "Tests & Diagnoses",
+    labelWithout: { feature: "lab", label: "Diagnoses" },
     icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01',
     inMobileMenu: true,
   },
@@ -126,6 +127,7 @@ const ADMIN_NAV_ITEMS = [
     onclick: "toast('HIV Results -- Coming Soon','info');return false;",
     inMobileMenu: true,
   },
+  /* TODO: Complaints: will do it later.
   {
     key: "complaints",
     href: "#",
@@ -134,6 +136,7 @@ const ADMIN_NAV_ITEMS = [
     onclick: "toast('Complaints & Suggestions -- Coming Soon','info');return false;",
     inMobileMenu: true,
   },
+  */
   {
     key: "attendance",
     href: "attendance.html",
@@ -148,6 +151,7 @@ const ADMIN_NAV_ITEMS = [
     icon: 'M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2M19 21H5m0 0H3m9-9h.01',
     inBottomNav: true,
   },
+  /* TODO: Reports: will do it later.
   {
     key: "reports",
     href: "#",
@@ -156,6 +160,7 @@ const ADMIN_NAV_ITEMS = [
     onclick: "toast('Reports -- Coming Soon','info');return false;",
     inMobileMenu: true,
   },
+  */
   {
     key: "audit",
     href: "audit.html",
@@ -216,6 +221,9 @@ function renderAdminNav(activeKey, opts) {
   // Items with a `feature` show only when the hospital's plan includes it (hidden until the plan is known).
   const planOk = (it) => !it.feature || (window.PlanUI && PlanUI.known() && PlanUI.has(it.feature));
   const visibleItems = ADMIN_NAV_ITEMS.filter((it) => !it.hidden && planOk(it) && (!it.requiresBilling || billingOn));
+  // Some items are renamed when the plan lacks a feature (e.g. no lab: "Diagnoses" only).
+  const labelOf = (it) => (it.labelWithout && window.PlanUI && PlanUI.known() && !PlanUI.has(it.labelWithout.feature))
+    ? it.labelWithout.label : it.label;
 
   // ---- Sidebar ----
   const sidebarEl = document.getElementById("app-sidebar");
@@ -226,7 +234,7 @@ function renderAdminNav(activeKey, opts) {
       const nav = _adminItemNav(item, opts, false);
       const idAttr = nav.id ? ` id="${nav.id}"` : "";
       const onclickAttr = nav.onclick ? ` onclick="${nav.onclick}"` : "";
-      html += `<a class="nav-item${active}"${idAttr} href="${nav.href}"${onclickAttr}>${_adminSvg(item.icon)}${item.label}</a>`;
+      html += `<a class="nav-item${active}"${idAttr} href="${nav.href}"${onclickAttr}>${_adminSvg(item.icon)}${labelOf(item)}</a>`;
     });
     sidebarEl.innerHTML = html;
   }
@@ -254,7 +262,7 @@ function renderAdminNav(activeKey, opts) {
       const nav = _adminItemNav(item, opts, true);
       const idAttr = nav.id ? ` id="mnav-${nav.id}"` : "";
       const onclickAttr = nav.onclick ? ` onclick="${nav.onclick}"` : "";
-      html += `<a class="mobile-menu-item"${idAttr} href="${nav.href}"${onclickAttr}>${_adminSvg(item.icon)}${item.label}</a>`;
+      html += `<a class="mobile-menu-item"${idAttr} href="${nav.href}"${onclickAttr}>${_adminSvg(item.icon)}${labelOf(item)}</a>`;
     });
     html += `<a class="mobile-menu-item" href="#" onclick="closeMobileMenu();logout();return false;" style="color:var(--danger)">${_adminSvg("M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1")}Sign out</a>`;
     mobileMenuEl.innerHTML = html;

@@ -263,6 +263,7 @@
   <div id="toast"></div>
   <script src="../config.js"></script>
   <script src="../js/api.js"></script>
+  <script src="../js/doctor-vitals.js"></script>
   <script src="../js/staff-attendance.js"></script>
   <script src="../js/tier-catalog.js"></script>
   <script src="../js/upgrade-gate.js"></script>
@@ -557,19 +558,7 @@
     }
 
     function openVitalsModal(checkinId, patientName, existingData) {
-      activeCheckinId = checkinId;
-      document.getElementById('vitals-modal-sub').textContent = patientName;
-      const data = existingData || {};
-      const usedLabels = new Set();
-      const rows = STANDARD_VITALS.map(label => {
-        usedLabels.add(label);
-        return fieldRow(label, data[label] || '', true, VITALS_RULES[label]);
-      });
-      Object.keys(data).forEach(label => {
-        if (!usedLabels.has(label)) rows.push(fieldRow(label, data[label]));
-      });
-      document.getElementById('vitals-fields').innerHTML = rows.join('');
-      document.getElementById('modal-vitals').classList.add('open');
+      openDoctorVitals(checkinId, patientName, existingData, () => { loadQueues(); loadHistory(); });
     }
     function closeVitalsModal() {
       document.getElementById('modal-vitals').classList.remove('open');

@@ -133,7 +133,8 @@ def test_trial_1000_credits_ends_hospital(db, make_hospital):
 
 def test_meter_pause_and_cap():
     t = [0.0]
-    m = ce.RecordingMeter(cap_seconds=60, clock=lambda: t[0])
+    assert ce.DICTATION_CAP_SECONDS == 120
+    m = ce.RecordingMeter(cap_seconds=ce.DICTATION_CAP_SECONDS, clock=lambda: t[0])
     t[0] = 10.0
     m.pause()
     t[0] = 500.0                                    # paused: not counted
@@ -141,7 +142,7 @@ def test_meter_pause_and_cap():
     t[0] = 505.5
     assert m.due() == 15 and m.due(final=True) == 16
     t[0] = 9999.0
-    assert m.due(final=True) == 60 and m.cap_reached()
+    assert m.due(final=True) == 120 and m.cap_reached()
 
 
 def test_topup_request_flow(db, make_hospital, make_user):

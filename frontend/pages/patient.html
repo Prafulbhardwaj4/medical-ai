@@ -110,7 +110,14 @@
     }
 
     .visit-body.open {
-      display: block;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+
+    .visit-body .visit-detail-grid {
+      grid-column: 1 / -1;
     }
 
     .detail-section {
@@ -338,6 +345,14 @@
         </div>
       </div>
 
+      <div class="card" style="margin-bottom:24px">
+        <div class="card-header">
+          <h2>Allergies</h2>
+          <button class="btn btn-outline btn-sm" type="button" onclick="openAllergyModal(patientId, loadAllergyCard)">+ Add allergy</button>
+        </div>
+        <div id="allergy-card-list">Loading…</div>
+      </div>
+
       <!-- Nurse-recorded vitals -->
       <div class="card" id="vitals-card" style="display:none;margin-bottom:24px">
         <div class="card-header">
@@ -425,6 +440,8 @@
 
   <script src="../config.js"></script>
   <script src="../js/api.js"></script>
+  <script src="../js/allergy-modal.js"></script>
+  <script src="../js/doctor-vitals.js"></script>
   <script src="../js/whatsapp-messages.js"></script>
   <script src="../js/tier-catalog.js"></script>
   <script src="../js/upgrade-gate.js"></script>
@@ -446,16 +463,25 @@
       runDoctorDemoPatientTour();
     }
 
+    async function loadAllergyCard() {
+      const box = document.getElementById('allergy-card-list');
+      try {
+        const rows = (await api("GET", `/patients/${patientId}/allergies`)).filter(a => a.is_active);
+        box.innerHTML = rows.map(a => `<div style="${allergyStyle(a.severity)};border-radius:8px;padding:6px 10px;margin-bottom:6px"><strong>${sanitize(a.allergen)}</strong> · ${sanitize(a.severity)}${a.reaction ? ' · ' + sanitize(a.reaction) : ''}</div>`).join('') || 'No known allergies recorded';
+      } catch (e) { box.textContent = 'Could not load allergies'; }
+    }
+
     async function loadPatient() {
       try {
         const p = await api("GET", `/patients/${patientId}`);
+        loadAllergyCard();
         if (!p) return;
         document.title = `ScribeKare — ${p.name}`;
         document.getElementById("p-name").textContent = p.name;
         document.getElementById("p-uid").textContent = p.patient_uid;
         document.getElementById("p-age").textContent = p.age + " yrs";
         document.getElementById("p-gender").textContent = capitalize(p.gender);
-        document.getElementById("p-phone").textContent = p.phone;
+        document.getElementById("p-phone").textContent = formatPhone(p.phone);
         document.getElementById("p-address").textContent = p.address || "—";
       } catch (e) {
         toast(e.message, "error");
@@ -516,7 +542,6 @@
               <span style="font-size:0.82rem;color:var(--teal);font-weight:500">${sanitize(v.doctor_name || "")}${v.doctor_specialization ? ` · ${sanitize(v.doctor_specialization)}` : ""}</span>
             </div>
             <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px">
-              <span class="badge ${waClass}">WhatsApp: ${sanitize(v.whatsapp_status)}</span>
               <button class="btn btn-outline btn-sm" onclick="event.stopPropagation(); voidConsultation(${v.id})" style="color:var(--danger);border-color:var(--danger)">Void</button>
               <span class="chevron" id="chevron-${i}">▾</span>
             </div>
@@ -541,7 +566,7 @@
             </div>` : ""}
             <div class="detail-section">
               <div class="detail-label">Medicines</div>
-              <div>${meds.length ? meds.map(m => `<span class="med-pill">${sanitize(m.name)} ${sanitize(m.dosage)} — ${sanitize(m.frequency)}${m.duration ? " × " + sanitize(m.duration) : ""}</span>`).join("") : "—"}</div>
+              <div>${meds.length ? meds.map(m => `<span class="med-pill">${m.action && m.action !== "NEW" ? `<strong>${sanitize(m.action)}</strong> ` : ""}${sanitize(m.name)} ${sanitize(m.dosage)} — ${sanitize(m.frequency)}${m.duration ? " × " + sanitize(m.duration) : ""}</span>`).join("") : "—"}</div>
               <div id="schedule-x-status-${v.id}" style="margin-top:8px"></div>
             </div>
             ${tests.length ? `<div class="detail-section">
@@ -552,19 +577,11 @@
               <div class="detail-label">Lab Reports</div>
               <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
                 ${(testOrdersByConsultation[v.id] || []).map(o => `<span class="test-pill">${sanitize(o.test_name)}${o.status !== 'verified_released' ? ` <span class="badge badge-grey" style="font-size:10px">${sanitize(o.status.replace('_',' '))}</span>` : ''}</span>`).join("")}
-                ${(() => {
-                  const allOrders = testOrdersByConsultation[v.id] || [];
-                  const readyOrders = allOrders.filter(o => o.status === 'verified_released');
-                  if (!readyOrders.length) return '';
-                  const pendingCount = allOrders.length - readyOrders.length;
-                  return `<button class="btn btn-outline btn-sm" onclick="downloadTestReport([${readyOrders.map(o => o.id).join(',')}])">
-                    View Report${pendingCount ? ` (${readyOrders.length} of ${allOrders.length} ready)` : ' (Combined)'}
-                  </button>`;
-                })()}
               </div>
             </div>` : ""}
             ${v.advice ? `<div class="detail-section"><div class="detail-label">Advice</div><div class="detail-value">${sanitize(v.advice)}</div></div>` : ""}
             ${v.followup ? `<div class="detail-section"><div class="detail-label">Follow-up</div><div class="detail-value">${sanitize(v.followup)}</div></div>` : ""}
+            ${[["Emergency warning", v.red_flags], ["Referral", v.referral], ["Past history", v.past_history]].filter(x => x[1]).map(([t, val]) => `<div class="detail-section"><div class="detail-label">${t}</div><div class="detail-value">${sanitize(val)}</div></div>`).join("")}
           </div>
         </div>`;
         }).join("");
@@ -598,8 +615,8 @@
       const body = document.getElementById(`visit-body-${i}`);
       const chev = document.getElementById(`chevron-${i}`);
       const opening = !body.classList.contains("open");
-      body.classList.toggle("open");
-      chev.style.transform = body.classList.contains("open") ? "rotate(180deg)" : "";
+      toggleSmooth(body);
+      chev.style.transform = opening ? "rotate(180deg)" : "";
       if (opening && consultationId) loadScheduleXStatus(consultationId);
     }
 
@@ -772,11 +789,18 @@
                 <div style="font-size:12px;color:var(--slate);text-transform:uppercase;letter-spacing:0.04em">${sanitize(k)}</div>
                 <div style="font-weight:600;font-size:15px">${sanitize(v)}</div>
               </div>
-            `).join('');
+            `).join('') + '<div style="grid-column:1/-1"><button type="button" class="btn btn-outline btn-sm" onclick="editPatientVitals()">✏️ Edit vitals</button></div>';
             card.style.display = '';
           }
         }
       } catch (e) { /* no checkin today — ignore */ }
+    }
+
+    async function editPatientVitals() {
+      try {
+        const c = await api("GET", `/patients/${patientId}/checkin-today`);
+        openDoctorVitals(c.checkin_id, c.patient_name, c.vitals_data, () => location.reload());
+      } catch (e) { toast(e.message, "error"); }
     }
 
     async function sendForVitals() {

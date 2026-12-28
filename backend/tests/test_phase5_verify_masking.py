@@ -55,4 +55,4 @@ def test_prescription_verify_whitelists_medicine_fields():
     import json
     from app.routers import consultations
     src = open(consultations.__file__, encoding="utf-8").read()
-    assert '("name", "brand_name", "dosage", "frequency", "duration", "schedule")' in src
+    assert '("name", "brand_name", "dosage", "frequency", "duration", "schedule", "action")' in src

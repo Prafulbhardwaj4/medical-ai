@@ -68,6 +68,26 @@ def save_template(body: SaveTemplateIn, current_doctor: Doctor = Depends(get_cur
     if not body.morning_times and not body.afternoon_times and not body.evening_times:
         raise HTTPException(status_code=400, detail="Select at least one time slot")
 
+    spans = []
+    for slot_time in set(body.morning_times + body.afternoon_times + body.evening_times):
+        try:
+            parsed = dt.strptime(slot_time, "%H:%M")
+            length = int((body.custom_windows or {}).get(slot_time) or 60)
+        except (ValueError, TypeError):
+            raise HTTPException(status_code=400, detail="Times must be in HH:MM format")
+        start = parsed.hour * 60 + parsed.minute
+        cap = body.capacity_same
+        if body.capacity_mode == "per_period":
+            cap = max((c for times, c in ((body.morning_times, body.capacity_morning),
+                                          (body.afternoon_times, body.capacity_afternoon),
+                                          (body.evening_times, body.capacity_evening)) if slot_time in times))
+        if length < cap * 4:
+            raise HTTPException(status_code=400, detail=f"The {slot_time} slot is {length} minutes, so it allows at most {length // 4} patients (4 minutes each)")
+        spans.append((start, start + length))
+    spans.sort()
+    if any(later[0] < earlier[1] for earlier, later in zip(spans, spans[1:])):
+        raise HTTPException(status_code=400, detail="Time slots cannot overlap")
+
     t = db.query(DoctorAvailabilityTemplate).filter(DoctorAvailabilityTemplate.doctor_id == target.id).first()
     if not t:
         t = DoctorAvailabilityTemplate(doctor_id=target.id, hospital_id=target.hospital_id)
@@ -136,7 +156,7 @@ def _regenerate_from_template(db: Session, target: Doctor, body: SaveTemplateIn)
             return {"morning": body.capacity_morning, "afternoon": body.capacity_afternoon, "evening": body.capacity_evening}[period]
         return body.capacity_same
 
-    DEFAULT_WINDOW_MINUTES = 120  # the on-screen label of every slot is a 2-hour window (e.g. 10:00 - 12:00)
+    DEFAULT_WINDOW_MINUTES = 60  # the on-screen label of every slot is a 1-hour window (e.g. 10:00 - 11:00)
 
     def _minutes_between(t1: str, t2: str) -> int:
         d1 = dt.strptime(t1, "%H:%M")
@@ -165,11 +185,6 @@ def _regenerate_from_template(db: Session, target: Doctor, body: SaveTemplateIn)
                 times_seen_today.add(t)
                 if current_date == today and t <= _now_hhmm:
                     continue  # never recreate a slot whose start time has already passed today
-                if (current_date, t) in booked_keys:
-                    # keep existing bookings, but let capacity follow the new template (never below bookings)
-                    _bs = booked_slots[(current_date, t)]
-                    _bs.capacity = max(cap, _bs.booked_count)
-                    continue  # an already-booked slot occupies this exact date/time
                 if t in (body.custom_windows or {}) and body.custom_windows[t]:
                     window = int(body.custom_windows[t])  # explicit From/To duration wins over any inferred gap
                 elif idx + 1 < len(sorted_times):
@@ -178,6 +193,12 @@ def _regenerate_from_template(db: Session, target: Doctor, body: SaveTemplateIn)
                         window = DEFAULT_WINDOW_MINUTES  # never longer than the window shown on screen
                 else:
                     window = DEFAULT_WINDOW_MINUTES
+                if (current_date, t) in booked_keys:
+                    # keep existing bookings, but let capacity and length follow the new template
+                    _bs = booked_slots[(current_date, t)]
+                    _bs.capacity = max(cap, _bs.booked_count)
+                    _bs.window_minutes = max(window, _bs.capacity * 4)  # never under 4 minutes each
+                    continue  # an already-booked slot occupies this exact date/time
                 slot = DoctorSlot(
                     doctor_id=target.id, hospital_id=target.hospital_id,
                     slot_date=current_date, slot_time=t, period=period, capacity=cap,

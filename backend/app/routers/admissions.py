@@ -43,7 +43,7 @@ from app.models.consultation import Consultation
 from app.models.doctor import UserRole
 from app.utils.auth import get_current_doctor, ist_today
 from app.utils.plan_gate import require_feature, hospital_has_feature
-from app.utils.timezone import now_ist_naive, ist_day_bounds, IST
+from app.utils.timezone import now_ist_naive, ist_day_bounds, IST, parse_to_ist_naive
 from app.utils.audit import log_action, stage_action, log_record_access
 from app.utils.roles import require_roles, effective_role, ADMISSION_ROLES
 from app.utils import scoped
@@ -2407,7 +2407,7 @@ def discharge_patient(admission_id: str, body: DischargeIn, current_doctor: Doct
     if discharge_type == "lama_dama":
         a.capacity_evaluation_note = (body.capacity_evaluation_note or "").strip() or None
     elif discharge_type == "death":
-        a.time_of_death = datetime.fromisoformat(body.time_of_death)
+        a.time_of_death = parse_to_ist_naive(body.time_of_death)
         a.certifying_doctor_id = body.certifying_doctor_id
         a.cause_of_death = body.cause_of_death.strip()
         a.is_mlc = body.is_mlc

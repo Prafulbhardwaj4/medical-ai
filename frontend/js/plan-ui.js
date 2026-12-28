@@ -15,9 +15,13 @@
 
   // feature key -> things that must disappear when the plan does not include it
   var HIDE = {
-    ipd: ['a[href*="admissions.html"]', 'a[href*="admission-detail.html"]', 'a[href$="rooms.html"]',
-      '[onclick*="admissions.html"]', '[data-feature="ipd"]'],
-    lab: ['a[href="lab.html"]', 'a[href$="/lab.html"]', 'a[href$="tests-catalog.html"]', '[data-feature="lab"]'],
+    ipd: ['a[href*="admissions.html"]', 'a[href*="admission-detail.html"]',
+      '[onclick*="admissions.html"]', '[data-feature="ipd"]',
+      '#btn-send-admit', '[onclick*="openSendToAdmissionModal"]', '#pharm-admission-card-desktop', '#pharmacy-admission-view',
+      '#tab-btn-admission', '[onclick="showPharmSection(\'admission\')"]',
+      '#section-admitted', '#tab-btn-admitted', '[onclick="showLabSection(\'admitted\')"]'],
+    lab: ['a[href="lab.html"]', 'a[href$="/lab.html"]', 'a[href$="tests-catalog.html"]', '[data-feature="lab"]',
+      '[onclick*="openReportsModal"]', '.doc-filter-chip[data-type="test_report"]'],
     pharmacy: ['a[href$="pharmacy.html"]', 'a[href$="medicines.html"]', '[data-feature="pharmacy"]'],
     assistant_portal: ['a[href$="assistant.html"]', '[data-feature="assistant_portal"]'],
     staff_chat: ['.chat-header-btn', '.chat-panel', '.chat-backdrop', '[data-feature="staff_chat"]'],

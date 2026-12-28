@@ -1,7 +1,9 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from datetime import datetime
 from typing import Optional, List, Literal, Dict
 from app.schemas.admission import RadiologyFormFIn
+from app.utils.schedules import normalize, UNVERIFIED
+from app.utils.note_fields import normalize_action
 
 class MedicineItem(BaseModel):
     name: str
@@ -9,9 +11,22 @@ class MedicineItem(BaseModel):
     dosage: str
     frequency: str
     duration: str
-    schedule: Literal["otc", "controlled"] = "controlled"
+    schedule: str = UNVERIFIED  # otc / h / h1 / x / rx_verify; the server overwrites it from the drug list
     times_per_day: Optional[float] = None
     duration_days: Optional[int] = None
+    action: str = "NEW"  # NEW / CONTINUE / STOP / CHANGE DOSE / REPLACE
+    replaces: str = ""
+    check: str = ""  # why the doctor should look twice; never printed
+
+    @field_validator("action", mode="before")
+    @classmethod
+    def _action(cls, v):
+        return normalize_action(v)
+
+    @field_validator("schedule", mode="before")
+    @classmethod
+    def _schedule(cls, v):
+        return normalize(v)
 
 class StructureRequest(BaseModel):
     transcript: Optional[str] = None
@@ -30,6 +45,24 @@ class ConsultationStructured(BaseModel):
     clinical_indication: Optional[str] = None
     advice: Optional[str] = ""
     followup: Optional[str] = ""
+    nurse_instructions: Optional[str] = None  # None = leave the saved text as it is
+    past_history: Optional[str] = None
+    current_medicines: Optional[str] = None
+    allergies: Optional[str] = None
+    red_flags: Optional[str] = None
+    referral: Optional[str] = None
+    allergy_override_reason: Optional[str] = Field(default=None, max_length=300)
+
+class SafetyCheckIn(BaseModel):
+    medicines: list = Field(default_factory=list, max_length=60)
+    tests: list[str] = Field(default_factory=list, max_length=60)
+    allergies: str = Field(default="", max_length=1000)
+
+
+class PatientRecordIn(BaseModel):
+    past_history: str = Field(default="", max_length=2000)
+    current_medicines: str = Field(default="", max_length=2000)
+
 
 class ConsultationOut(BaseModel):
     id: int
@@ -70,6 +103,12 @@ class ConsultationHistoryItem(BaseModel):
     advice: Optional[str]
     followup: Optional[str]
     whatsapp_status: str
+    nurse_instructions: Optional[str] = None
+    past_history: Optional[str] = None
+    current_medicines: Optional[str] = None
+    allergies: Optional[str] = None
+    red_flags: Optional[str] = None
+    referral: Optional[str] = None
     doctor_name: Optional[str] = None
     doctor_specialization: Optional[str] = None
     vitals: Optional[str] = None

@@ -15,6 +15,12 @@ def now_ist_naive() -> datetime:
     return datetime.now(IST).replace(tzinfo=None)
 
 
+def parse_to_ist_naive(value: str) -> datetime:
+    """An ISO date-time from the browser as naive IST. A value with no offset is already IST."""
+    dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return dt.astimezone(IST).replace(tzinfo=None) if dt.tzinfo else dt
+
+
 def ist_today() -> date:
     """Today's calendar date in IST."""
     return now_ist_naive().date()

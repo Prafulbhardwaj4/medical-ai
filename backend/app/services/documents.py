@@ -22,6 +22,7 @@ from app.utils.timezone import now_ist
 log = logging.getLogger(__name__)
 
 _issued_at = contextvars.ContextVar("document_issued_at", default=None)
+_room = contextvars.ContextVar("document_room", default=None)
 LIVE_KWARGS = {"is_duplicate"}                      # the "DUPLICATE" stamp comes from how it is opened, not from the freeze
 _SKIP_COLUMNS = ("password", "otp", "token_hash", "logo")  # never frozen (logo is read live at export time)
 
@@ -29,6 +30,30 @@ _SKIP_COLUMNS = ("password", "otp", "token_hash", "logo")  # never frozen (logo 
 def issued_at_now():
     """What generators use instead of now_ist(): the date the document was issued."""
     return _issued_at.get() or now_ist()
+
+
+def document_room():
+    """The doctor's room as it was when the document was issued (frozen with it), or None."""
+    return _room.get()
+
+
+def _room_for(db, name, args):
+    """Room the doctor sat in for this visit. Fixed on the check-in once the consultation is done; before that, the live room."""
+    if name != "generate_prescription_pdf":
+        return None
+    try:
+        from app.models.checkin import Checkin
+        from app.routers.patients import get_doctor_current_room
+        c, p = args["consultation"], args["patient"]
+        day = (c.created_at or now_ist()).date()
+        ci = db.query(Checkin).filter(Checkin.patient_id == p.id, Checkin.doctor_id == c.doctor_id,
+                                      Checkin.visit_date == day).order_by(Checkin.id.desc()).first()
+        if ci is not None and ci.consult_finished_at is not None:
+            return ci.doctor_room or None
+        return get_doctor_current_room(db, c.doctor_id, p.hospital_id)
+    except Exception:
+        log.exception("Could not work out the doctor room for %s", name)
+        return None
 
 
 # ---------- freeze / thaw ----------
@@ -163,7 +188,8 @@ def frozen_pdf(fn):
                                                      DocumentSnapshot.ref_key == ref_key).first()
             if snap is None or snap.stale:
                 issued = now_ist()
-                payload = {"args": {k: _freeze(v) for k, v in bound.arguments.items()}, "issued_at": issued.isoformat()}
+                payload = {"args": {k: _freeze(v) for k, v in bound.arguments.items()}, "issued_at": issued.isoformat(),
+                           "room": _room_for(db, name, bound.arguments)}
                 if snap is None:
                     snap = DocumentSnapshot(hospital_id=hospital_id, patient_id=patient_id, doc_type=doc_type,
                                             ref_key=ref_key, number=number, issued_at=issued.replace(tzinfo=None),
@@ -178,10 +204,12 @@ def frozen_pdf(fn):
             _restore_logo(db, bound_args)
             bound_args.update(live)
             token = _issued_at.set(datetime.fromisoformat(payload["issued_at"]))
+            room_token = _room.set(payload.get("room"))
             try:
                 return build((), bound_args)
             finally:
                 _issued_at.reset(token)
+                _room.reset(room_token)
         except IntegrityError:                       # two requests froze it at the same moment: use live data once
             db.rollback()
             return build(args, kwargs)

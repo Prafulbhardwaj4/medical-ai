@@ -107,6 +107,63 @@
 
     .context-card.blue .context-card-title {
       color: #1e40af;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    body.rx-done #patient-context-card,
+    body.rx-done #last-visit-wrap {
+      display: none !important;
+    }
+
+    #med-rows { counter-reset: med; }
+    #med-rows .med-row { counter-increment: med; display: grid; gap: 10px; align-items: end;
+      grid-template-columns: 24px 1fr 1fr 1fr 44px;
+      grid-template-areas: "note note note note note" "num name dose dur x" "num brand freq sched x" "num act rep rep x"; }
+    #med-rows .med-action { grid-area: act; }
+    #med-rows .med-check { grid-area: note; font-size: 12px; color: #92400e; }
+    #med-rows .med-replaces { grid-area: rep; }
+    #med-rows .med-row::before { content: counter(med) "."; grid-area: num; align-self: center; font-weight: 700; }
+    #med-rows .med-row:only-of-type::before { visibility: hidden; }
+    #med-rows .med-row > div:not([class]) { grid-area: note; }
+    #med-rows .med-name { grid-area: name; }
+    #med-rows .med-brand { grid-area: brand; }
+    #med-rows .med-dosage { grid-area: dose; }
+    #med-rows .med-freq { grid-area: freq; }
+    #med-rows .med-dur { grid-area: dur; }
+    #med-rows .med-schedule { grid-area: sched; }
+    #med-rows .btn-remove-med { grid-area: x; align-self: center; width: 44px; height: 44px; font-size: 24px; position: static; }
+    @media (max-width: 700px) {
+      #med-rows .med-row { grid-template-columns: 20px 1fr 1fr 44px;
+        grid-template-areas: "note note note note" "num name name x" "num brand brand x" "num dose freq x" "num dur sched x" "num act rep x"; }
+    }
+    .test-row { display: grid; grid-template-columns: 28px 1fr auto 40px; gap: 10px; align-items: center; width: 100%;
+      border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 14px; }
+    .fld-tag { position: relative; border: 0; border-radius: 999px; padding: 4px 12px; cursor: pointer;
+      background: var(--smoke); color: var(--navy); border: 1px solid var(--border); font: inherit; font-size: 13px; }
+    .fld-box { border: 1.5px solid var(--border); border-radius: var(--radius); background: var(--white); padding: 8px; }
+    .fld-box { display: flex; flex-wrap: wrap; gap: 6px; }
+    .fld-box > div { display: contents !important; }
+    .fld-box:has(textarea) { min-height: 114px; }
+    .fld-box .fld-tag { align-self: flex-start; height: 32px; }
+    .fld-box textarea, .fld-box input { flex: 1 1 180px; width: auto !important; min-width: 0; min-height: 32px !important; margin: 0; resize: none; border: 0 !important; box-shadow: none !important; outline: 0; background: transparent; padding: 4px !important; }
+    .fld-box textarea { height: auto !important; }
+    .fld-box:has(.fld-tag) textarea::placeholder, .fld-box:has(.fld-tag) input::placeholder { color: transparent; }
+    #test-chips { gap: 0 !important; }
+    #test-chips .test-row { grid-template-columns: 36px 2fr 1fr 90px 44px; border-radius: 0; border-top: 0; }
+    #test-chips .test-head { border-top: 1px solid var(--border); background: var(--smoke); font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--slate); }
+    #test-chips .test-row > button, #test-chips .test-row > a { justify-self: end; }
+    .fld-tag:hover span { visibility: hidden; }
+    .fld-tag:hover::after { content: "✕"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+
+    #steps {
+      display: none !important;
+    }
+
+    .context-card.blue .context-card-title button:first-of-type {
+      margin-left: auto;
     }
 
     .refer-card-body {
@@ -279,12 +336,25 @@
 
       <div class="card" style="margin-bottom:16px" id="patient-context-card">
         <div class="card-header">
-          <p id="patient-label" style="margin:0">Loading patient…</p>
+          <div>
+            <h2 style="margin:0 0 8px">Consultation Details</h2>
+            <p id="patient-label" style="margin:0">Loading patient…</p>
+          </div>
           <button class="btn btn-primary" onclick="openReportsModal(patientId)" data-tutorial-id="consult-reports-btn">📋 Reports</button>
         </div>
         <div class="consult-context-grid">
+          <div class="context-card" id="allergy-section">
+            <div class="context-card-title" style="display:flex;justify-content:space-between;align-items:center">
+              <span>Allergies</span>
+              <button class="btn btn-outline btn-sm" type="button" onclick="addAllergyFromPanel()">+ Add allergy</button>
+            </div>
+            <div id="allergy-list" style="display:flex;gap:8px;flex-wrap:wrap;font-size:13px">Loading…</div>
+          </div>
           <div id="nurse-vitals-wrap" class="context-card blue">
-            <div class="context-card-title">Vitals Recorded</div>
+            <div class="context-card-title">Vitals Recorded
+              <button type="button" class="btn btn-outline btn-sm" onclick="editVitals()" title="Edit vitals">✏️</button>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-send-back-vitals" onclick="sendBackForVitals()">Send back for recheck</button>
+            </div>
             <div id="nurse-vitals-summary" style="font-size:0.85rem;color:var(--navy)">No vitals recorded for this visit.</div>
           </div>
         </div>
@@ -297,13 +367,20 @@
             style="font-size:0.75rem;font-weight:700;color:var(--slate);text-transform:uppercase;letter-spacing:0.05em">
             Past Visits</div>
           <button type="button" class="btn btn-outline btn-sm" id="past-visits-show-all-btn" style="display:none"
-            onclick="showAllPastVisits()">Show all</button>
-        </div>
-        <div id="past-visits-search-wrap" style="display:none;margin-bottom:10px">
-          <input class="form-control" id="past-visits-search"
-            placeholder="Search past visits by diagnosis, doctor, or date…" oninput="filterPastVisits()" />
+            onclick="showAllPastVisits()">Show more</button>
         </div>
         <div id="past-visits-list"></div>
+      </div>
+
+      <div class="modal-overlay" id="modal-past-visits">
+        <div class="modal" style="width:96vw;max-width:760px;max-height:85vh;overflow:auto">
+          <div class="modal-header">
+            <h2>Past Visits</h2><button class="modal-close" onclick="closeModal('modal-past-visits')">×</button>
+          </div>
+          <input class="form-control" id="past-visits-search" style="margin-bottom:12px"
+            placeholder="Search past visits by diagnosis, doctor, or date…" oninput="filterPastVisits()" />
+          <div id="past-visits-all"></div>
+        </div>
       </div>
 
       <!-- STEP 1: Record -->
@@ -342,6 +419,7 @@
           </div>
           <div class="timer" id="timer">00:00</div>
           <p id="record-hint" class="record-status">Click to start recording</p>
+          <p id="dictation-note" style="display:none;font-size:0.75rem;color:var(--slate-light);margin:6px 0 0;text-align:center">Up to 2 minutes. You are charged only for the seconds you use.</p>
           <p style="font-size:0.75rem;color:var(--slate-light);margin:6px 0 0;text-align:center">Avoid saying the patient's name or phone number while recording.</p>
         </div>
         </div>
@@ -369,27 +447,19 @@
         </div>
         <div class="card-header">
           <div style="display:flex;align-items:center;gap:10px">
-            <h2 id="panel-2-title">Review & Edit Prescription</h2>
+            <h2 id="panel-2-title" style="display:none">Review & Edit Prescription</h2>
             <span class="badge badge-teal" id="panel-2-ai-badge">AI Structured</span>
           </div>
           <button class="btn btn-primary btn-sm" id="panel-2-reports-btn" style="display:none" onclick="openReportsModal(patientId)">📋 Reports</button>
         </div>
 
-        <div class="section-block" id="allergy-section">
-          <div class="section-title" style="display:flex;justify-content:space-between;align-items:center">
-            <span>Allergies</span>
-            <button class="btn btn-outline btn-sm" type="button" onclick="addAllergyFromPanel()">+ Add allergy</button>
-          </div>
-          <div id="allergy-list" style="display:flex;gap:8px;flex-wrap:wrap;font-size:13px">Loading…</div>
-        </div>
-
-        <div class="section-block" id="vitals-section">
-          <div class="section-title">Vitals <span style="font-weight:400;color:var(--slate)">(if recorded)</span></div>
-          <div class="form-row-3" id="vitals-review-fields"></div>
-          <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
-            <input class="form-control" id="recheck-vital-note" placeholder="e.g. Repeat BP after 10 min rest"
-              style="flex:1" />
-            <button class="btn btn-outline btn-sm" onclick="sendBackForVitals()">Send back for recheck</button>
+        <div class="section-block" id="vitals-section" style="display:none">
+          <div class="context-card blue">
+            <div class="context-card-title">Vitals
+              <button type="button" class="btn btn-outline btn-sm" onclick="editVitals()" title="Edit vitals">✏️</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="sendBackForVitals()">Send back for recheck</button>
+            </div>
+            <div id="vitals-review-fields" style="font-size:0.85rem;color:var(--navy)"></div>
           </div>
         </div>
 
@@ -413,7 +483,19 @@
               style="display:none;position:absolute;z-index:20;background:#fff;border:1px solid var(--border);
               border-radius:8px;max-height:220px;overflow-y:auto;width:100%;box-shadow:0 4px 12px rgba(0,0,0,0.08);margin-top:4px"></div>
           </div>
+          <datalist id="freq-options"></datalist>
+          <datalist id="dur-options"></datalist>
           <div id="med-rows" style="margin-top:12px"></div>
+          <div id="safety-warnings" style="display:none;margin-top:10px;padding:10px 12px;border:1px solid #f59e0b;border-radius:8px;background:var(--smoke);font-size:13px"></div>
+          <div id="not-mentioned" style="margin-top:10px;font-size:13px;color:var(--slate)"></div>
+          <details id="record-box" style="margin-top:10px;font-size:13px">
+            <summary>Patient record: history and current medicines</summary>
+            <label class="form-label">Past history</label>
+            <textarea class="form-control" id="record-history" rows="2"></textarea>
+            <label class="form-label">Current medicines (one per line)</label>
+            <textarea class="form-control" id="record-meds" rows="3"></textarea>
+            <button type="button" class="btn btn-outline btn-sm" style="margin-top:6px" onclick="saveRecord()">Save record</button>
+          </details>
         </div>
 
         <div class="section-block" id="test-catalog-block">
@@ -427,7 +509,7 @@
           </div>
           <div id="test-chips" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"></div>
           <div id="test-total-fee" style="margin-top:10px;font-size:14px;font-weight:600;display:none"></div>
-          <input class="form-control" id="test-clinical-indication"
+          <input class="form-control" style="display:none" id="test-clinical-indication"
             placeholder="Clinical indication / provisional diagnosis (e.g. suspected DKA) — optional"
             style="margin-top:12px" />
         </div>
@@ -453,6 +535,31 @@
         <div class="section-block" id="followup-section">
           <div class="section-title">Follow-up Instructions</div>
           <textarea class="form-control" id="f-followup" rows="2" placeholder="e.g. Review after 5 days"></textarea>
+        </div>
+
+        <div class="section-block" id="redflags-section">
+          <div class="section-title">Emergency Warning (printed on the prescription)</div>
+          <textarea class="form-control" id="f-red-flags" rows="2" placeholder="e.g. Go to emergency if chest pain"></textarea>
+        </div>
+
+        <div class="section-block" id="referral-section">
+          <div class="section-title">Referral</div>
+          <textarea class="form-control" id="f-referral" rows="2" placeholder="e.g. Refer to a cardiologist"></textarea>
+        </div>
+
+        <div class="section-block" id="history-section">
+          <div class="section-title">Past History <span style="font-size:12px;color:var(--slate);font-weight:400">(saved to patient record when you confirm)</span></div>
+          <textarea class="form-control" id="f-past-history" rows="2"></textarea>
+        </div>
+
+        <div class="section-block" id="current-meds-section">
+          <div class="section-title">Current Medicines <span style="font-size:12px;color:var(--slate);font-weight:400">(saved to patient record when you confirm)</span></div>
+          <textarea class="form-control" id="f-current-medicines" rows="2"></textarea>
+        </div>
+
+        <div class="section-block" id="heard-allergies-section">
+          <div class="section-title">Allergies Heard <span style="font-size:12px;color:var(--slate);font-weight:400">(check; saved to patient record when you confirm)</span></div>
+          <textarea class="form-control" id="f-allergies" rows="2"></textarea>
         </div>
 
         <div class="section-block" id="nurse-instructions-section">
@@ -487,7 +594,6 @@
           </div> -->
 
           <div style="display:flex;justify-content:center;gap:12px;margin-top:16px;flex-wrap:wrap">
-            <button class="btn btn-outline" onclick="goStep(2)">← Edit</button>
             <!-- <button class="btn btn-outline btn-lg" onclick="copyPdfLink()">🔗 Copy PDF Link</button> -->
             <button class="btn btn-outline btn-lg" onclick="viewPdf()">📄 View PDF</button>
             <button class="btn btn-navy btn-lg" onclick="goBack()">Done</button>
@@ -553,6 +659,8 @@
 
   <script src="../config.js"></script>
   <script src="../js/api.js"></script>
+  <script src="../js/allergy-modal.js"></script>
+  <script src="../js/doctor-vitals.js"></script>
   <script src="../js/tier-catalog.js"></script>
   <script src="../js/upgrade-gate.js"></script>
   <script src="../js/tutorial.js"></script>
@@ -675,27 +783,23 @@
     }
 
     function renderVitalsReview() {
-      const wrap = document.getElementById('vitals-review-fields');
       const entries = Object.entries(currentVitals).filter(([, v]) => v);
-      if (!entries.length) {
-        wrap.innerHTML = '<p style="color:var(--slate-light);font-size:0.85rem;grid-column:1/-1">No vitals recorded.</p>';
-        return;
-      }
-      wrap.innerHTML = entries.map(([key, value]) => `
-        <div class="form-group">
-          <label class="form-label">${VITALS_KEY_TO_LABEL[key] || sanitize(key)}</label>
-          <input class="form-control" data-vital-key="${sanitize(key)}" value="${sanitize(value || '')}" />
-        </div>
-      `).join('');
+      const html = entries.length
+        ? entries.map(([k, v]) => `<strong>${sanitize(VITALS_KEY_TO_LABEL[k] || k)}:</strong> ${sanitize(v)}`).join(' &nbsp;·&nbsp; ')
+        : 'No vitals recorded for this visit.';
+      ['nurse-vitals-summary', 'vitals-review-fields'].forEach(id => { document.getElementById(id).innerHTML = html; });
+    }
+
+    async function editVitals() {
+      try {
+        const c = await api("GET", `/patients/${patientId}/checkin-today`);
+        if (!c.exists) { toast("No check-in for this patient today.", "info"); return; }
+        openDoctorVitals(c.checkin_id, c.patient_name, c.vitals_data, loadNurseVitals);
+      } catch (e) { toast(e.message, "error"); }
     }
 
     function collectVitalsPayload() {
-      const payload = {};
-      document.querySelectorAll('#vitals-review-fields [data-vital-key]').forEach(inp => {
-        const val = inp.value.trim();
-        if (val) payload[inp.getAttribute('data-vital-key')] = val;
-      });
-      return payload;
+      return { ...currentVitals };
     }
 
     async function loadPatient() {
@@ -708,29 +812,38 @@
 
     let allPastVisits = [];
 
-    function renderVisitRow(v, isLast) {
+    function renderVisitRow(v) {
       const meds = safeJSON(v.medicines, []);
-      const medText = meds.length ? meds.map(m => m.brand_name ? `${m.name} (${m.brand_name}) ${m.dosage}` : `${m.name} ${m.dosage}`).join(", ") : "—";
+      const visitBox = (title, body, wide) => `
+        <div style="background:var(--smoke);border-radius:8px;padding:10px 12px;line-height:1.6;overflow-wrap:anywhere;${wide ? 'grid-column:1/-1' : ''}">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--slate);margin-bottom:4px">${title}</div>
+          ${body}
+        </div>`;
       return `
-        <div style="border-bottom:1px solid var(--border);padding:10px 0;${isLast ? 'border-bottom:none' : ''}">
-          <div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="togglePastVisit(${v.id})">
-            <span style="font-size:0.85rem;font-weight:600;color:var(--navy)">${formatDate(v.created_at)} — ${sanitize(v.diagnosis || 'No diagnosis recorded')}</span>
-            <span style="font-size:0.78rem;color:var(--slate)" id="pv-toggle-${v.id}">Expand ▾</span>
+        <details style="background:var(--white,#fff);border:1px solid var(--border);border-left:4px solid var(--teal);border-radius:var(--radius);padding:10px 14px;margin-bottom:8px;font-size:0.85rem;color:var(--navy)">
+          <summary style="cursor:pointer">
+            <strong>${formatDate(v.created_at)}</strong> · ${sanitize(v.diagnosis || 'No diagnosis recorded')}
+            <span style="color:var(--slate)"> · ${sanitize(v.doctor_name || '—')}</span>
+          </summary>
+          <div style="margin-top:12px;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+            ${visitBox('Symptoms', sanitize(v.chief_complaint || '—'))}
+            ${visitBox('Diagnosis', sanitize(v.diagnosis || '—'))}
+            ${visitBox('Vitals', Object.entries(safeJSON(v.vitals, {}) || {}).filter(([, x]) => x).map(([k, x]) => `${sanitize(VITALS_KEY_TO_LABEL[k] || k)}: ${sanitize(String(x))}`).join(' · ') || '—', true)}
+            ${visitBox('Medicines', meds.length ? `<div style="display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${meds.map(m => `
+              <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:8px 10px">
+                <strong>${sanitize(m.name)}${m.brand_name ? ` (${sanitize(m.brand_name)})` : ''}</strong>
+                <div style="color:var(--slate)">${sanitize([m.dosage, m.frequency, m.duration].filter(Boolean).join(' · ') || '—')}</div>
+              </div>`).join('')}</div>` : '—', true)}
+            ${visitBox('Advice', sanitize(v.advice || '—'))}
+            ${visitBox('Follow-up', sanitize(v.followup || '—'))}
           </div>
-          <div id="pv-body-${v.id}" style="display:none;margin-top:8px;font-size:0.85rem;color:var(--navy)">
-            <div style="margin-bottom:4px"><strong>Doctor:</strong> ${sanitize(v.doctor_name || '—')}</div>
-            <div style="margin-bottom:4px"><strong>Diagnosis:</strong> ${sanitize(v.diagnosis || '—')}</div>
-            <div style="margin-bottom:4px"><strong>Medicines:</strong> ${sanitize(medText)}</div>
-            <div style="margin-bottom:4px"><strong>Advice:</strong> ${sanitize(v.advice || '—')}</div>
-            <div><strong>Follow-up:</strong> ${sanitize(v.followup || '—')}</div>
-          </div>
-        </div>
+        </details>
       `;
     }
 
     function renderPastVisitsList(list) {
       document.getElementById("past-visits-list").innerHTML = list.length
-        ? list.map((v, i) => renderVisitRow(v, i === list.length - 1)).join('')
+        ? list.map(renderVisitRow).join('')
         : '<p style="color:var(--slate-light);font-size:0.85rem">No visits match your search.</p>';
     }
 
@@ -741,13 +854,13 @@
         (v.doctor_name || "").toLowerCase().includes(q) ||
         formatDate(v.created_at).toLowerCase().includes(q)
       );
-      renderPastVisitsList(filtered);
+      document.getElementById("past-visits-all").innerHTML = filtered.map(renderVisitRow).join('') || '<p>No visits match your search.</p>';
     }
 
     function showAllPastVisits() {
-      document.getElementById("past-visits-search-wrap").style.display = "block";
-      document.getElementById("past-visits-show-all-btn").style.display = "none";
-      renderPastVisitsList(allPastVisits);
+      document.getElementById("past-visits-search").value = "";
+      filterPastVisits();
+      openModal("modal-past-visits");
     }
 
     async function loadLastVisit() {
@@ -756,11 +869,11 @@
         if (!visits || visits.length === 0) return;
         allPastVisits = visits;
 
-        renderPastVisitsList(visits.slice(0, 2));
+        renderPastVisitsList(visits.slice(0, 5));
         const showAllBtn = document.getElementById("past-visits-show-all-btn");
-        if (visits.length > 2) {
+        if (visits.length > 5) {
           showAllBtn.style.display = "inline-block";
-          showAllBtn.textContent = `Show all ${visits.length} previous visits`;
+          showAllBtn.textContent = `Show more (${visits.length} visits)`;
         } else {
           showAllBtn.style.display = "none";
         }
@@ -787,17 +900,17 @@
 
     let isPaused = false;
 
-    // ── Dictation plans: 60-second countdown, one take per visit, tick/cross check ──
+    // ── Dictation plans: 2-minute countdown, one take per visit, tick/cross check ──
     let dictationMode = false;
-    let dictationSeconds = 60;
+    let dictationSeconds = 120;
     function _fmtClock(total) {
       return String(Math.floor(total / 60)).padStart(2, "0") + ":" + String(total % 60).padStart(2, "0");
     }
     function applyDictationUI(secs) {
       dictationMode = true;
-      dictationSeconds = secs || 60;
+      dictationSeconds = secs || 120;
       document.getElementById("timer").textContent = _fmtClock(dictationSeconds);
-      document.getElementById("transcript").closest("div").style.display = "none";
+      document.getElementById("dictation-note").style.display = "";
       document.getElementById("btn-structure").parentElement.style.display = "none";
     }
     function showDictationCheck() {
@@ -818,6 +931,7 @@
       if (!ok) return;
       try {
         await api("POST", `/consultations/dictation/discard/${consultationId}`);
+        document.getElementById('transcript').value = '';  // so the discarded take is not restored
         window.location.reload();
       } catch (e) { toast(e.message, "error"); }
     }
@@ -957,7 +1071,7 @@
             toast("Transcription complete", "success");
             if (wsConnection) wsConnection.close();
           } else if (data.type === "limit" || data.type === "credits_finished") {
-            // Server ended the take (60-second dictation limit, or the credits ran out): stop the microphone; "done" follows.
+            // Server ended the take (2-minute dictation limit, or the credits ran out): stop the microphone; "done" follows.
             if (data.type === "credits_finished") toast("AI scribe credits have finished. This recording was saved.", "info");
             if (isRecording) stopRecording();
           } else if (data.type === "blocked") {
@@ -982,6 +1096,23 @@
             document.getElementById("record-btn").disabled = false;
             if (wsConnection) wsConnection.close();
           }
+        };
+
+        wsConnection.onclose = (event) => {
+          if (event.code < 4000) return;  // normal end of a recording
+          // The server refused this recording: show why, release the microphone and reset the recorder.
+          if (event.reason) toast(event.reason, "error");
+          isRecording = false;
+          clearInterval(timerInterval);
+          timerInterval = null;
+          if (mediaProcessor) {
+            mediaProcessor.processor.disconnect();
+            mediaProcessor.source.disconnect();
+            mediaProcessor.audioContext.close();
+            mediaProcessor = null;
+          }
+          if (currentStream) { currentStream.getTracks().forEach(t => t.stop()); currentStream = null; }
+          fallbackToRest();
         };
 
         wsConnection.onerror = () => {
@@ -1063,13 +1194,12 @@
 
     // ── Send back for recheck (auto-pauses recording, doesn't confirm/close the consultation) ──
     async function sendBackForVitals() {
-      const note = document.getElementById("recheck-vital-note").value.trim();
-      if (!note) { toast("Say what needs to be rechecked.", "info"); return; }
+      const note = ((await promptModal("What needs to be rechecked?")) || "").trim();
+      if (!note) return;
       try {
         await api("POST", `/patients/${patientId}/send-back-vitals`, { note });
         toast("Sent back to nurse for recheck.", "success");
-        document.getElementById("recheck-vital-note").value = "";
-        pauseRecording("Paused — waiting on recheck…");
+        if (isRecording) pauseRecording("Paused — waiting on recheck…");
       } catch (e) { toast(e.message, "error"); }
     }
 
@@ -1104,6 +1234,7 @@
         document.getElementById("f-advice").value = s.advice || "";
         document.getElementById("f-followup").value = s.followup || "";
         document.getElementById("f-nurse-instructions").value = s.nurse_instructions || "";
+        fillNoteFields(s);
 
         // Merge, don't overwrite — the nurse's structured numeric vitals (loaded via
         // loadNurseVitals with overwrite=false) are the source of truth. The AI transcript
@@ -1150,6 +1281,97 @@
         const status = reopenMedicineStatuses[_medRowKey(m)];
         addMedRow(m, status === "dispensed");
       });
+      scheduleSafetyCheck();
+    }
+
+    let safetyTimer = null, recordDirty = false;
+    function scheduleSafetyCheck() {
+      clearTimeout(safetyTimer);
+      safetyTimer = setTimeout(runSafetyCheck, 500);
+    }
+    async function runSafetyCheck() {
+      if (!consultationId) return;
+      try {
+        const r = await api("POST", `/consultations/safety-check/${consultationId}`, {
+          medicines: getMedicines(), tests: selectedTests.filter(t => typeof t === "string"),
+          allergies: document.getElementById("f-allergies").value });
+        const box = document.getElementById("safety-warnings");
+        box.style.display = r.warnings.length ? "block" : "none";
+        box.innerHTML = r.warnings.map(w => `<div>⚠ ${sanitize(w)}</div>`).join("");
+        document.getElementById("not-mentioned").innerHTML = r.not_mentioned.length
+          ? "<strong>Current medicines, not mentioned:</strong> " + r.not_mentioned.map(m => sanitize([m.name, m.dosage, m.frequency].filter(Boolean).join(" "))).join("; ")
+          : "";
+        if (!recordDirty) {
+          document.getElementById("record-history").value = r.record.past_history;
+          document.getElementById("record-meds").value = r.record.current_medicines;
+        }
+      } catch (e) {
+        const box = document.getElementById("safety-warnings");
+        box.style.display = "block";
+        box.textContent = "Safety checks could not run. Check allergies and interactions yourself.";
+      }
+    }
+    async function saveRecord() {
+      try {
+        await api("PUT", `/consultations/patient-record/${consultationId}`, {
+          past_history: document.getElementById("record-history").value,
+          current_medicines: document.getElementById("record-meds").value });
+        recordDirty = false;
+        toast("Patient record saved.", "success");
+        scheduleSafetyCheck();
+      } catch (e) { toast(e.message, "error"); }
+    }
+    document.getElementById("panel-2").addEventListener("input", e => {
+      if (e.target.closest("#record-box")) recordDirty = true;
+    });
+    document.getElementById("panel-2").addEventListener("change", e => {
+      if (!e.target.closest("#record-box")) scheduleSafetyCheck();
+    });
+    new MutationObserver(scheduleSafetyCheck).observe(document.getElementById("med-rows"), { childList: true });
+    new MutationObserver(scheduleSafetyCheck).observe(document.getElementById("test-chips"), { childList: true });
+
+    const SUGGEST = {
+      'freq-options': ['Once daily', 'Twice daily', 'Three times daily', 'Four times daily', 'Every 6 hours', 'Every 8 hours', 'At bedtime', 'Once weekly', 'As needed'],
+      'dur-options': ['1 day', '3 days', '5 days', '7 days', '10 days', '15 days', '1 month', '3 months'],
+    };
+    function showSuggest(e) {
+      const input = e.target, key = input.dataset?.suggest || input.getAttribute?.('list');
+      if (!SUGGEST[key]) return;
+      input.dataset.suggest = key;
+      input.removeAttribute('list');  // replaces the browser's own list
+      document.getElementById('suggest-box')?.remove();
+      const q = e.type === 'input' ? input.value.trim().toLowerCase() : '';
+      const box = document.createElement('div');
+      box.id = 'suggest-box';
+      box.style.cssText = 'position:absolute;left:0;right:0;top:100%;z-index:60;max-height:220px;overflow:auto;background:var(--white);border:1px solid var(--border);border-radius:8px';
+      SUGGEST[key].filter(o => o.toLowerCase().includes(q)).forEach(o => {
+        const item = document.createElement('div');
+        item.textContent = o;
+        item.style.cssText = 'padding:9px 12px;cursor:pointer';
+        item.onmousedown = ev => { ev.preventDefault(); input.value = o; box.remove(); };
+        box.appendChild(item);
+      });
+      input.parentElement.style.position = 'relative';
+      if (box.children.length) input.parentElement.appendChild(box);
+    }
+    document.addEventListener('focusin', showSuggest);
+    document.addEventListener('input', showSuggest);
+    document.addEventListener('focusout', e => { if (e.target.dataset?.suggest) document.getElementById('suggest-box')?.remove(); });
+
+    function timesFromText(text) {
+      const s = String(text || '').toLowerCase().trim();
+      let m;
+      if (/week|month|needed|sos/.test(s)) return null;
+      if ((m = s.match(/^(\d)\s*-\s*(\d)\s*-\s*(\d)$/))) return +m[1] + +m[2] + +m[3];
+      if ((m = s.match(/every\s*(\d+)\s*h/))) return Math.round(24 / +m[1]) || null;
+      if (/four|4 times|\bqid\b/.test(s)) return 4;
+      if (/three|thrice|3 times|\btds\b|\btid\b/.test(s)) return 3;
+      if (/twice|2 times|\bbd\b|\bbid\b/.test(s)) return 2;
+      return /once|daily|bedtime|\bod\b|\bhs\b/.test(s) ? 1 : null;
+    }
+    function daysFromText(text) {
+      const m = String(text || '').toLowerCase().match(/(\d+)\s*(day|week|month)/);
+      return m ? +m[1] * { day: 1, week: 7, month: 30 }[m[2]] : null;
     }
 
     function addMedRow(m = {}, isDispensed = false) {
@@ -1163,7 +1385,7 @@
       // every single confirm regardless of dosage form.
       div.dataset.timesPerDay = (m.times_per_day ?? '') === null ? '' : (m.times_per_day ?? '');
       div.dataset.durationDays = (m.duration_days ?? '') === null ? '' : (m.duration_days ?? '');
-      const schedule = m.schedule || "controlled";
+      const schedule = SCHEDULE_LABELS[m.schedule] ? m.schedule : "rx_verify";
       const dis = isDispensed ? "disabled" : "";
       div.innerHTML = `
         ${isDispensed ? `<div style="grid-column:1/-1;font-size:11.5px;color:var(--teal);font-weight:600;margin-bottom:2px">✓ Already dispensed — locked (can't be edited or removed; add a new line instead if this needs to change)</div>` : ''}
@@ -1181,22 +1403,52 @@
         </div>
         <div class="form-group med-freq" style="margin:0">
           <label class="form-label">Frequency</label>
-          <input class="form-control" value="${sanitize(m.frequency || "")}" placeholder="Twice daily" ${dis} />
+          <input class="form-control" value="${sanitize(m.frequency || "")}" placeholder="Twice daily" list="freq-options" ${dis} />
         </div>
         <div class="form-group med-dur" style="margin:0">
           <label class="form-label">Duration</label>
-          <input class="form-control" value="${sanitize(m.duration || "")}" placeholder="5 days" ${dis} />
+          <input class="form-control" value="${sanitize(m.duration || "")}" placeholder="5 days" list="dur-options" ${dis} />
+        </div>
+        <div class="form-group med-action" style="margin:0">
+          <label class="form-label">Action</label>
+          <select class="form-control" ${dis}>
+            ${["NEW", "CONTINUE", "STOP", "CHANGE DOSE", "REPLACE"].map(a => `<option ${(m.action || "NEW") === a ? "selected" : ""}>${a}</option>`).join("")}
+          </select>
+        </div>
+        <div class="form-group med-replaces" style="margin:0">
+          <label class="form-label">Replaces</label>
+          <input class="form-control" value="${sanitize(m.replaces || "")}" placeholder="Old medicine" ${dis} />
         </div>
         <div class="form-group med-schedule" style="margin:0">
           <label class="form-label">Schedule</label>
-          <select class="form-control" ${dis}>
-            <option value="otc" ${schedule === "otc" ? "selected" : ""}>OTC</option>
-            <option value="controlled" ${schedule === "controlled" ? "selected" : ""}>Controlled</option>
+          <select class="form-control" disabled title="Set from the drug list">
+            ${Object.entries(SCHEDULE_LABELS).map(([v, t]) => `<option value="${v}" ${schedule === v ? "selected" : ""}>${t}</option>`).join("")}
           </select>
         </div>
         ${isDispensed ? '' : `<button class="btn-remove-med" onclick="this.parentElement.remove()" title="Remove">✕</button>`}
       `;
+      if (m.check) {
+        const note = document.createElement("div");
+        note.className = "med-check";
+        note.dataset.check = m.check;
+        note.textContent = "⚠ " + m.check;
+        div.prepend(note);
+      }
+      // A retyped drug is unverified until the server finds it on the drug list again.
+      div.querySelectorAll(".med-name input, .med-brand input").forEach(i =>
+        i.addEventListener("input", () => { div.querySelector(".med-schedule select").value = "rx_verify"; }));
       wrap.appendChild(div);
+    }
+
+    const SCHEDULE_LABELS = { otc: "OTC", h: "H", h1: "H1", x: "X", rx_verify: "Rx - verify" };
+
+    const NOTE_FIELDS = { red_flags: "f-red-flags", referral: "f-referral", past_history: "f-past-history",
+      current_medicines: "f-current-medicines", allergies: "f-allergies" };
+    function fillNoteFields(source) {
+      Object.entries(NOTE_FIELDS).forEach(([key, id]) => { document.getElementById(id).value = source[key] || ""; });
+    }
+    function readNoteFields() {
+      return Object.fromEntries(Object.entries(NOTE_FIELDS).map(([key, id]) => [key, document.getElementById(id).value.trim()]));
     }
 
     function getMedicines() {
@@ -1207,17 +1459,39 @@
         frequency: row.querySelector(".med-freq input").value.trim(),
         duration: row.querySelector(".med-dur input").value.trim(),
         schedule: row.querySelector(".med-schedule select").value,
-        times_per_day: row.dataset.timesPerDay ? Number(row.dataset.timesPerDay) : null,
-        duration_days: row.dataset.durationDays ? Number(row.dataset.durationDays) : null
+        action: row.querySelector(".med-action select").value,
+        check: row.querySelector(".med-check")?.dataset.check || "",
+        replaces: row.querySelector(".med-replaces input").value.trim(),
+        times_per_day: timesFromText(row.querySelector(".med-freq input").value) ?? (row.dataset.timesPerDay ? Number(row.dataset.timesPerDay) : null),
+        duration_days: daysFromText(row.querySelector(".med-dur input").value) ?? (row.dataset.durationDays ? Number(row.dataset.durationDays) : null)
       })).filter(m => m.name);
     }
 
     // ── Medicine catalog search ─────────────────────────
     let hospitalMedicines = [];
 
+    let masterPromise = null;
+    let hideRates = false;
+    function fetchMaster() {
+      masterPromise = masterPromise || api("GET", "/patients/master-suggestions", null, false, true).then(data => {
+        if (!data) return null;
+        hideRates = !!data.hide_rates;
+        const fill = (id, values) => { document.getElementById(id).innerHTML = values.map(v => `<option value="${v}">`).join(''); };
+        fill('freq-options', ['Once daily', 'Twice daily', 'Three times daily', 'Four times daily', 'Every 8 hours', 'At bedtime', 'Once weekly', 'As needed']);
+        fill('dur-options', ['1 day', '3 days', '5 days', '7 days', '10 days', '15 days', '1 month', '3 months']);
+        return data;
+      }).catch(() => null);  // 403 on every other plan
+      return masterPromise;
+    }
+
     async function loadMedicineCatalog() {
       try {
-        hospitalMedicines = await api("GET", "/patients/hospital-medicines");
+        const own = await api("GET", "/patients/hospital-medicines");
+        const master = await fetchMaster();
+        const key = m => `${m.name} ${m.strength || ''}`.toLowerCase();
+        const have = new Set(own.map(key));
+        hospitalMedicines = own.concat((master?.medicines || []).filter(m => !have.has(key(m)))
+          .map(m => ({ ...m, id: -m.id })));
       } catch (e) { }
     }
 
@@ -1238,7 +1512,7 @@
         <div onclick="selectMedicine(${m.id})" style="padding:8px 12px;cursor:pointer;font-size:14px;display:flex;justify-content:space-between"
           onmouseover="this.style.background='var(--smoke-mid)'" onmouseout="this.style.background=''">
           <span>${sanitize(m.name)}${m.brand_name ? ' — ' + sanitize(m.brand_name) : ''}${m.strength ? ' (' + sanitize(m.strength) + ')' : ''}</span>
-          <span style="color:var(--slate)">${m.price != null ? 'Rs.' + m.price + ' · ' : ''}${m.schedule === 'otc' ? 'OTC' : 'Controlled'}</span>
+          <span style="color:var(--slate)">${m.price != null && !hideRates ? 'Rs.' + m.price + ' · ' : ''}${SCHEDULE_LABELS[m.schedule] || 'Rx - verify'}</span>
         </div>
       `).join('');
       box.style.display = 'block';
@@ -1247,7 +1521,7 @@
     function selectMedicine(id) {
       const med = hospitalMedicines.find(m => m.id === id);
       if (!med) return;
-      addMedRow({ name: med.name, brand_name: med.brand_name || '', dosage: med.strength || '', schedule: med.schedule || 'controlled' });
+      addMedRow({ name: med.name, brand_name: med.brand_name || '', dosage: med.strength || '', schedule: med.schedule });
       document.getElementById('med-catalog-search').value = '';
       document.getElementById('med-suggestions').style.display = 'none';
     }
@@ -1259,10 +1533,12 @@
     // safe to call more than once. If hospitalTests hasn't loaded yet, this is also re-run from
     // loadTestCatalog() once it does.
     function autoMatchTests() {
-      if (!hospitalTests.length) return;
-      matchedTestsFromAI.forEach(m => {
+      matchedTestsFromAI.forEach((m, i) => {
         if (m.test_id) selectTest(m.test_id);
+        else if (!selectedTests.some(t => t.test_name.toLowerCase() === m.test_name.toLowerCase()))
+          selectedTests.push({ id: -(2000000 + i), test_name: m.test_name, price: null, priority: 'routine' });
       });
+      renderTestChips();
     }
 
     // Mirrors autoMatchTests exactly — fills the Radiology chip list from
@@ -1297,15 +1573,73 @@
       }
     }
 
+    const FIELD_TEMPLATES = {
+      'f-complaint': ['Fever', 'Cough', 'Cold', 'Headache', 'Body ache', 'Abdominal pain', 'Vomiting', 'Loose stools', 'Weakness'],
+      'f-diagnosis': ['Viral fever', 'Upper respiratory tract infection', 'Acute gastroenteritis', 'Acid peptic disease', 'Hypertension', 'Type 2 diabetes mellitus'],
+      'f-advice': ['Drink plenty of fluids', 'Take adequate rest', 'Avoid oily and spicy food', 'Take medicines after food', 'Monitor temperature'],
+      'f-followup': ['Review after 3 days', 'Review after 5 days', 'Review after 1 week', 'Review after 1 month', 'Review if symptoms worsen'],
+    };
+
+    // Picked templates show as tags; field.value still returns tags + typed text, so saving is unchanged
+    function makeTagField(field, options, sep) {
+      const native = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value');
+      let tags = [];
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px';
+      const box = document.createElement('div');
+      box.className = 'fld-box';
+      field.before(box);
+      box.append(row, field);
+      if (field.tagName === 'TEXTAREA') field.rows = 1;
+      const changed = () => field.dispatchEvent(new Event('input', { bubbles: true }));
+      const render = () => row.replaceChildren(...tags.map(text => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'fld-tag';
+        b.innerHTML = `<span>${sanitize(text)}</span>`;
+        b.onclick = () => { tags = tags.filter(t => t !== text); render(); changed(); };
+        return b;
+      }));
+      Object.defineProperty(field, 'value', {
+        configurable: true,
+        get: () => [...tags, native.get.call(field).trim()].filter(Boolean).join(sep),
+        set: v => {
+          const parts = String(v || '').split(sep);
+          tags = parts.filter(p => options.includes(p));
+          native.set.call(field, parts.filter(p => !options.includes(p)).join(sep));
+          render();
+        },
+      });
+      field.value = native.get.call(field);
+      return text => { if (!tags.includes(text)) { tags.push(text); render(); changed(); } };
+    }
+
+    function addFieldTemplates() {
+      Object.entries(FIELD_TEMPLATES).forEach(([id, options]) => {
+        const field = document.getElementById(id);
+        if (field.dataset.tpl) return;
+        field.dataset.tpl = '1';
+        const addTag = makeTagField(field, options, id === 'f-advice' ? '. ' : ', ');
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-top:6px';
+        options.forEach(text => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'btn btn-outline btn-sm';
+          b.textContent = text;
+          b.onclick = () => addTag(text);
+          row.appendChild(b);
+        });
+        field.parentElement.insertAdjacentElement('afterend', row);
+      });
+    }
+
     async function switchToManualEntryMode(reasonMessage) {
       isManualEntryMode = true;
       document.getElementById('steps').style.display = 'none';
       document.getElementById('panel-2-title').textContent = 'Consultation Details';
       document.getElementById('panel-2-ai-badge').style.display = 'none';
-      const patientContextCard = document.getElementById('patient-context-card');
-      if (patientContextCard) patientContextCard.style.display = 'none';
-      const reportsBtn = document.getElementById('panel-2-reports-btn');
-      if (reportsBtn) reportsBtn.style.display = '';
+      addFieldTemplates();
       goStep(2);
       if (reasonMessage) toast(reasonMessage, 'info');
 
@@ -1324,7 +1658,10 @@
     // on manual entry instead of hitting a dead "Analyse with AI" button.
     async function checkAiScribeAvailability() {
       if (window.location.hash === '#reopen') return;
-      if (typeof planLacks === 'function' && planLacks('scribe_dictation_or_consultation')) return; // already handled by applyNoScribeGating
+      if (typeof planLacks === 'function' && planLacks('scribe_dictation_or_consultation')) {
+        if (!isManualEntryMode) await switchToManualEntryMode();  // the plan arrived after applyNoScribeGating ran
+        return;
+      }
       try {
         const status = await api("GET", "/consultations/ai-scribe-status", null, false, true);
         if (status.allowed && status.scribe_mode === "dictation") applyDictationUI(status.dictation_seconds);
@@ -1370,11 +1707,20 @@
         clinical_indication: document.getElementById('test-clinical-indication')?.value.trim() || null,
         advice: document.getElementById("f-advice").value.trim(),
         followup: document.getElementById("f-followup").value.trim(),
-        nurse_instructions: document.getElementById("f-nurse-instructions").value.trim()
+        nurse_instructions: document.getElementById("f-nurse-instructions").value.trim(),
+        ...readNoteFields()
       };
 
       try {
-        await api("PATCH", `/consultations/update/${consultationId}`, editedData);
+        try {
+          await api("PATCH", `/consultations/update/${consultationId}`, editedData);
+        } catch (err) {
+          if (!(err.data && err.data.allergy_conflict)) throw err;
+          const why = await promptModal(err.message + "\n\nTo prescribe anyway, enter a reason (min 5 characters):");
+          if (!why || why.trim().length < 5) throw new Error("Not saved: allergy warning was not overridden.");
+          editedData.allergy_override_reason = why.trim();
+          await api("PATCH", `/consultations/update/${consultationId}`, editedData);
+        }
         window._lastEditedData = editedData;
 
         if (window._tokenNumber) {
@@ -1412,6 +1758,7 @@
           data = await api("POST", `/consultations/confirm/${consultationId}`, _confirmBody);
         }
         window._tokenNumber = data.token_number;
+        clearSnapshot();
         window._verifyHash = data.verify_hash;
         document.getElementById("token-display").textContent = window._tokenNumber;
 
@@ -1462,28 +1809,25 @@
       try {
         const rows = (await api("GET", `/patients/${patientId}/allergies`)).filter(a => a.is_active);
         box.innerHTML = rows.length
-          ? rows.map(a => `<span style="background:#fef2f2;color:#991b1b;border:1px solid #fecaca;border-radius:999px;padding:3px 10px">
-              ${sanitize(a.allergen)} <small>(${sanitize(a.severity)})</small>
-              <a href="javascript:void(0)" title="Retract" onclick="retractAllergyFromPanel(${Number(a.id)})" style="margin-left:6px;color:#991b1b">✕</a></span>`).join('')
+          ? rows.map(a => `<span style="${allergyStyle(a.severity)};border-radius:999px;padding:3px 10px">
+              ${sanitize(a.allergen)} <small>(${sanitize(a.severity)}${a.reaction ? ' · ' + sanitize(a.reaction) : ''})</small>
+              <a href="javascript:void(0)" title="Retract" onclick="retractAllergyFromPanel(${Number(a.id)})" style="margin-left:6px;color:inherit">✕</a></span>`).join('')
           : '<span style="color:var(--slate)">No known allergies recorded</span>';
       } catch (e) { box.textContent = 'Could not load allergies'; }
     }
-    async function addAllergyFromPanel() {
-      const name = await promptModal('Allergen (drug or substance):');
-      if (!name || !name.trim()) return;
-      const reaction = await promptModal('Reaction (optional):');
-      try {
-        await api("POST", `/patients/${patientId}/allergies`, { allergen: name.trim(), reaction: (reaction || '').trim() || null, severity: 'moderate' });
-        loadAllergyPanel();
-      } catch (e) { toast(e.message, 'error'); }
+    function addAllergyFromPanel() {
+      openAllergyModal(patientId, loadAllergyPanel);
     }
     async function retractAllergyFromPanel(id) {
+      if (!(await confirmDialog("Remove this allergy from the patient's record?", "Remove"))) return;
       try { await api("PATCH", `/patients/${patientId}/allergies/${id}/retract`, {}); loadAllergyPanel(); }
       catch (e) { toast(e.message, 'error'); }
     }
 
     function goStep(n) {
-      if (n === 2) loadAllergyPanel();
+      if (n === 2) { loadAllergyPanel(); addFieldTemplates(); }
+      document.body.classList.toggle('rx-done', n >= 3);  // only the result card after Generate PDF
+      document.getElementById('btn-send-back-vitals').style.display = (n === 1 || (isManualEntryMode && n === 2)) ? '' : 'none';
       [1, 2, 3, 4].forEach(i => {
         document.getElementById(`panel-${i}`).style.display = i === n ? "block" : "none";
         const stepEl = document.getElementById(`step-${i}`);
@@ -1501,6 +1845,7 @@
         document.getElementById("f-advice").value = d.advice || "";
         document.getElementById("f-followup").value = d.followup || "";
         document.getElementById("f-nurse-instructions").value = d.nurse_instructions || "";
+        fillNoteFields(d);
         renderMedRows(d.medicines || []);
         currentVitals = { ...(d.vitals || {}) };
         renderVitalsReview();
@@ -1532,7 +1877,7 @@
         if (c.vitals_status === 'done' && c.vitals_data) {
           Object.entries(c.vitals_data).forEach(([label, value]) => {
             const key = VITALS_LABEL_TO_KEY[label] || label;
-            setVital(key, value, false);
+            setVital(key, value, true);
           });
 
           const summaryParts = Object.entries(c.vitals_data).map(([label, value]) => `<strong>${sanitize(label)}:</strong> ${sanitize(value)}`);
@@ -1557,8 +1902,12 @@
     async function loadTestCatalog() {
       try {
         const items = await api("GET", "/patients/hospital-tests");
-        hospitalTests = items;
+        const master = await fetchMaster();
+        const have = new Set(items.map(t => t.test_name.toLowerCase()));
+        hospitalTests = items.concat((master?.tests || []).filter(t => !have.has(t.name.toLowerCase()))
+          .map(t => ({ id: -t.id, test_name: t.name, price: null, category: t.category })));
         autoMatchTests();
+        renderTestChips();  // the categories are known only now
       } catch (e) { }
     }
 
@@ -1654,7 +2003,7 @@
       box.innerHTML = matches.map(t => `
         <div onclick="selectTest(${t.id})" style="padding:8px 12px;cursor:pointer;font-size:14px;display:flex;justify-content:space-between"
           onmouseover="this.style.background='var(--smoke-mid)'" onmouseout="this.style.background=''">
-          <span>${sanitize(t.test_name)}</span><span style="color:var(--slate)">Rs.${sanitize(t.price)}</span>
+          <span>${sanitize(t.test_name)}</span><span style="color:var(--slate)">${hideRates || t.price == null ? '' : 'Rs.' + sanitize(t.price)}</span>
         </div>
       `).join('');
       box.style.display = 'block';
@@ -1678,25 +2027,25 @@
 
     function renderTestChips() {
       const chipsEl = document.getElementById('test-chips');
-      chipsEl.innerHTML = selectedTests.map(t => {
+      const head = selectedTests.length ? '<div class="test-row test-head"><span>#</span><span>Name</span><span>Category</span><span>Price</span><span></span></div>' : '';
+      const typeOf = t => sanitize(hospitalTests.find(x => x.id === t.id || x.test_name === t.test_name)?.category || '—');
+      chipsEl.innerHTML = head + selectedTests.map((t, i) => {
         const isDone = COMPLETED_TEST_STATUSES.has(t.status);
         if (isDone) {
           return `
-            <span class="badge badge-grey" style="display:flex;align-items:center;gap:6px;padding:6px 10px">
-              ✓ ${sanitize(t.test_name)} — Already Tested
-              <a href="javascript:void(0)" onclick="openReportsModal(patientId)" style="color:var(--teal);font-weight:600">📋 Reports</a>
-            </span>`;
+            <div class="test-row"><span>${i + 1}.</span><strong>${sanitize(t.test_name)}</strong><span>${typeOf(t)}</span><span>Tested</span>
+              <a href="javascript:void(0)" onclick="openReportsModal(patientId)">📋</a></div>`;
         }
         return `
-          <span class="badge badge-teal" style="display:flex;align-items:center;gap:6px;padding:6px 10px">
-            ${sanitize(t.test_name)} — Rs.${sanitize(t.price)}
-            <span onclick="removeTest(${t.id})" style="cursor:pointer;font-weight:700">×</span>
-          </span>`;
+          <div class="test-row"><span>${i + 1}.</span><strong>${sanitize(t.test_name)}</strong>
+            <span>${typeOf(t)}</span>
+            <span>${t.price == null ? '—' : 'Rs.' + sanitize(t.price)}</span>
+            <button type="button" class="btn btn-outline btn-sm" onclick="removeTest(${t.id})">✕</button></div>`;
       }).join('');
 
       const totalEl = document.getElementById('test-total-fee');
       const total = selectedTests.reduce((sum, t) => sum + (t.price || 0), 0);
-      if (selectedTests.length) {
+      if (selectedTests.length && total) {
         totalEl.style.display = 'block';
         totalEl.textContent = `Total Test Fee: Rs.${total}`;
       } else {
@@ -1705,9 +2054,9 @@
     }
 
     document.addEventListener('click', (e) => {
-      const wrap = document.getElementById('test-catalog-block');
-      if (wrap && !wrap.contains(e.target)) {
-        document.getElementById('test-suggestions').style.display = 'none';
+      const box = document.getElementById('test-suggestions');
+      if (e.target.id !== 'test-catalog-search' && !box.contains(e.target)) {
+        box.style.display = 'none';
       }
     });
 
@@ -1718,6 +2067,62 @@
         suggestBox.style.display = 'none';
       }
     });
+
+    // ── Survive a page refresh (sessionStorage: this tab only, gone when it closes) ──
+    let snapshotReady = false;
+    const snapshotKey = () => `sk_consult_${getDoctor()?.id}_${patientId}`;
+    const snapshotFields = () => [...document.querySelectorAll('#panel-2 input[id], #panel-2 textarea[id], #panel-2 select[id]')]
+      .filter(el => !['file', 'checkbox', 'radio'].includes(el.type) && !el.id.endsWith('-search'));
+
+    function clearSnapshot() {
+      snapshotReady = false;
+      try { sessionStorage.removeItem(snapshotKey()); } catch (e) { }
+    }
+
+    function saveSnapshot() {
+      if (!snapshotReady || isReopenMode) return;
+      const shown = n => document.getElementById(`panel-${n}`).style.display !== 'none';
+      const step = shown(2) ? 2 : (shown(1) ? 1 : 0);
+      const transcript = document.getElementById('transcript').value;
+      try {
+        if (!step || !consultationId || (step === 1 && !transcript.trim())) { sessionStorage.removeItem(snapshotKey()); return; }
+        sessionStorage.setItem(snapshotKey(), JSON.stringify({
+          consultationId, step, transcript,
+          checking: document.getElementById('dictation-check').style.display !== 'none',
+          fields: Object.fromEntries(snapshotFields().map(el => [el.id, el.value])),
+          meds: getMedicines(), vitals: currentVitals, tests: selectedTests, radiology: selectedRadiology,
+        }));
+      } catch (e) { }
+    }
+
+    function restoreSnapshot() {
+      if (window.location.hash === '#reopen') return;
+      let s = null;
+      try { s = JSON.parse(sessionStorage.getItem(snapshotKey()) || 'null'); } catch (e) { }
+      snapshotReady = true;
+      if (!s || (consultationId && consultationId !== s.consultationId)) return;
+      consultationId = s.consultationId;
+      document.getElementById('transcript').value = s.transcript;
+      if (s.step === 1) {
+        if (s.checking) { showDictationCheck(); return; }
+        const btn = document.getElementById('btn-structure');
+        btn.parentElement.style.display = 'flex';
+        btn.disabled = false;
+        return;
+      }
+      snapshotFields().forEach(el => { if (el.id in s.fields) el.value = s.fields[el.id]; });
+      renderMedRows(s.meds);
+      Object.entries(s.vitals).forEach(([k, v]) => setVital(k, v, false));
+      renderVitalsReview();
+      selectedTests = s.tests;
+      renderTestChips();
+      selectedRadiology = s.radiology;
+      renderRadiologyChips();
+      goStep(2);
+    }
+
+    window.addEventListener('pagehide', saveSnapshot);
+    window.addEventListener('beforeunload', e => { if (isRecording) { e.preventDefault(); e.returnValue = ''; } });
 
     async function checkReopenMode() {
       if (window.location.hash !== '#reopen') return;
@@ -1730,6 +2135,7 @@
 
         consultationId = match.id;
         window._tokenNumber = match.token_number;
+        addFieldTemplates();
         window._lastEditedData = {
           chief_complaint: match.chief_complaint || "",
           diagnosis: match.diagnosis || "",
@@ -1737,7 +2143,8 @@
           medicines: safeJSON(match.medicines, []),
           advice: match.advice || "",
           followup: match.followup || "",
-          nurse_instructions: "",
+          nurse_instructions: match.nurse_instructions || "",
+          ...Object.fromEntries(Object.keys(NOTE_FIELDS).map(k => [k, match[k] || ""])),
         };
         reopenMedicineStatuses = match.medicine_statuses || {};
 
@@ -1747,6 +2154,9 @@
         // ordered — it never reflects later lab progress, so status comes
         // from test_statuses (queried live) instead, not from t.status.
         selectedTests = orderedTests.map(t => ({ id: t.test_id, test_name: t.test_name, price: t.price, priority: 'routine', status: liveTestStatuses[String(t.test_id)] }));
+        const orderedNames = new Set(selectedTests.map(t => t.test_name));
+        (safeJSON(match.tests, []) || []).filter(n => !orderedNames.has(n))
+          .forEach((n, i) => selectedTests.push({ id: -1000000 - i, test_name: n, price: null, priority: 'routine' }));
         renderTestChips();
 
         const orderedRadiology = safeJSON(match.ordered_radiology, []) || [];
@@ -1774,12 +2184,15 @@
       // Applied synchronously, before the patient-resolve call below, so
       // Doctors on a plan without the AI Scribe never see the recording panel
       // flash on screen while that request is in flight.
+      // Keep the recorder invisible until we know this plan may use it
+      document.getElementById('record-consultation-box').style.visibility = 'hidden';
       applyNoScribeGating();
 
       (async () => {
         try {
           const r = await api("GET", `/patients/resolve/${patientToken}`);
           patientId = r.id;
+          loadAllergyPanel();
           await ensureManualDraftConsultation();  // catches the no-scribe gating, which ran before patientId was available
           loadPatient();
           loadLastVisit();
@@ -1788,7 +2201,9 @@
           loadMedicineCatalog();
           loadNurseVitals();
           await checkAiScribeAvailability();
+          document.getElementById('record-consultation-box').style.visibility = '';
           await checkReopenMode();
+          restoreSnapshot();
         } catch (e) {
           window.location.href = "/pages/dashboard.html";
         }

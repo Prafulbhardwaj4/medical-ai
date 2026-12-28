@@ -15,7 +15,7 @@ for (const planKey of Object.keys(plans)) {
     const both = [...side, ...more];
     assert.ok(side.includes("Overview"));
     assert.equal(both.includes("HIV Results"), false, "HIV is hidden in every plan");
-    assert.equal(side.includes("Rooms"), has(planKey, "ipd"), "Rooms only with IPD");
+    assert.ok(side.includes("Rooms"), "Rooms (the doctors' consulting rooms) are in every plan");
     assert.equal(side.includes("Test Catalog"), has(planKey, "lab"), "Test Catalog only with Lab");
     assert.equal(side.includes("Medicine Catalog"), has(planKey, "pharmacy"), "Medicine Catalog only with Pharmacy");
     for (const [label, feature] of [["Radiology", "radiology_soon"], ["Maternity", "maternity_soon"], ["OT / Surgery", "ot_soon"], ["Blood Bank", "bloodbank_soon"]]) {

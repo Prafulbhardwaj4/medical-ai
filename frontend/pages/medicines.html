@@ -1324,7 +1324,7 @@
         el.innerHTML = '<p style="color:var(--slate-light);padding:12px 0">No stock batches recorded yet.</p>';
         return;
       }
-      const today = new Date().toISOString().slice(0, 10);
+      const today = istDateStr();
       el.innerHTML = batches.map(b => {
         let badge = '';
         if (b.expiry_date) {

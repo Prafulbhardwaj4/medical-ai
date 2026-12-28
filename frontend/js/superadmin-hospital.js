@@ -38,7 +38,7 @@
   function say(msg, kind) { if (typeof toast === 'function') toast(msg, kind || 'success'); }
   function num(n) { return Number(n || 0).toLocaleString('en-IN'); }
   function credits(n) { return n === null || n === undefined ? '-' : (Math.round(n * 2) / 2).toLocaleString('en-IN'); }
-  function today() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function today() { return istDateStr(); }
   function dateOnly(iso) { return iso ? String(iso).slice(0, 10) : ''; }
   function killCharts() { charts.forEach(function (c) { try { c.destroy(); } catch (e) { /* already gone */ } }); charts = []; }
   function card(title, right, kids) {
@@ -192,7 +192,7 @@
     var kp = h('div', 'sa-kpis');
     kp.append(kpi('All hospitals', total, 'across the three types', '#/home'),
       kpi('Active', total - trials - off, 'paid plans running', '#/home?status=active'),
-      kpi('Free trials', trials, '7 days or 1,000 credits', '#/home?status=trial'),
+      kpi('Free trials', trials, '7 days, up to 1,000 credits', '#/home?status=trial'),
       kpi('Deactivated', off, 'sign-in blocked', '#/home?status=deactivated'));
     root.append(kp);
 
@@ -246,12 +246,13 @@
       var credit = r.scribe_mode === 'none' ? h('span', 'sa-row-sub', 'No scribe') : h('span', null, [credits(r.credits_left), r.low_credits ? ' ' : '', r.low_credits ? badge('Low', 'badge-red') : null]);
       var renew = r.renewal_date ? [fmtDate(r.renewal_date), h('div', 'sa-row-sub', r.days_left === null ? '' : (r.days_left >= 0 ? r.days_left + ' day(s) left' : 'ended'))] : '-';
       var row = tr([h('div', null, [SA.hospLink(r.id, r.name), h('div', 'sa-row-sub', r.code + ' \u00B7 ' + (r.city || ''))]), TYPE[r.facility_type] || r.facility_type,
-        r.plan_name ? r.plan_name.replace(TYPE[r.facility_type] + ' ', '') : '-', status, r.doctors_active + ' / ' + r.doctors_allowed, credit, h('div', null, renew)]);
+        r.plan_name ? r.plan_name.replace(TYPE[r.facility_type] + ' ', '') : '-', status, r.doctors_active + ' / ' + r.doctors_allowed, credit, h('div', null, renew),
+        r.rating === null ? '-' : '★'.repeat(Math.round(r.rating)) + '☆'.repeat(5 - Math.round(r.rating)) + ' (' + r.rating_count + ')']);
       row.style.cursor = 'pointer';
       row.addEventListener('click', function (e) { if (!e.target.closest('a')) SA.go('#/hospital/' + r.id); });
       return row;
     });
-    body.append(table(['Hospital', 'Type', 'Plan', 'Status', 'Doctors', 'Credits left', 'Renewal'], trs));
+    body.append(table(['Hospital', 'Type', 'Plan', 'Status', 'Doctors', 'Credits left', 'Renewal', 'Rating'], trs));
     var pager = h('div', 'sa-pager');
     if (pages > 1) {
       pager.append(btn('Previous', 'btn btn-outline btn-sm', function () { hf.page = Math.max(1, hf.page - 1); paintTable(body, count); }), h('span', 'sa-row-sub', 'Page ' + hf.page + ' of ' + pages),
@@ -274,7 +275,8 @@
     var address = input('text', prefill.address || '', 'Address (optional)');
     var pick = planPicker(cat, { facility_type: prefill.facility_type || 'clinic' }, { price: true, priceYear: 1 });
     var start = input('date', today());
-    var trialNote = note('Free trial: the Dictation plan of this type, 1,000 credits and 7 days, whichever ends first. Then the hospital is deactivated.');
+    var trialCredits = input('number', 1000); trialCredits.min = 1; trialCredits.max = 1000;
+    var trialNote = h('div', null, [note('Free trial: the Dictation plan of this type for 7 days or until the credits run out. Then the hospital is deactivated.'), field('Trial credits (1 to 1,000)', trialCredits)]);
     var paidBox = h('div');
     paidBox.append(formRow(field('Plan', pick.planSel), field('Doctors', pick.docSel)), formRow(field('Plan start date', start, 'The plan year starts on this date.'), field('Amount (Rs, excluding GST)', pick.price)));
     var pay = paymentFields(paidBox);
@@ -283,7 +285,7 @@
     trialBox.addEventListener('change', sync); sync();
     modal('Add Hospital', box, [{
       label: 'Create hospital', run: async function (close) {
-        var body = { is_trial: trialBox.checked, name: name.value.trim(), facility_type: pick.typeSel.value, state: state.value, city: city.value.trim(), address: address.value.trim() || null, lead_id: prefill.lead_id || null };
+        var body = { is_trial: trialBox.checked, trial_credits: trialBox.checked ? Number(trialCredits.value) : null, name: name.value.trim(), facility_type: pick.typeSel.value, state: state.value, city: city.value.trim(), address: address.value.trim() || null, lead_id: prefill.lead_id || null };
         if (!trialBox.checked) {
           Object.assign(body, { plan_code: pick.planSel.value, doctors: Number(pick.docSel.value), plan_start_date: start.value, amount: Number(pick.price.value), payment_mode: pay.mode.value, payment_reference: pay.ref.value.trim() || null, paid_on: pay.paid.value });
         }
@@ -341,8 +343,8 @@
     if (info.is_trial) bar.append(btn('Start paid plan', 'btn btn-primary btn-sm', function () { openRenew(); }));
     else bar.append(btn('Renew', 'btn btn-primary btn-sm', function () { openRenew(); }));
     if (!info.is_trial) bar.append(btn('Change plan', 'btn btn-outline btn-sm', function () { openChangePlan(); }));
-    bar.append(btn('Extend', 'btn btn-outline btn-sm', function () { openExtend(); }),
-      btn('Add Admin', 'btn btn-outline btn-sm', function () { openAddAdmin(); }),
+    if (!info.is_trial) bar.append(btn('Extend', 'btn btn-outline btn-sm', function () { openExtend(); }));
+    bar.append(btn('Add Admin', 'btn btn-outline btn-sm', function () { openAddAdmin(); }),
       btn('Add Staff', 'btn btn-outline btn-sm', function () { openAddStaff(); }));
     bar.append(btn(info.is_active ? 'Deactivate' : 'Activate', 'btn btn-outline btn-sm', toggleActive));
     return bar;
@@ -493,7 +495,7 @@
         if (!(await confirmDialog('Create a new temporary password for ' + s.name + '?', 'Reset'))) return;
         try { var r = await api('POST', '/admin/accounts/' + s.id + '/reset-password'); secretModal('New temporary password', 'For ' + s.name + ':', r.temporary_password || r.new_password || r.password); } catch (e) { say(e.message, 'error'); }
       }));
-      return tr([h('div', null, [((s.title || '') + ' ' + s.name).trim(), s.locked ? badge('Locked', 'badge-amber') : null]), ROLE_LABEL[s.role] || s.role, h('div', null, [s.email, h('div', 'sa-row-sub', s.phone || '')]),
+      return tr([h('div', null, [((s.title || '') + ' ' + s.name).trim(), s.locked ? badge('Locked', 'badge-amber') : null]), ROLE_LABEL[s.role] || s.role, h('div', null, [s.email, h('div', 'sa-row-sub', formatPhone(s.phone))]),
         badge(s.is_active ? 'Active' : 'Inactive', s.is_active ? 'badge-green' : 'badge-grey'), acts]);
     });
     var c = card('Staff and admin accounts', h('span', 'sa-actions', [btn('Add Admin', 'btn btn-outline btn-sm', openAddAdmin), btn('Add Staff', 'btn btn-outline btn-sm', openAddStaff)]),

@@ -134,9 +134,7 @@ err(c.post(f"/admin/sa/hospitals/{th.id}/change-plan", json={"doctors": 2}))    
 # 7. extend: a trial that ended and was deactivated
 th.trial_ends_at = now - timedelta(days=1); th.is_active = False; th.deactivation_reason = "trial_ended"; db.commit()
 err(c.post(f"/admin/sa/hospitals/{th.id}/extend", json={"days": 1, "reason": "x"}), 422)   # reason too short
-assert "too short" in err(c.post(f"/admin/sa/hospitals/{th.id}/extend", json={"days": 1, "reason": "demo going well"}))
-r = ok(c.post(f"/admin/sa/hospitals/{th.id}/extend", json={"to_date": day(5), "reason": "demo going well"}))
-assert r["is_active"] is True
+assert "can't be extended" in err(c.post(f"/admin/sa/hospitals/{th.id}/extend", json={"to_date": day(5), "reason": "demo going well"}))
 err(c.post(f"/admin/sa/hospitals/{th.id}/extend", json={"reason": "no date"}))
 
 # 8. renew: new year from the old end date, Year 2 price by default, old credits expire, a new bill

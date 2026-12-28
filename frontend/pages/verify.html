@@ -139,13 +139,15 @@
                     return;
                 }
 
-                let medsHtml = data.medicines.map(m => `
+                const stopHtml = (data.stop_medicines || []).length
+                  ? `<p style="color:#b91c1c;font-weight:600">Stopped, do not dispense: ${sanitize(data.stop_medicines.join(", "))}</p>` : "";
+                let medsHtml = stopHtml + data.medicines.map(m => `
         <div class="med-item">
           <div>
             <strong>${sanitize(m.name)}</strong> — ${sanitize(m.dosage)}, ${sanitize(m.frequency)}, ${sanitize(m.duration)}
           </div>
-          <span class="rx-badge ${m.schedule === 'controlled' ? 'rx-controlled' : 'rx-otc'}">
-            ${m.schedule === 'controlled' ? 'Rx' : 'OTC'}
+          <span class="rx-badge ${m.schedule === 'otc' ? 'rx-otc' : 'rx-controlled'}">
+            ${{ otc: 'OTC', h: 'H', h1: 'H1', x: 'X' }[m.schedule] || 'Rx - verify'}
           </span>
         </div>
       `).join("");

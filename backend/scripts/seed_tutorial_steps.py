@@ -44,7 +44,7 @@ STEPS = [
     # "both", so mobile below can have its own completely different
     # sequence without affecting desktop at all) ---
     {"role": "lab", "page": "lab-home", "device": "desktop", "step_order": 1,
-     "target_selector": "#lab-attendance-card", "title": "Today's Status",
+     "target_selector": "#section-attendance", "title": "Today's Status",
      "description": "Mark yourself present, on break, or off duty for the day — right from here.",
      "placement": "bottom"},
     {"role": "lab", "page": "lab-home", "device": "desktop", "step_order": 2,
@@ -53,8 +53,8 @@ STEPS = [
      "placement": "bottom"},
     {"role": "lab", "page": "lab-home", "device": "desktop", "step_order": 3,
      "target_selector": "#lab-admission-card", "title": "Admitted Patients",
-     "description": "Ward-ordered tests for admitted patients live here, separate from the walk-in queue above.",
-     "placement": "top"},
+     "description": "Ward-ordered tests for admitted patients are here, beside the waiting queue.",
+     "placement": "left"},
     {"role": "lab", "page": "lab-home", "device": "desktop", "step_order": 4,
      "target_selector": "#sidebar-tab-pending", "title": "Pending Tasks",
      "description": "Paid tests that need to be requeued — a missed sample, a redo, etc. — land here.",
@@ -127,9 +127,9 @@ STEPS = [
      "description": "If you're ever admitted, the details show up here.",
      "placement": "top"},
     {"role": "patient", "page": "my-health", "device": "desktop", "step_order": 3,
-     "target_selector": "#section-records", "title": "Health Records",
+     "target_selector": "[data-tutorial-id='my-health-records-nav']", "title": "Health Records",
      "description": "Prescriptions and reports from every visit, all in one place.",
-     "placement": "top"},
+     "placement": "right"},
     {"role": "patient", "page": "my-health", "device": "mobile", "step_order": 3,
      "target_selector": "#bn-records", "title": "Health Records",
      "description": "Prescriptions and reports from every visit, all in one place.",
@@ -160,6 +160,20 @@ STEPS = [
      "target_selector": "[data-tutorial-id='my-appointments-list-btn']", "title": "My Appointments",
      "description": "See all your booked appointments, past and upcoming, here.",
      "placement": "left"},
+
+    # ═══ patient / my-records.html
+    {"role": "patient", "page": "my-records", "device": "both", "step_order": 1,
+     "target_selector": ".rec-tabs", "title": "Find a Record",
+     "description": "Switch between prescriptions, reports and invoices.",
+     "placement": "bottom"},
+    {"role": "patient", "page": "my-records", "device": "both", "step_order": 2,
+     "target_selector": "#records-list", "title": "Your Visits",
+     "description": "Tap a record to see everything in it. Stars beside a date let you rate that visit.",
+     "placement": "top"},
+    {"role": "patient", "page": "my-records", "device": "both", "step_order": 3,
+     "target_selector": ".topbar-profile-btn", "title": "Profile",
+     "description": "Your account settings, and this tutorial any time.",
+     "placement": "bottom"},
 
     # ═══ pharmacy / pharmacy.html — "pharmacy-catalog" page (Medicine Catalog
     # tab) — uses a DEMO medicine row (injected only while this tutorial is

@@ -456,11 +456,10 @@ VALID_HOSPITAL_TYPES = {"government", "private"}
 
 
 def generate_doctor_uid(db: Session, hospital_code: str) -> str:
-    import secrets, string
+    import secrets
     prefix = (hospital_code or "STAF").replace("-", "")[:4].upper()
-    alphabet = string.ascii_uppercase + string.digits
     while True:
-        suffix = "".join(secrets.choice(alphabet) for _ in range(6))
+        suffix = secrets.token_hex(2).upper()   # 4 characters, e.g. 7F3A
         uid = f"{prefix}-{suffix}"
         if not db.query(Doctor).filter(Doctor.doctor_uid == uid).first():
             return uid
@@ -1147,6 +1146,7 @@ def list_doctors(
             "phone": d.phone,
             "specialization": d.specialization,
             "registration_number": d.registration_number or "",
+            "doctor_uid": d.doctor_uid,
             "is_active": d.is_active,
             "role": d.role.value,
             "is_hiv_authorized": d.is_hiv_authorized,

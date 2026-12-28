@@ -104,8 +104,18 @@
     _renderStep();
   }
 
+  // A tour never starts while the first sign-in Terms and Privacy dialog is open.
+  // legal.js is loaded by api.js a moment after the page, so wait for it (10 seconds at most).
+  async function _legalAccepted() {
+    // No timeout: a tour that never starts is better than one drawn over the Terms dialog
+    while (!window.Legal) await new Promise(r => setTimeout(r, 100));
+    await window.Legal.whenAccepted();
+    while (document.querySelector('.lg-acceptwrap')) await new Promise(r => setTimeout(r, 200));
+  }
+
   async function initTutorial(subjectType, role, page, onDone) {
     try {
+      await _legalAccepted();
       const status = await api("GET", _statusEndpoint(subjectType, page));
       if (status.completed) return; // already seen/skipped this tab — only manual replay from here on
       const allSteps = await api("GET", `/tutorials/${role}/${page}`);
@@ -127,6 +137,7 @@
 
   async function startTutorial(subjectType, role, page, isReplay, onDone) {
     try {
+      await _legalAccepted();
       const allSteps = await api("GET", `/tutorials/${role}/${page}`);
       const steps = allSteps.filter(_matchesDevice);
       if (!steps.length) {
@@ -151,7 +162,8 @@
   //               another page) instead of moving to the next step here.
   // options: { onSkip(), onFinish() } run instead of the normal
   // tutorial-complete API call, since a local tour has no subjectType.
-  function startLocalTour(steps, options) {
+  async function startLocalTour(steps, options) {
+    await _legalAccepted();
     const filtered = steps.filter(_matchesDevice);
     if (!filtered.length) return;
     _steps = filtered;

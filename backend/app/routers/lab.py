@@ -1552,6 +1552,7 @@ def get_patient_reports(
             "test_name": o.test_name,
             "results": rows,
             "is_critical": o.is_critical,
+            "notes": raw_results.get("notes", "") if isinstance(raw_results, dict) else "",
             "verified_at": o.verified_at.isoformat() if o.verified_at else None,
         })
 

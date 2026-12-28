@@ -1214,7 +1214,7 @@
             <div style="background:var(--teal-subtle);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;margin-bottom:10px">
               <div style="font-weight:600;color:var(--navy);margin-bottom:6px">${sanitize(r.contact_name)}</div>
               <div style="display:flex;flex-direction:column;gap:4px">
-                <span style="font-size:15px;font-weight:600;color:var(--navy)">📞 ${sanitize(r.contact_phone)}</span>
+                <span style="font-size:15px;font-weight:600;color:var(--navy)">📞 ${sanitize(formatPhone(r.contact_phone))}</span>
                 <span style="font-size:14px;color:var(--slate)">✉️ ${sanitize(r.contact_email)}</span>
               </div>
             </div>
@@ -1350,7 +1350,7 @@
 
             <div style="background:var(--teal-subtle);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;margin-bottom:10px">
               ${l.contact_name ? `<div style="font-weight:600;color:var(--navy);margin-bottom:6px">${sanitize(l.contact_name)}</div>` : ''}
-              <span style="font-size:15px;font-weight:600;color:var(--navy)">📞 ${sanitize(l.contact_phone)}</span>
+              <span style="font-size:15px;font-weight:600;color:var(--navy)">📞 ${sanitize(formatPhone(l.contact_phone))}</span>
             </div>
 
             ${l.note ? `<div style="font-size:13px;color:var(--navy);margin-bottom:10px;background:var(--smoke);border-radius:var(--radius);padding:8px 10px">${sanitize(l.note)}</div>` : ''}
@@ -1402,7 +1402,7 @@
             <div style="background:var(--teal-subtle);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;margin-bottom:10px">
               <div style="font-weight:600;color:var(--navy);margin-bottom:6px">${sanitize(i.contact_name)}</div>
               <div style="display:flex;flex-direction:column;gap:4px">
-                <span style="font-size:15px;font-weight:600;color:var(--navy)">📞 ${sanitize(i.contact_phone)}</span>
+                <span style="font-size:15px;font-weight:600;color:var(--navy)">📞 ${sanitize(formatPhone(i.contact_phone))}</span>
                 <span style="font-size:14px;color:var(--slate)">✉️ ${sanitize(i.contact_email)}</span>
               </div>
               <div style="font-size:13px;color:var(--slate);margin-top:8px">Preferred language: <strong>${sanitize(i.preferred_language)}</strong></div>
@@ -1859,7 +1859,7 @@
                 <div class="admin-avatar">${sanitize((a.name || '?').trim().charAt(0).toUpperCase())}</div>
                 <div style="flex:1;min-width:0">
                   <div style="font-weight:600">${sanitize(a.name)}</div>
-                  <div style="color:var(--slate);font-size:12.5px">${sanitize(a.email || '')}${a.phone ? ' · ' + sanitize(a.phone) : ''}</div>
+                  <div style="color:var(--slate);font-size:12.5px">${sanitize(a.email || '')}${a.phone ? ' · ' + sanitize(formatPhone(a.phone)) : ''}</div>
                 </div>
               </div>
             `).join('')
@@ -2359,7 +2359,7 @@
                     ${sanitize(a.name)} <span class="badge badge-navy" style="font-size:11px">${a.role}</span> ${!a.is_active ? '<span class="badge badge-grey" style="font-size:11px">Inactive</span>' : ''}
                   </div>
                   <div style="color:var(--slate);font-size:13px;margin-top:2px">${sanitize(a.email)}</div>
-                  <div style="color:var(--slate);font-size:13px">${sanitize(a.phone)}</div>
+                  <div style="color:var(--slate);font-size:13px">${sanitize(formatPhone(a.phone))}</div>
                   <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
                     <button class="btn btn-outline btn-sm" onclick='openEditAccount(${jsArg({id:a.id,name:a.name,email:a.email,phone:a.phone})})'>Edit</button>
                     <button class="btn btn-outline btn-sm" onclick="resetAccountPassword(${a.id})">Reset Password</button>
@@ -2906,7 +2906,7 @@
               <div style="font-weight:600;color:var(--navy);margin-bottom:2px">${sanitize(s.submitted_by_name)}</div>
               <div style="font-size:13px;color:var(--slate);text-transform:capitalize">${sanitize(s.submitted_by_role)}</div>
               ${s.submitted_by_role === 'patient' ? `<div style="font-size:12.5px;color:var(--slate);margin-top:4px">
-                📞 ${sanitize(s.submitted_by_phone || '—')}
+                📞 ${sanitize(formatPhone(s.submitted_by_phone) || '—')}
                 ${s.patient_details && s.patient_details.email ? ' · ' + sanitize(s.patient_details.email) : ''}
                 ${s.patient_details && s.patient_details.member_since ? ' · Member since ' + sanitize(s.patient_details.member_since) : ''}
                 ${s.patient_details ? ' · ' + s.patient_details.linked_profiles + ' linked profile(s)' : ''}
@@ -2930,7 +2930,7 @@
         suggModalCurrent = s;
         document.getElementById('sugg-modal-meta').textContent =
           `${s.submitted_by_role === 'patient'
-            ? `Patient · ${s.submitted_by_name} · ${s.submitted_by_phone || ''}${s.patient_details && s.patient_details.email ? ' · ' + s.patient_details.email : ''}${s.patient_details && s.patient_details.member_since ? ' · member since ' + s.patient_details.member_since : ''}`
+            ? `Patient · ${s.submitted_by_name} · ${formatPhone(s.submitted_by_phone)}${s.patient_details && s.patient_details.email ? ' · ' + s.patient_details.email : ''}${s.patient_details && s.patient_details.member_since ? ' · member since ' + s.patient_details.member_since : ''}`
             : `${s.hospital_name} · ${s.submitted_by_name} (${s.submitted_by_role})`} · ${new Date(s.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
         document.getElementById('sugg-modal-message').textContent = s.message;
         renderSuggModalStatusOptions(s.status);

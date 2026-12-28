@@ -1840,6 +1840,11 @@ tbody tr:hover {
 }
 
 @media (min-width: 901px) {
+  td[data-label="ID"],
+  td[data-label="UID"] {
+    text-align: center;
+  }
+
   #sidebar-doctor-name {
     display: none;
   }

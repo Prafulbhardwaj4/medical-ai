@@ -69,6 +69,11 @@
       #section-availability.mobile-section:not(.d-active) {
         display: none !important;
       }
+
+      #all-patients-table th:nth-child(2),
+      #all-patients-table td[data-label="ID"] {
+        text-align: center;
+      }
     }
 
     :root {
@@ -772,6 +777,7 @@
     <main class="main-content">
       <div class="mobile-section" id="section-attendance">
         <div id="staff-attendance"></div>
+      </div>
 
       <div class="mobile-section active" id="section-home">
 
@@ -858,7 +864,7 @@
             <div class="modal-overlay" id="modal-bills">
               <div class="modal" style="max-width:720px;width:92vw;max-height:88vh;display:flex;flex-direction:column">
                 <div class="modal-header">
-                  <h2>Today's Bills</h2><button class="modal-close" onclick="closeModal('modal-bills')">×</button>
+                  <h2>Bills</h2><button class="modal-close" onclick="closeModal('modal-bills')">×</button>
                 </div>
                 <div style="display:flex;gap:8px;margin-bottom:12px">
                   <button class="btn btn-outline btn-sm bills-filter-btn" data-filter="all"
@@ -868,7 +874,24 @@
                   <button class="btn btn-outline btn-sm bills-filter-btn" data-filter="pending"
                     onclick="setBillsFilter('pending')">Pending</button>
                 </div>
-                <div id="bills-modal-list" style="overflow-y:auto;flex:1"></div>
+                <style>
+                  #modal-bills .modal { width: 96vw; max-width: 1050px !important; }
+                  .bills-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; flex: 1; min-height: 0; }
+                  .bills-cols > div { display: flex; flex-direction: column; min-height: 0; max-height: 60vh; }
+                  .bills-cols > div + div { border-left: 1px solid var(--border); padding-left: 24px; }
+                  @media (max-width: 800px) { .bills-cols { display: block; overflow-y: auto; } .bills-cols > div { max-height: none; } .bills-cols > div + div { border: 0; padding: 16px 0 0; } }
+                </style>
+                <div class="bills-cols">
+                  <div>
+                    <h3 style="margin:0 0 8px">Today</h3>
+                    <div id="bills-modal-list" style="overflow-y:auto;flex:1"></div>
+                  </div>
+                  <div>
+                    <h3 style="margin:0 0 8px">Earlier, not billed</h3>
+                    <input class="form-control" id="bills-search" placeholder="Search name, token or date…" oninput="renderOlderBills()" style="margin-bottom:8px">
+                    <div id="bills-older" style="overflow-y:auto;flex:1"></div>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -2175,7 +2198,7 @@
       loadPendingReview();
       loadUpcomingBookings(); loadSlotPreviewDoctorFilter(); loadUpcomingDoctorFilter();
       const slotPreviewDateEl = document.getElementById('slot-preview-date');
-      if (slotPreviewDateEl) slotPreviewDateEl.valueAsDate = new Date();
+      if (slotPreviewDateEl) slotPreviewDateEl.value = istDateStr();
     }
 
     function goToStep(step) {
@@ -2211,7 +2234,7 @@
           <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1.5px solid var(--border);border-radius:var(--radius);margin-bottom:8px">
             <div>
               <strong>${sanitize(p.name)}</strong> ${p.checked_in_today ? '<span class="badge badge-amber" style="margin-left:6px">Checked in today</span>' : ''} ${p.currently_admitted ? '<span class="badge badge-red" style="margin-left:6px">Already admitted</span>' : ''}
-              <div style="font-size:0.82rem;color:var(--slate)">${sanitize(p.patient_uid)} · ${sanitize(p.phone)} · ${p.age}y</div>
+              <div style="font-size:0.82rem;color:var(--slate)">${sanitize(p.patient_uid)} · ${sanitize(formatPhone(p.phone))} · ${p.age}y</div>
             </div>
             <button class="btn btn-primary btn-sm" onclick='selectExistingPatient(${jsArg(p)})'>Select</button>
           </div>
@@ -2435,6 +2458,7 @@
 
     async function openBillsModal() {
       document.getElementById('modal-bills').classList.add('open');
+      loadOlderBills();
       document.getElementById('bills-modal-list').innerHTML = '<p style="color:var(--slate-light)">Loading…</p>';
       try {
         billsRows = await api("GET", "/patients/reception/pending-payments");
@@ -2442,6 +2466,64 @@
       } catch (e) {
         document.getElementById('bills-modal-list').innerHTML = `<p class="err-msg" style="display:block">${sanitize(e.message)}</p>`;
       }
+    }
+
+    async function printBills(checkinId) {
+      try {
+        const bills = await api("GET", `/billing/checkins/${checkinId}/invoices`);
+        if (!bills.length) { toast("No bill yet. Click Generate first.", "info"); return; }
+        for (const b of bills) await downloadFile(`/billing/invoices/${b.id}/pdf`, `bill-${b.receipt_number || b.id}.pdf`);
+      } catch (e) { toast(e.message, "error"); }
+    }
+
+    let olderBills = [];
+
+    async function loadOlderBills() {
+      try {
+        olderBills = await api("GET", "/billing/unbilled");
+        renderOlderBills();
+      } catch (e) { document.getElementById('bills-older').textContent = e.message; }
+    }
+
+    function renderOlderBills() {
+      const q = document.getElementById('bills-search').value.trim().toLowerCase();
+      const day = d => new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+      const rows = olderBills.filter(r => `${r.patient_name} ${r.token_number} ${day(r.visit_date)}`.toLowerCase().includes(q));
+      document.getElementById('bills-older').innerHTML = rows.map(r => `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--border)">
+          <span><strong>${sanitize(r.patient_name)}</strong><br><small>${day(r.visit_date)} · Token #${sanitize(r.token_number || '')}</small></span>
+          <span style="display:flex;gap:6px">
+            <button class="btn btn-outline btn-sm" onclick="viewBill(${r.checkin_id})">👁 Preview</button>
+            <button class="btn btn-primary btn-sm" onclick="doGenerateBill(${r.checkin_id}, this)">🧾 Generate</button>
+          </span>
+        </div>`).join('') || '<p style="color:var(--slate-light)">Nothing here.</p>';
+    }
+
+    async function viewBill(checkinId) {
+      let data;
+      try { data = await api("GET", `/billing/checkins/${checkinId}/preview`); }
+      catch (e) { toast(e.message, "error"); return; }
+      const money = n => 'Rs.' + Number(n || 0).toFixed(2);
+      const table = (bill, title) => `
+        <h3 style="margin:14px 0 6px">${title}</h3>
+        <table style="width:100%;border-collapse:collapse;font-size:14px">
+          <tr style="text-align:left"><th>Item</th><th>Qty</th><th>Rate</th><th style="text-align:right">Amount</th></tr>
+          ${bill.items.map(i => `<tr style="border-top:1px solid var(--border)"><td style="padding:8px 0">${sanitize(i.name)}</td><td>${i.qty || 1}</td><td>${money(i.unit_price)}</td><td style="text-align:right">${money(i.line_total)}</td></tr>`).join('')}
+        </table>
+        <p style="text-align:right;margin-top:8px">${bill.gst_total ? 'GST: ' + money(bill.gst_total) + '<br>' : ''}<strong>Total: ${money(bill.grand_total)}</strong></p>`;
+      const wrap = document.createElement('div');
+      wrap.className = 'modal-overlay open';
+      wrap.style.zIndex = 7000;
+      wrap.innerHTML = `<div class="modal" style="width:94vw;max-width:560px;max-height:90vh;overflow-y:auto">
+        <div class="modal-header"><h2>Bill preview</h2><button class="modal-close" data-close>×</button></div>
+        ${data.pending.map(b => table(b, 'Not yet billed')).join('')}
+        ${data.generated.map(b => table(b, 'Already billed · ' + sanitize(b.receipt_number || ''))).join('')}
+        ${data.pending.length ? '<button class="btn btn-primary" style="width:100%" data-make>🧾 Generate</button>' : ''}
+      </div>`;
+      wrap.querySelector('[data-close]').onclick = () => wrap.remove();
+      const make = wrap.querySelector('[data-make]');
+      if (make) make.onclick = async () => { await doGenerateBill(checkinId, make); wrap.remove(); };
+      document.body.appendChild(wrap);
     }
 
     function setBillsFilter(f) {
@@ -2478,9 +2560,11 @@
                   ${d.doctor_name ? `<span style="font-size:12.5px;font-weight:600;color:var(--slate)">${sanitize(d.doctor_name)}</span>` : ''}
                   ${d.visit_time ? `<span style="font-size:11.5px;color:var(--slate-light);margin-left:6px">${d.is_online ? 'Booked for' : 'Checked in'} ${new Date(d.visit_time).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true })}</span>` : ''}
                 </div>
-                <button class="btn btn-primary btn-sm" onclick="confirmGenerateBill(${d.checkin_id}, this)" ${d.needs_regenerate ? '' : 'disabled title="Nothing new to bill since it was generated"'}>🧾 Generate Bill</button>
+                <button class="btn btn-primary btn-sm" onclick="doGenerateBill(${d.checkin_id}, this)" ${d.needs_regenerate ? '' : 'disabled title="Nothing new to bill since it was generated"'}>🧾 Generate Bill</button>
               </div>
               ${d.invoice_generated_at ? `<div style="font-size:11.5px;color:var(--slate-light);margin-top:2px">Generated ${new Date(d.invoice_generated_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })}</div>` : ''}
+              <button class="btn btn-outline btn-sm" style="margin-top:6px" onclick="printBills(${d.checkin_id})">🖨️ Print</button>
+              <button class="btn btn-outline btn-sm" style="margin-top:6px" onclick="viewBill(${d.checkin_id})">👁 Preview</button>
               <div id="bills-confirm-${d.checkin_id}" style="display:none;margin-top:8px;padding:10px;background:#fef9c3;border-radius:var(--radius);font-size:13px">
                 Generate this bill now? <button class="btn btn-primary btn-sm" onclick="doGenerateBill(${d.checkin_id}, this)">Yes, generate</button>
                 <button class="btn btn-outline btn-sm" onclick="document.getElementById('bills-confirm-${d.checkin_id}').style.display='none'">Cancel</button>
@@ -3557,7 +3641,7 @@
         }
         body.innerHTML = entries.map(f => `
           <div style="padding:10px 0;border-bottom:1px solid var(--border)">
-            <div style="font-weight:600">${f.rating}/5 stars</div>
+            <div>${ratingStars(f.rating)}</div>
             <div style="font-size:12px;color:var(--slate-light);margin:2px 0 6px">${f.created_at ? new Date(f.created_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' }) : ''}</div>
             <div style="color:var(--slate);white-space:pre-wrap">${f.comment ? sanitize(f.comment) : '<span style="color:var(--slate-light)">No notes left.</span>'}</div>
           </div>
@@ -3589,6 +3673,8 @@
       refundPatientId = patientId;
       document.getElementById('refund-patient-label').textContent = `For: ${patientName}`;
       document.getElementById('refund-source-type').value = 'other';
+      const pharmOpt = document.querySelector('#refund-source-type option[value="pharmacy"]');
+      if (pharmOpt) pharmOpt.hidden = pharmOpt.disabled = planLacks('pharmacy');
       document.getElementById('refund-amount').value = '';
       document.getElementById('refund-channel').value = '';
       document.getElementById('refund-reason').value = '';
@@ -3796,7 +3882,7 @@
       document.getElementById('modal-add').classList.add('open');
     }
 
-    let emergencyWardAvailable = false;
+    var emergencyWardAvailable = false;  // var: checkEmergencyWardAvailable() runs before this line
 
     async function checkEmergencyWardAvailable() {
       const btn = document.getElementById('btn-emergency-intake');
@@ -4303,7 +4389,7 @@
               ${existingPatients.map((p, i) => `
                 <button class="btn btn-outline dup-pick-btn" data-idx="${i}" style="width:100%;text-align:left;padding:14px 16px;height:auto">
                   <strong style="font-size:14px">${sanitize(p.name)}</strong> <span style="color:var(--slate-light);font-size:12.5px">— ${sanitize(p.patient_uid)}</span>
-                  <span style="display:block;font-size:12.5px;color:var(--slate-light);margin-top:4px">${sanitize(p.age)}y / ${sanitize(p.gender)} · ${sanitize(p.phone)}</span>
+                  <span style="display:block;font-size:12.5px;color:var(--slate-light);margin-top:4px">${sanitize(p.age)}y / ${sanitize(p.gender)} · ${sanitize(formatPhone(p.phone))}</span>
                 </button>
               `).join('')}
             </div>
@@ -4367,7 +4453,7 @@
             ${p.address ? `<div style="font-size:11.5px;color:var(--slate-light);font-weight:400;margin-top:2px">${sanitize(p.address)}</div>` : ''}
           </td>
           <td data-label="ID"><span class="badge badge-navy">${sanitize(p.patient_uid)}</span></td>
-          <td data-label="Phone" style="color:var(--slate)">${sanitize(p.phone)}</td>
+          <td data-label="Phone" style="color:var(--slate)">${sanitize(formatPhone(p.phone))}</td>
           <td data-label="Age / Gender">${p.age}y / ${capitalize(p.gender)}</td>
           <td data-label="Last Visit">${p.last_visit ? formatDate(p.last_visit) : '<span style="color:var(--slate-light)">—</span>'}</td>
           <td data-label="">
@@ -4469,7 +4555,7 @@
     });
 
     const AM_WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-    const AM_DEFAULT_PRESETS = { morning: ["07:00", "09:00", "11:00"], afternoon: ["12:00", "14:00", "16:00"], evening: ["17:00", "19:00", "21:00"] };
+    const AM_DEFAULT_PRESETS = { morning: ["08:00", "09:00", "10:00", "11:00"], afternoon: ["13:00", "14:00"], evening: ["15:00", "16:00", "17:00"] };
     // Fresh copy per modal open — this used to be mutated in place, so a
     // custom time added for one doctor permanently leaked into every other
     // doctor's preset list for the rest of the session.
@@ -4505,7 +4591,7 @@
         return `${t} - ${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}`;
       }
       const [h, m] = t.split(':').map(Number);
-      const endH = (h + 2) % 24;
+      const endH = (h + 1) % 24;
       return `${t} - ${String(endH).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
     }
 
@@ -4521,12 +4607,24 @@
 
     function renderAmPresets() {
       ['morning', 'afternoon', 'evening'].forEach(period => {
-        document.getElementById(`am-preset-${period}`).innerHTML = AM_PRESETS[period].map(t => `
+        document.getElementById(`am-preset-${period}`).innerHTML = AM_PRESETS[period].filter(t => amSelectedTimes[period].has(t) || !amOverlap(t, amCustomWindows[t] || 60)).map(t => `
           <button type="button" class="preset-chip ${amSelectedTimes[period].has(t) ? 'selected' : ''}" onclick="toggleAmTime('${period}', '${t}', this)">${amSelectedTimes[period].has(t) ? '✓ ' : ''}${amRangeLabel(t)}</button>`).join('');
       });
     }
+    function amOverlap(start, mins) {
+      const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+      const s = toMin(start);
+      return [...amAllSelectedTimes()].find(t => s < toMin(t) + (amCustomWindows[t] || 60) && toMin(t) < s + mins);
+    }
     function toggleAmTime(period, t, el) {
-      if (amSelectedTimes[period].has(t)) amSelectedTimes[period].delete(t); else amSelectedTimes[period].add(t);
+      if (amSelectedTimes[period].has(t)) {
+        amSelectedTimes[period].delete(t);
+        if (AM_DEFAULT_PRESETS[period].includes(t)) delete amCustomWindows[t];
+      } else {
+        const clash = amOverlap(t, amCustomWindows[t] || 60);
+        if (clash) { toast(`This overlaps the ${amRangeLabel(clash)} slot`, "error"); return; }
+        amSelectedTimes[period].add(t);
+      }
       renderAmPresets();
       markAmDirty();
     }
@@ -4558,8 +4656,9 @@
         errEl.textContent = "End time must be after the start time";
         return;
       }
-      if (amAllSelectedTimes().has(start)) {
-        errEl.textContent = "That start time is already in the schedule";
+      const clash = amOverlap(start, endMin - startMin);
+      if (clash) {
+        errEl.textContent = `This overlaps the ${amRangeLabel(clash)} slot`;
         return;
       }
 
@@ -4580,7 +4679,7 @@
       currentAvailDoctorId = doctorId;
       document.getElementById("avail-modal-doctor-name").textContent = doctorName;
       document.getElementById("am-err").textContent = "";
-      document.getElementById("am-unavail-date").valueAsDate = new Date();
+      document.getElementById("am-unavail-date").value = istDateStr();
       ['morning', 'afternoon', 'evening'].forEach(p => {
         document.getElementById(`am-add-start-${p}`).value = "";
         document.getElementById(`am-add-end-${p}`).value = "";
@@ -4628,9 +4727,22 @@
       renderAmDayChips();
       renderAmPresets();
       loadAmUnavailable();
+      // Remove overlaps saved before this rule existed (the earlier start wins)
+      let lastEnd = 0, dropped = false;
+      [...amAllSelectedTimes()].sort().forEach(time => {
+        const [h, m] = time.split(':').map(Number);
+        const start = h * 60 + m;
+        if (start < lastEnd) {
+          ['morning', 'afternoon', 'evening'].forEach(p => amSelectedTimes[p].delete(time));
+          dropped = true;
+        } else lastEnd = start + (amCustomWindows[time] || 60);
+      });
+      renderAmPresets();
+
       amSuppressDirty = false;
       amDirty = false;
       document.getElementById("am-unsaved-indicator").style.display = "none";
+      if (dropped) { markAmDirty(); toast("Overlapping old slots were removed. Press Save to keep this.", "info"); }
       document.getElementById("modal-avail-editor").classList.add("open");
     }
 
@@ -4708,7 +4820,7 @@
           const d = new Date(a.requested_time);
           const details = [
             a.patient_age != null && a.patient_gender ? `${a.patient_age}${sanitize(a.patient_gender).charAt(0).toUpperCase()}` : (a.patient_age != null ? `${a.patient_age}y` : (a.patient_gender || '')),
-            a.patient_phone
+            formatPhone(a.patient_phone)
           ].filter(Boolean).join(' · ');
           return `<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;gap:10px">
             <span>
@@ -4819,7 +4931,7 @@
       document.getElementById("nsr-info").textContent = `Rebook ${name}. The fee already paid carries over, no new charge.`;
       const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
       const dateEl = document.getElementById("nsr-date");
-      dateEl.min = tomorrow.toISOString().slice(0, 10);
+      dateEl.min = istDateStr(tomorrow);
       dateEl.value = "";
       document.getElementById("nsr-note").value = "";
       document.getElementById("nsr-slots").innerHTML = '<p style="color:var(--slate-light);font-size:13px">Pick a date to see slots.</p>';
@@ -4983,8 +5095,8 @@
         document.getElementById('lp-info').textContent =
           `The booked slot (${new Date(t.slot_time).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}) was more than ${t.grace_minutes} minutes ago, so it cannot be kept.`;
         const dateEl = document.getElementById('lp-date');
-        dateEl.min = new Date().toISOString().slice(0, 10);
-        dateEl.value = new Date().toISOString().slice(0, 10);
+        dateEl.min = istDateStr();
+        dateEl.value = istDateStr();
         document.getElementById('lp-confirm').disabled = true;
         document.getElementById('modal-late-payment').classList.add('open');
         loadLateSlots();
@@ -5119,7 +5231,7 @@
         laCtx = { hospitalId: t.hospital_id, doctorId: t.doctor_id, slotId: null };
         document.getElementById('la-info').textContent =
           `The booked slot (${new Date(t.slot_time).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}) cannot be kept: the patient arrived more than ${t.grace_minutes} minutes late.`;
-        const today = new Date().toISOString().slice(0, 10);
+        const today = istDateStr();
         const dateEl = document.getElementById('la-date');
         dateEl.min = today;
         dateEl.value = today;

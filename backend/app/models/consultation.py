@@ -22,6 +22,11 @@ class Consultation(Base):
     advice = Column(Text, nullable=True)
     followup = Column(Text, nullable=True)
     nurse_instructions = Column(Text, nullable=True)
+    past_history = Column(Text, nullable=True)
+    current_medicines = Column(Text, nullable=True)
+    allergies = Column(Text, nullable=True)  # as heard; reaches the patient record only on approval
+    red_flags = Column(Text, nullable=True)
+    referral = Column(Text, nullable=True)
     vitals = Column(Text, nullable=True)  # JSON: {bp, temperature, pulse, weight, spo2}
     recommended_test_ids = Column(Text, nullable=True)  # JSON list of TestCatalogItem ids
     ordered_tests = Column(Text, nullable=True)  # JSON list of {test_id, test_name, price, status}

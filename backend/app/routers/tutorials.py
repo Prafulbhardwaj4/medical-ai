@@ -73,24 +73,23 @@ def get_tutorial_steps(role: str, page: str, db: Session = Depends(get_db)):
 
 
 if get_current_patient_account:
-    @router.get("/status/patient", response_model=TutorialStatusOut)
-    def get_patient_tutorial_status(account=Depends(get_current_patient_account), db: Session = Depends(get_db)):
-        done = db.query(TutorialProgress).filter(
+    def _patient_progress(db: Session, account_id: int, page: Optional[str]):
+        q = db.query(TutorialProgress).filter(
             TutorialProgress.subject_type == "patient_account",
-            TutorialProgress.subject_id == account.id,
+            TutorialProgress.subject_id == account_id,
             TutorialProgress.role == "patient",
-        ).first()
-        return {"role": "patient", "completed": bool(done)}
+        )
+        return (q.filter(TutorialProgress.page == page) if page else q.filter(TutorialProgress.page.is_(None))).first()
+
+    # Scoped by page, like staff: finishing the Home tour must not mark the Appointments tour as seen
+    @router.get("/status/patient", response_model=TutorialStatusOut)
+    def get_patient_tutorial_status(page: Optional[str] = None, account=Depends(get_current_patient_account), db: Session = Depends(get_db)):
+        return {"role": "patient", "completed": bool(_patient_progress(db, account.id, page))}
 
     @router.post("/status/patient/complete")
-    def complete_patient_tutorial(account=Depends(get_current_patient_account), db: Session = Depends(get_db)):
-        existing = db.query(TutorialProgress).filter(
-            TutorialProgress.subject_type == "patient_account",
-            TutorialProgress.subject_id == account.id,
-            TutorialProgress.role == "patient",
-        ).first()
-        if not existing:
-            db.add(TutorialProgress(subject_type="patient_account", subject_id=account.id, role="patient", completed_at=now_ist_naive()))
+    def complete_patient_tutorial(page: Optional[str] = None, account=Depends(get_current_patient_account), db: Session = Depends(get_db)):
+        if not _patient_progress(db, account.id, page):
+            db.add(TutorialProgress(subject_type="patient_account", subject_id=account.id, role="patient", page=page, completed_at=now_ist_naive()))
             db.commit()
         return {"message": "Tutorial marked complete"}
 

@@ -485,13 +485,13 @@
     }
 
     const PRESETS = {
-      morning: ["07:00", "09:00", "11:00"],
-      afternoon: ["12:00", "14:00", "16:00"],
-      evening: ["17:00", "19:00", "21:00"],
+      morning: ["08:00", "09:00", "10:00", "11:00"],
+      afternoon: ["13:00", "14:00"],
+      evening: ["15:00", "16:00", "17:00"],
     };
     function rangeLabel(t) {
       const [h, m] = t.split(':').map(Number);
-      const endH = (h + 2) % 24;
+      const endH = (h + 1) % 24;
       return `${t} - ${String(endH).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
     }
     const selectedTimes = { morning: new Set(), afternoon: new Set(), evening: new Set() };
@@ -507,15 +507,49 @@
       return rangeLabel(t);
     }
 
+    function slotClash(time, mins) {
+      const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+      const s = toMin(time);
+      return ['morning', 'afternoon', 'evening'].some(p => [...selectedTimes[p]]
+        .some(x => s < toMin(x) + (customWindows[p][x] || 60) && toMin(x) < s + mins));
+    }
+
+    // Remove overlaps saved before this rule existed (the earlier start wins)
+    function dropOverlaps() {
+      let lastEnd = 0, dropped = false;
+      ['morning', 'afternoon', 'evening']
+        .flatMap(p => [...selectedTimes[p]].map(t => [p, t]))
+        .sort((a, b) => a[1].localeCompare(b[1]))
+        .forEach(([p, t]) => {
+          const [h, m] = t.split(':').map(Number);
+          const start = h * 60 + m;
+          if (start < lastEnd) { selectedTimes[p].delete(t); dropped = true; }
+          else lastEnd = start + (customWindows[p][t] || 60);
+        });
+      return dropped;
+    }
+
     function renderPresets() {
       ['morning', 'afternoon', 'evening'].forEach(period => {
         const wrap = document.getElementById(`preset-${period}`);
-        const all = [...PRESETS[period], ...customTimes[period]];
+        const all = [...PRESETS[period], ...customTimes[period]]
+          .filter(t => selectedTimes[period].has(t) || !slotClash(t, customWindows[period][t] || 60));
         wrap.innerHTML = all.map(t => `<div class="preset-chip ${selectedTimes[period].has(t) ? 'selected' : ''}" data-time="${t}" data-period="${period}">${rangeLabelFor(t, period)}</div>`).join('');
         wrap.querySelectorAll('.preset-chip').forEach(chip => chip.addEventListener('click', () => {
           const p = chip.dataset.period, t = chip.dataset.time;
-          if (selectedTimes[p].has(t)) selectedTimes[p].delete(t); else selectedTimes[p].add(t);
-          chip.classList.toggle('selected');
+          if (selectedTimes[p].has(t)) {
+            selectedTimes[p].delete(t);
+            if (PRESETS[p].includes(t)) delete customWindows[p][t];
+          } else {
+            const [h, m] = t.split(':').map(Number);
+            const s = h * 60 + m, mins = customWindows[p][t] || 60;
+            const hit = ['morning', 'afternoon', 'evening']
+              .flatMap(q => [...selectedTimes[q]].map(x => [x, customWindows[q][x] || 60]))
+              .find(([x, len]) => { const [xh, xm] = x.split(':').map(Number); return s < xh * 60 + xm + len && xh * 60 + xm < s + mins; });
+            if (hit) { toast(`This overlaps the slot starting at ${hit[0]}`, "error"); return; }
+            selectedTimes[p].add(t);
+          }
+          renderPresets();
           markDirty();
         }));
       });
@@ -531,7 +565,15 @@
       const [th, tm] = to.split(':').map(Number);
       const duration = (th * 60 + tm) - (fh * 60 + fm);
       if (duration <= 0) { toast("'To' must be after 'From'", "error"); return; }
-      if (!customTimes[period].includes(from)) customTimes[period].push(from);
+      const start = fh * 60 + fm, end = th * 60 + tm;
+      const clash = ['morning', 'afternoon', 'evening']
+        .flatMap(p => [...selectedTimes[p]].map(t => [t, customWindows[p][t] || 60]))
+        .find(([t, mins]) => {
+          const [h, m] = t.split(':').map(Number);
+          return start < h * 60 + m + mins && h * 60 + m < end;
+        });
+      if (clash) { toast(`This overlaps the slot starting at ${clash[0]}`, "error"); return; }
+      if (!PRESETS[period].includes(from) && !customTimes[period].includes(from)) customTimes[period].push(from);
       customWindows[period][from] = duration;
       selectedTimes[period].add(from);
       fromInput.value = "";
@@ -584,7 +626,7 @@
         customTimes.evening = t.evening_times.filter(x => !PRESETS.evening.includes(x));
         customWindows.morning = {}; customWindows.afternoon = {}; customWindows.evening = {};
         ['morning', 'afternoon', 'evening'].forEach(period => {
-          customTimes[period].forEach(ct => {
+          selectedTimes[period].forEach(ct => {   // includes a preset start given its own length, e.g. 10:00 - 12:00
             if (t.custom_windows && t.custom_windows[ct]) customWindows[period][ct] = t.custom_windows[ct];
           });
         });
@@ -601,18 +643,21 @@
         document.getElementById("cap-afternoon").value = t.capacity_afternoon;
         document.getElementById("cap-evening").value = t.capacity_evening;
 
+        const dropped = dropOverlaps();
+        renderPresets();
         markClean();
+        if (dropped) { markDirty(); toast("Overlapping old slots were removed. Press Save to keep this.", "info"); }
       } catch (e) { /* no template yet — keep defaults */ }
     }
 
     // Checks "patients per slot" BEFORE it is sent, so the doctor gets a plain message instead of a 422.
-    // Too big = fewer than 3 minutes for each patient in the shortest slot that uses the number.
-    const MIN_MINUTES_PER_PATIENT = 3;
+    // Too big = fewer than 4 minutes for each patient in the shortest slot that uses the number.
+    const MIN_MINUTES_PER_PATIENT = 4;
     function shortestWindow(periods) {
       let shortest = null;
       periods.forEach(p => {
         [...selectedTimes[p]].forEach(t => {
-          const w = (customWindows[p] && customWindows[p][t]) ? customWindows[p][t] : 120;  // presets show as 2-hour windows
+          const w = (customWindows[p] && customWindows[p][t]) ? customWindows[p][t] : 60;  // presets show as 1-hour windows
           if (shortest === null || w < shortest) shortest = w;
         });
       });
@@ -759,8 +804,8 @@
     }
 
     document.getElementById("preview-date").addEventListener("change", loadPreview);
-    document.getElementById("preview-date").valueAsDate = new Date();
-    document.getElementById("unavail-date").valueAsDate = new Date();
+    document.getElementById("preview-date").value = istDateStr();
+    document.getElementById("unavail-date").value = istDateStr();
     renderPresets();
     markClean();
     initDoctorPicker();

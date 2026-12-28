@@ -16,6 +16,8 @@ class Patient(Base):
     age = Column(Integer, nullable=False)
     date_of_birth = Column(Date, nullable=True)  # optional; when set, age is derived from it (pediatric dosing, age bands)
     blood_group = Column(String, nullable=True)
+    past_history = Column(EncryptedText, nullable=True)
+    current_medicines = Column(EncryptedText, nullable=True)
     gender = Column(String, nullable=False)
     address = Column(String, nullable=True)
     doctor_id = Column(Integer, ForeignKey("doctors.id"), nullable=True)

@@ -47,6 +47,10 @@
             border-bottom: none;
         }
 
+        .section-grid-2:has(> [data-plan-hidden]) {
+            grid-template-columns: 1fr;
+        }
+
         .table-wrap {
             width: 100%;
             overflow-x: auto;
@@ -164,7 +168,7 @@
                         d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
                     <circle cx="12" cy="12" r="3" />
                 </svg>
-                Settings
+                Hospital Details
             </button>
             <button class="profile-menu-item" onclick="openEditDetailsModal()">
                 <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -219,6 +223,11 @@
                     <p id="hospital-name-sub" style="color:var(--slate)"></p>
                 </div>
                 <div class="stats-row" style="margin-bottom:20px">
+                    <div class="stat-card">
+                        <div class="stat-label">Overall Rating</div>
+                        <div class="stat-value" id="stat-rating">—</div>
+                        <div class="stat-sub" id="stat-rating-sub"></div>
+                    </div>
                     <div class="stat-card">
                         <div class="stat-label">Today's Consultations</div>
                         <div class="stat-value" id="stat-today">—</div>
@@ -287,6 +296,7 @@
                 </div>
                 <div class="card">
                     <div class="table-wrap" id="patients-table"></div>
+                    <div id="patients-pagination"></div>
                 </div>
             </div>
 
@@ -357,7 +367,7 @@
             <!-- TESTS & DIAGNOSES -->
             <div id="section-tests" class="section" style="display:none">
                 <div class="page-header">
-                    <h1>Tests & Diagnoses</h1>
+                    <h1><span data-feature="lab">Tests & </span>Diagnoses</h1>
                 </div>
                 <div class="section-grid-2">
                     <div class="card">
@@ -366,7 +376,7 @@
                         </div>
                         <div class="table-wrap" id="diagnoses-table"></div>
                     </div>
-                    <div class="card">
+                    <div class="card" data-feature="lab">
                         <div class="card-header">
                             <h2>Most Ordered Tests</h2>
                         </div>
@@ -514,13 +524,13 @@
                     <div id="billing-history-list">
                         <p style="color:var(--slate)">Loading…</p>
                     </div>
+                    <div id="billing-history-pagination"
+                        style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:14px">
+                    </div>
                 </div>
             </div>
 
             <div id="section-settings" class="section" style="display:none">
-                <div class="page-header">
-                    <h1>Settings</h1>
-                </div>
                 <div class="card">
                     <div class="card-header">
                         <h2>Hospital Details</h2>
@@ -922,7 +932,7 @@
                 if (!rows.length) { el.innerHTML = '<p style="color:var(--slate-light);padding:8px 0">No patient feedback yet.</p>'; return; }
                 el.innerHTML = rows.map(r => `
                     <div style="padding:10px 0;border-bottom:1px solid var(--border)">
-                        <strong>${sanitize(r.patient_name)}</strong> — ${'★'.repeat(Number(r.rating) || 0)}
+                        <strong>${sanitize(r.patient_name)}</strong> — ${ratingStars(r.rating)}
                         ${r.comment ? `<div style="font-size:13px;color:var(--slate);margin-top:2px">${sanitize(r.comment)}</div>` : ''}
                     </div>`).join('');
             } catch (e) { el.innerHTML = `<p class="err-msg" style="display:block">${sanitize(e.message)}</p>`; }
@@ -982,7 +992,7 @@
                     const results = await api("GET", `/patients?search=${encodeURIComponent(val)}&limit=6`);
                     resultsEl.innerHTML = results.map(p => `
                         <div style="padding:6px 8px;border:1px solid var(--border);border-radius:6px;margin-top:4px;cursor:pointer" onclick='selectDupCandidate("${which}", ${p.id}, ${jsArg(p.name)}, ${jsArg(p.phone)}, ${jsArg(p.patient_uid)})'>
-                            <strong>${sanitize(p.name)}</strong> <span style="color:var(--slate);font-size:12px">${sanitize(p.phone)} · ${sanitize(p.patient_uid)}</span>
+                            <strong>${sanitize(p.name)}</strong> <span style="color:var(--slate);font-size:12px">${sanitize(formatPhone(p.phone))} · ${sanitize(p.patient_uid)}</span>
                         </div>`).join('') || '<p style="font-size:12px;color:var(--slate-light)">No matches</p>';
                 } catch (e) { }
             }, 300);
@@ -990,7 +1000,7 @@
 
         function selectDupCandidate(which, id, name, phone, uid) {
             dupSelected[which] = id;
-            document.getElementById(`dup-${which}-selected`).textContent = `Selected: ${name} (${phone} · ${uid})`;
+            document.getElementById(`dup-${which}-selected`).textContent = `Selected: ${name} (${formatPhone(phone)} · ${uid})`;
             document.getElementById(`dup-${which}-results`).innerHTML = '';
             document.getElementById(`dup-${which}-search`).value = '';
         }
@@ -1021,7 +1031,7 @@
                         <div><strong>${sanitize(r.primary_patient?.name || '—')}</strong> ← <strong>${sanitize(r.duplicate_patient?.name || '—')}</strong>
                           <span class="badge ${r.status === 'confirmed' ? 'badge-green' : 'badge-amber'}" style="margin-left:6px">${r.status === 'confirmed' ? 'Confirmed' : 'Awaiting Phone Confirmation'}</span>
                         </div>
-                        <div style="font-size:12px;color:var(--slate)">${sanitize(r.duplicate_patient?.phone || '')} · ${sanitize(r.duplicate_patient?.patient_uid || '')}${r.reason ? ' · ' + sanitize(r.reason) : ''}</div>
+                        <div style="font-size:12px;color:var(--slate)">${sanitize(formatPhone(r.duplicate_patient?.phone))} · ${sanitize(r.duplicate_patient?.patient_uid || '')}${r.reason ? ' · ' + sanitize(r.reason) : ''}</div>
                         <div style="display:flex;gap:8px;margin-top:6px">
                             ${r.status === 'pending_confirmation' ? `<button class="btn btn-outline btn-sm" onclick="openConfirmMergeModal(${r.id})">Confirm by Phone</button>` : ''}
                             ${r.status === 'confirmed' ? `<button class="btn btn-primary btn-sm" onclick="executeMerge(${r.id})">Execute Merge</button>` : ''}
@@ -1072,7 +1082,7 @@
                 const to = new Date();
                 const from = new Date(to);
                 from.setDate(from.getDate() - 29);
-                const params = new URLSearchParams({ from_date: from.toISOString().slice(0, 10), to_date: to.toISOString().slice(0, 10) });
+                const params = new URLSearchParams({ from_date: istDateStr(from), to_date: istDateStr(to) });
                 const data = await api("GET", `/billing/revenue-history/daily?${params.toString()}`);
                 const billed = data.days.reduce((s, d) => s + d.total, 0);
                 const collected = data.days.reduce((s, d) => s + (d.collected || 0), 0);
@@ -1086,9 +1096,9 @@
             }
         }
 
-        async function loadBillingHistory() {
+        async function loadBillingHistory(page = 1) {
             try {
-                const params = new URLSearchParams();
+                const params = new URLSearchParams({ page });
                 const search = document.getElementById('billing-search').value.trim();
                 const fromDate = document.getElementById('billing-from-date').value;
                 const toDate = document.getElementById('billing-to-date').value;
@@ -1096,9 +1106,22 @@
                 if (fromDate) params.append('from_date', fromDate);
                 if (toDate) params.append('to_date', toDate);
 
-                const invoices = await api("GET", `/billing/invoices?${params.toString()}`);
-                renderBillingHistory(invoices);
+                const data = await api("GET", `/billing/invoices?${params.toString()}`);
+                renderBillingHistory(data.invoices);
+                renderBillingPagination(data);
             } catch (e) { toast(e.message, 'error'); }
+        }
+
+        function renderBillingPagination(data) {
+            const el = document.getElementById('billing-history-pagination');
+            if (!data.total) { el.innerHTML = ''; return; }
+            el.innerHTML = `
+          <span style="color:var(--slate);font-size:13px">Page ${data.page} of ${data.pages} · ${data.total} total</span>
+          <div style="display:flex;gap:8px">
+            ${data.page > 1 ? `<button class="btn btn-outline btn-sm" onclick="loadBillingHistory(${data.page - 1})">← Prev</button>` : ''}
+            ${data.page < data.pages ? `<button class="btn btn-outline btn-sm" onclick="loadBillingHistory(${data.page + 1})">Next →</button>` : ''}
+          </div>
+        `;
         }
 
         function renderBillingHistory(invoices) {
@@ -1539,19 +1562,21 @@
             renderPatientsTable(filtered);
         }
 
-        function renderPatientsTable(patients) {
+        function renderPatientsTable(patients, page = 1) {
             const container = document.getElementById('patients-table');
+            const pager = document.getElementById('patients-pagination');
+            pager.innerHTML = '';
             if (!patients.length) {
                 container.innerHTML = emptyMsg('No patients found.');
                 return;
             }
-            const rows = patients.map(p => `<tr>
+            const rows = patients.slice((page - 1) * 20, page * 20).map(p => `<tr>
         <td data-label="UID" style="font-family:monospace;font-size:12px;white-space:nowrap">${sanitize(p.patient_uid)}</td>
         <td data-label="Name" style="font-weight:600">${sanitize(p.name)}</td>
         <td data-label="Age" class="table-center">${p.age}</td>
         <td data-label="Gender">${sanitize(p.gender)}</td>
         <td data-label="Blood Group" class="table-center">${sanitize(p.blood_group)}</td>
-        <td data-label="Phone" style="color:var(--slate)">${sanitize(p.phone)}</td>
+        <td data-label="Phone" style="color:var(--slate);white-space:nowrap">${sanitize(formatPhone(p.phone))}</td>
         <td data-label="Doctor" style="color:var(--slate);white-space:nowrap">${sanitize(p.doctor)}</td>
         <td data-label="Visits" class="table-center" style="font-weight:600;color:var(--teal)">${p.total_visits}</td>
         <td data-label="Last Visit" style="color:var(--slate);font-size:13px;white-space:nowrap">${sanitize(p.last_visit)}</td>
@@ -1559,7 +1584,7 @@
         <td data-label=""><button class="btn btn-primary btn-sm" onclick='openMorePatientModal(${p.id}, ${jsArg(p.name)})'>More</button></td>
       </tr>`).join('');
             container.innerHTML = makeTable(
-                ['UID', 'Name',
+                ['<span style="display:block;text-align:center">UID</span>', 'Name',
                     '<span style="display:block;text-align:center">Age</span>',
                     'Gender',
                     '<span style="display:block;text-align:center">Blood Group</span>',
@@ -1568,6 +1593,7 @@
                     'Last Visit', 'Registered', ''],
                 rows
             );
+            renderPager(pager, page, Math.ceil(patients.length / 20), n => renderPatientsTable(patients, n), patients.length);
         }
 
         function renderSection(name) {
@@ -1830,7 +1856,7 @@
                 }
                 body.innerHTML = entries.map(f => `
           <div style="padding:10px 0;border-bottom:1px solid var(--border)">
-            <div style="font-weight:600">${f.rating}/5 stars</div>
+            <div>${ratingStars(f.rating)}</div>
             <div style="font-size:12px;color:var(--slate-light);margin:2px 0 6px">${f.created_at ? new Date(f.created_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' }) : ''}</div>
             <div style="color:var(--slate);white-space:pre-wrap">${f.comment ? sanitize(f.comment) : '<span style="color:var(--slate-light)">No notes left.</span>'}</div>
           </div>`).join('');
@@ -1881,12 +1907,14 @@
           <td data-label="Patient"><div style="font-weight:600">${sanitize(c.patient_name)}</div><div style="color:var(--slate);font-size:12px">${sanitize(c.patient_uid)}</div></td>
           <td data-label="Doctor" style="color:var(--slate);white-space:nowrap">${sanitize(c.doctor_name)}</td>
           <td data-label="Date" style="color:var(--slate);font-size:13px;white-space:nowrap">${sanitize(c.date)}</td>
+          <td data-label="Diagnosis">${sanitize(c.diagnosis)}</td>
+          <td data-label="Tests advised">${sanitize(c.tests)}</td>
           <td data-label="Feedback" style="white-space:nowrap">
-            ${c.feedback_rating ? `${c.feedback_rating}/5 stars` : '<span style="color:var(--slate-light)">No feedback</span>'}
+            ${c.feedback_rating ? ratingStars(c.feedback_rating) : '<span style="color:var(--slate-light)">No feedback</span>'}
             ${c.feedback_rating ? `<button class="btn btn-outline btn-sm" style="margin-left:8px" onclick='openFeedbackNotesModal(${jsArg(c.patient_name)}, ${jsArg(c.feedback_comment)})'>Notes</button>` : ''}
           </td>
         </tr>`).join('');
-                table.innerHTML = makeTable(['Token', 'Patient', 'Doctor', 'Date', 'Feedback'], rows);
+                table.innerHTML = makeTable(['Token', 'Patient', 'Doctor', 'Date', 'Diagnosis', 'Tests advised', 'Feedback'], rows);
                 pagination.innerHTML = `
           <span style="color:var(--slate);font-size:13px">Page ${data.page} of ${data.pages} · ${data.total} total</span>
           <div style="display:flex;gap:8px">
@@ -1902,6 +1930,11 @@
         async function loadDashboard() {
             try {
                 dashData = await api("GET", "/consultations/admin-dashboard");
+                api("GET", "/consultations/feedback-summary").then(s => {
+                    document.getElementById('stat-rating').innerHTML = ratingStars(s.average);
+                    document.getElementById('stat-rating-sub').textContent = s.count
+                        ? `${s.average} rating (${s.count} review${s.count > 1 ? 's' : ''})` : 'No reviews yet';
+                }).catch(() => { });
                 const urlSection = new URLSearchParams(window.location.search).get('section');
                 const startSection = (urlSection && SECTIONS.includes(urlSection)) ? urlSection : 'overview';
                 showSection(startSection);
@@ -1943,19 +1976,19 @@
 
             rhCalViewYear = today.getFullYear();
             rhCalViewMonth = today.getMonth();
-            rhCalSelectedDate = today.toISOString().slice(0, 10);
+            rhCalSelectedDate = istDateStr(today);
 
             rhMonthPickerYear = today.getFullYear();
             rhSelectedMonthStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
 
             const eighteenMoAgo = new Date(today);
             eighteenMoAgo.setDate(eighteenMoAgo.getDate() - 548);
-            const todayStr = today.toISOString().slice(0, 10);
+            const todayStr = istDateStr(today);
             const rangeFrom = document.getElementById('rh-range-from');
             const rangeTo = document.getElementById('rh-range-to');
-            rangeFrom.min = rangeTo.min = eighteenMoAgo.toISOString().slice(0, 10);
+            rangeFrom.min = rangeTo.min = istDateStr(eighteenMoAgo);
             rangeFrom.max = rangeTo.max = todayStr;
-            rangeFrom.value = eighteenMoAgo.toISOString().slice(0, 10);
+            rangeFrom.value = istDateStr(eighteenMoAgo);
             rangeTo.value = todayStr;
 
             setRevenueHistoryMode('daily');

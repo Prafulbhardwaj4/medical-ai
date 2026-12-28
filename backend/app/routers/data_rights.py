@@ -26,6 +26,7 @@ from app.models.whatsapp_message import WhatsappMessage
 from app.utils.audit import log_action
 from app.utils.phone import normalize_phone
 from app.utils.roles import require_roles
+from app.utils.timezone import now_ist
 
 router = APIRouter(prefix="/data-rights", tags=["data-rights"])
 
@@ -74,7 +75,7 @@ def export_patient(
     ).all() if link_ids else []
 
     data = {
-        "exported_at": datetime.utcnow().isoformat() + "Z",
+        "exported_at": now_ist().isoformat(),
         "profile": _dump(patient),
         "consultations": [_dump(c) for c in consultations],
         "prescriptions": [
@@ -194,6 +195,8 @@ def anonymise_patient(
         p.address = None
         p.abha_number = None
         p.date_of_birth = None
+        p.past_history = None
+        p.current_medicines = None
         p.url_token = generate_url_token(db)
         p.is_active = False
 

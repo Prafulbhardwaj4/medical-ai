@@ -12,6 +12,7 @@ from app.models.checkin import Checkin
 from app.models.opd_charge import OpdCharge
 from app.schemas.billing import RefundIn
 from app.utils.auth import get_current_doctor
+from app.utils.plan_gate import hospital_has_feature
 from app.utils.receipts import next_note_number
 from app.utils.audit import log_action, stage_action
 from app.utils.timezone import now_ist_naive
@@ -112,6 +113,8 @@ def create_refund(body: RefundIn, db: Session = Depends(get_db), current_doctor:
     _require_refund_staff(current_doctor)
     if body.source_type not in VALID_SOURCE_TYPES:
         raise HTTPException(status_code=400, detail="Invalid source_type")
+    if body.source_type == "pharmacy" and not hospital_has_feature(db, current_doctor.hospital_id, "pharmacy"):
+        raise HTTPException(status_code=403, detail="Pharmacy is not included in your plan")
     if body.source_type == "appointment":
         raise HTTPException(status_code=400, detail="An appointment refund is made with the Cancel or Reschedule button on that appointment, so the amount is checked against what the patient paid.")
     if body.channel not in SETTLE_CHANNELS:

@@ -7,6 +7,24 @@ from app.config import settings
 
 SARVAM_STT_BASE = "wss://api.sarvam.ai/speech-to-text/ws"
 SARVAM_TRANSLATE_BASE = "wss://api.sarvam.ai/speech-to-text-translate/ws"
+KEEP_ALIVE_SECONDS = 20               # Sarvam closes a socket after 60 s without audio (for example a long pause)
+SILENCE_CHUNK = bytes(8192)           # about a quarter second of silence, same shape as a browser chunk
+FLUSH_QUIET_AFTER_TEXT = 1.0          # seconds of quiet that end the wait once the flushed text arrived
+FLUSH_QUIET_NO_TEXT = 3.0             # nothing came back: there was nothing left to flush
+FLUSH_MAX_SECONDS = 8.0
+
+
+async def _wait_for_tail(state: dict):
+    """After a flush, give Sarvam time to send the last words before the socket is closed."""
+    loop = asyncio.get_running_loop()
+    start = loop.time()
+    while not state["done"]:
+        now = loop.time()
+        got = state["last"] > start
+        quiet = now - (state["last"] if got else start)
+        if quiet >= (FLUSH_QUIET_AFTER_TEXT if got else FLUSH_QUIET_NO_TEXT) or now - start >= FLUSH_MAX_SECONDS:
+            return
+        await asyncio.sleep(0.05)
 
 async def stream_transcribe(
     audio_queue: asyncio.Queue,
@@ -19,6 +37,7 @@ async def stream_transcribe(
         "language-code": language_code,
         "sample_rate": 16000,
         "input_audio_codec": "wav",
+        "flush_signal": "true",
     }
     if translate:
         base_url = SARVAM_TRANSLATE_BASE
@@ -37,11 +56,20 @@ async def stream_transcribe(
             close_timeout=10,
             max_size=10 * 1024 * 1024
         ) as ws:
+            state = {"last": 0.0, "done": False}
 
             async def send_audio():
                 while True:
-                    chunk = await audio_queue.get()
+                    try:
+                        chunk = await asyncio.wait_for(audio_queue.get(), timeout=KEEP_ALIVE_SECONDS)
+                    except asyncio.TimeoutError:
+                        chunk = SILENCE_CHUNK
                     if chunk is None:
+                        try:
+                            await ws.send(json.dumps({"type": "flush"}))
+                            await _wait_for_tail(state)
+                        except Exception:
+                            pass
                         try:
                             await ws.close()
                         except Exception:
@@ -68,6 +96,7 @@ async def stream_transcribe(
                                 inner = data.get("data", {})
                                 text = inner.get("transcript", "")
                                 if text:
+                                    state["last"] = asyncio.get_running_loop().time()
                                     await transcript_queue.put({
                                         "type": "transcript",
                                         "text": text,
@@ -76,6 +105,8 @@ async def stream_transcribe(
                             continue
                 except Exception:
                     pass
+                finally:
+                    state["done"] = True
 
             await asyncio.gather(send_audio(), receive_transcript())
 

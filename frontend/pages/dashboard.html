@@ -251,6 +251,8 @@
             </div>
           </div>
 
+        </div>
+
         <!-- Stats tab -->
         <div class="mobile-section" id="section-stats">
           <div class="stats-row" id="stats-row">
@@ -753,7 +755,10 @@
     if (!requireAuth()) throw new Error("Not authenticated");
     fillTopbar();
     const savedMobileSection = sessionStorage.getItem('dashboardMobileSection');
-    if (savedMobileSection && savedMobileSection !== 'home') showMobileSection(savedMobileSection);
+    if (savedMobileSection && savedMobileSection !== 'home') {
+      if (window.innerWidth >= 901) { if (savedMobileSection === 'patients') switchDesktopTab('patients'); }
+      else showMobileSection(savedMobileSection);
+    }
     if (doc && doc.hospital_type === 'government') {
       document.getElementById('govt-fields').style.display = 'block';
     }
@@ -894,15 +899,17 @@
         const overlay = document.createElement("div");
         overlay.className = "modal-overlay open";
         overlay.innerHTML = `
-          <style>.room-pick-modal{transition:min-height .15s ease}.room-pick-modal:has(.cs-wrapper.cs-open){min-height:560px}</style>
-          <div class="modal room-pick-modal" style="max-width:440px;min-height:280px;text-align:center;display:flex;flex-direction:column;justify-content:center">
+          <style>
+            .room-card{border:1.5px solid var(--border);background:var(--white);border-radius:var(--radius);padding:18px 10px;cursor:pointer;font:inherit;font-weight:600;color:var(--navy)}
+            .room-card.on{border-color:var(--teal);background:var(--smoke);box-shadow:0 0 0 2px var(--teal)}
+          </style>
+          <div class="modal" style="width:94vw;max-width:480px;max-height:85vh;overflow:auto;text-align:center">
             <div class="modal-header" style="border-bottom:none;margin-bottom:10px;justify-content:center">
               <h2 style="margin:0;font-size:18px">Which room are you in today?</h2>
             </div>
             <p style="color:var(--slate);font-size:13.5px;margin:0 0 24px">Patients and staff will see this as your location.</p>
-            <select class="form-control" id="present-room-select" data-no-search style="font-size:16px;padding:16px;margin-bottom:8px">
-              <option value="">Loading rooms…</option>
-            </select>
+            <div id="room-cards" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px">Loading rooms…</div>
+            <div hidden><select id="present-room-select" data-no-search></select></div>
             <button type="button" class="btn btn-primary" style="width:100%;margin-top:20px" id="present-room-confirm-btn" disabled>Confirm & Mark Present</button>
           </div>
         `;
@@ -910,10 +917,23 @@
         const select = overlay.querySelector("#present-room-select");
         const confirmBtn = overlay.querySelector("#present-room-confirm-btn");
         api("GET", "/admin/rooms?for_picker=doctor").then(rooms => {
-          select.innerHTML = '<option value="">Select a room…</option>' +
-            rooms.map(r => `<option value="${r.id}">${sanitize(r.display || r.name || r.room_number)}</option>`).join('');
+          select.innerHTML = '<option value=""></option>' + rooms.map(r => `<option value="${r.id}"></option>`).join('');
+          const cards = overlay.querySelector("#room-cards");
+          cards.textContent = rooms.length ? "" : "No rooms added yet";
+          rooms.forEach(r => {
+            const card = document.createElement("button");
+            card.type = "button";
+            card.className = "room-card";
+            card.textContent = r.display || r.name || r.room_number;
+            card.onclick = () => {
+              cards.querySelectorAll(".room-card").forEach(c => c.classList.toggle("on", c === card));
+              select.value = String(r.id);
+              confirmBtn.disabled = false;
+            };
+            cards.appendChild(card);
+          });
         }).catch(() => {
-          select.innerHTML = '<option value="">Could not load rooms</option>';
+          overlay.querySelector("#room-cards").textContent = "Could not load rooms";
         });
         select.addEventListener("change", () => { confirmBtn.disabled = !select.value; });
         function doConfirm() {
@@ -982,7 +1002,7 @@
         <tr>
           <td data-label="Patient"><strong>${sanitize(p.name)}</strong>${p.address ? `<div style="font-size:11.5px;color:var(--slate-light);font-weight:400;margin-top:2px">${sanitize(p.address)}</div>` : ''}</td>
           <td data-label="ID"><span class="badge badge-navy">${sanitize(p.patient_uid)}</span></td>
-          <td data-label="Phone" style="color:var(--slate)">${sanitize(p.phone)}</td>
+          <td data-label="Phone" style="color:var(--slate)">${sanitize(formatPhone(p.phone))}</td>
           <td data-label="Age / Gender">${sanitize(p.age)}y / ${sanitize(capitalize(p.gender))}</td>
           <td data-label="Last Visit">${p.last_visit ? formatDate(p.last_visit) : '<span style="color:var(--slate-light)">—</span>'}</td>
           <td data-label="Last Token">${p.last_token ? `<span class="badge badge-teal">${sanitize(p.last_token)}</span>` : '<span style="color:var(--slate-light)">—</span>'}</td>
@@ -1113,7 +1133,7 @@
         }
         body.innerHTML = entries.map(f => `
           <div style="padding:10px 0;border-bottom:1px solid var(--border)">
-            <div style="font-weight:600">${f.rating}/5 stars</div>
+            <div>${ratingStars(f.rating)}</div>
             <div style="font-size:12px;color:var(--slate-light);margin:2px 0 6px">${f.created_at ? new Date(f.created_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' }) : ''}</div>
             <div style="color:var(--slate);white-space:pre-wrap">${f.comment ? sanitize(f.comment) : '<span style="color:var(--slate-light)">No notes left.</span>'}</div>
           </div>
@@ -1313,7 +1333,7 @@
       document.getElementById('up-next-empty-msg-doctor').style.display = 'none';
       document.getElementById('up-next-name-doctor').textContent = next.patient_name;
       document.getElementById('up-next-uid-doctor').textContent = next.patient_uid || '';
-      document.getElementById('up-next-phone-doctor').textContent = next.patient_phone || '';
+      document.getElementById('up-next-phone-doctor').textContent = formatPhone(next.patient_phone);
       document.getElementById('up-next-vitals-doctor').innerHTML = vitalsCellHtml(next);
       const showConsult = next.status !== 'expected' && next.status !== 'done';
       document.getElementById('up-next-consult-doctor').innerHTML = showConsult
@@ -1324,10 +1344,10 @@
     function vitalsCellHtml(q) {
       if (q.vitals_status === 'done') return '<span class="badge badge-teal">Recorded</span>';
       // Backup when there is no nurse: the doctor records the vitals here.
-      const btn = (q.checkin_id && (q.status === 'waiting' || q.status === 'returned'))
+      const btn = (q.checkin_id && q.status !== 'done')
         ? ` <button class="btn btn-outline btn-sm" onclick="openDoctorVitals(${Number(q.checkin_id)}, ${jsArg(q.patient_name)})">Record Vitals</button>` : '';
       if (q.vitals_status === 'sent_back') return '<span class="badge badge-red">Recheck sent</span>' + btn;
-      return '<span class="badge badge-grey" title="Not recorded yet">Not recorded</span>' + btn;
+      return btn || '<span style="color:var(--slate-light)">—</span>';
     }
 
     function renderQueueRow(q) {
@@ -1355,7 +1375,7 @@
       <tr>
         <td data-label="Token" style="text-align:center"><strong>${sanitize(q.token_number || '—')}</strong></td>
         <td data-label="Patient" style="text-align:center">${sanitize(q.patient_name)}${q.is_referral ? ` <span class="badge badge-navy" title="${sanitize(q.referral_note || '')}">Referred by ${sanitize(q.referred_by_name || 'another doctor')}</span>` : ''}${isReturnVisit ? ' <span class="badge badge-purple" title="Same-day recheck — no new token">Recheck</span>' : ''}</td>
-        <td data-label="Phone" style="text-align:center;color:var(--slate)">${sanitize(q.patient_phone || '—')}</td>
+        <td data-label="Phone" style="text-align:center;color:var(--slate)">${sanitize(formatPhone(q.patient_phone) || '—')}</td>
         <td data-label="${q.source === 'online' ? 'Est. Time' : 'Checked In'}" style="color:var(--slate);text-align:center">${timeLabel}</td>
         <td data-label="Vitals" style="text-align:center">${vitalsCellHtml(q)}</td>
         <td data-label="" style="text-align:center">${showConsult

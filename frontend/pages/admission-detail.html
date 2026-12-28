@@ -1174,6 +1174,7 @@
 
   <script src="../config.js"></script>
   <script src="../js/api.js"></script>
+  <script src="../js/allergy-modal.js"></script>
   <script src="../js/whatsapp-messages.js"></script>
   <script src="../js/nav-admin.js"></script>
   <script src="../js/nav-receptionist.js"></script>
@@ -1805,7 +1806,7 @@
         <div class="ph-info-grid">
           <div>
             <div class="ph-info-label">Patient</div>
-            <div class="ph-info-value">${sanitize(p.age)} yrs, ${sanitize(p.gender)}<br>${sanitize(p.phone)}${p.patient_uid ? ' · ' + sanitize(p.patient_uid) : ''}</div>
+            <div class="ph-info-value">${sanitize(p.age)} yrs, ${sanitize(p.gender)}<br>${sanitize(formatPhone(p.phone))}${p.patient_uid ? ' · ' + sanitize(p.patient_uid) : ''}</div>
           </div>
           <div>
             <div class="ph-info-label">Ward & Bed</div>
@@ -2446,7 +2447,7 @@
       list.innerHTML = allergies.length
         ? allergies.map(al => `
           <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)">
-            <span style="font-size:13.5px"><strong>${sanitize(al.allergen)}</strong> · ${sanitize(al.severity)}${al.reaction ? ' · ' + sanitize(al.reaction) : ''}</span>
+            <span style="font-size:13.5px"><strong>${sanitize(al.allergen)}</strong> <span style="${allergyStyle(al.severity)};border-radius:999px;padding:1px 8px">${sanitize(al.severity)}</span>${al.reaction ? ' · ' + sanitize(al.reaction) : ''}</span>
             <button class="btn btn-outline btn-sm" onclick="retractAllergy(${al.id})">Remove</button>
           </div>`).join('')
         : `<p style="color:var(--slate-light);margin:0">No known drug allergies recorded.</p>`;
@@ -2473,6 +2474,7 @@
     }
 
     async function retractAllergy(allergyId) {
+      if (!(await confirmDialog("Remove this allergy from the patient's record?", "Remove"))) return;
       if (!(await confirmModal("Remove this allergy record?", { danger: true, okLabel: "Remove" }))) return;
       try {
         await api("PATCH", `/patients/${admissionData.patient.id}/allergies/${allergyId}/retract`);
@@ -3320,7 +3322,7 @@
           discharge_summary: document.getElementById("discharge-summary").value.trim() || null,
           refund_channel: dischargeRefundDue > 0 ? refundChannel : null,
           capacity_evaluation_note: dischargeType === "lama_dama" ? (document.getElementById("discharge-capacity-note").value.trim() || null) : null,
-          time_of_death: dischargeType === "death" ? new Date(document.getElementById("discharge-time-of-death").value).toISOString() : null,
+          time_of_death: dischargeType === "death" ? document.getElementById("discharge-time-of-death").value + "+05:30" : null,
           certifying_doctor_id: dischargeType === "death" ? parseInt(document.getElementById("discharge-certifying-doctor").value) : null,
           cause_of_death: dischargeType === "death" ? document.getElementById("discharge-cause-of-death").value.trim() : null,
           is_mlc: dischargeType === "death" ? document.getElementById("discharge-is-mlc").checked : null,

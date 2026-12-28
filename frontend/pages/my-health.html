@@ -365,7 +365,7 @@
       <div class="mobile-section active" id="section-stats">
         <div style="margin-bottom:20px">
           <h1 id="welcome-heading">Welcome</h1>
-          <p style="color:var(--slate)">All your prescriptions, reports, and appointments — in one place.</p>
+          <p style="color:var(--slate)">Your health journey at a glance.</p>
         </div>
 
         <div id="active-admission-banner"
@@ -461,6 +461,13 @@
   <script src="../js/brand.js"></script>
   <script src="../config.js"></script>
   <script src="../js/api.js"></script>
+  <script>
+    window.addEventListener('load', () => {
+      const action = new URLSearchParams(location.search).get('action');
+      const allowed = ['openAddressModal', 'openConfirmProfilesModal', 'openChangePassword', 'openDataRequestModal', 'confirmDeactivateAccount'];
+      if (allowed.includes(action)) setTimeout(() => window[action](), 800);
+    });
+  </script>
   <script src="../js/tutorial.js"></script>
   <script>
     if (!requireAuth()) { }
@@ -795,7 +802,6 @@
         loadPendingProfiles();
         openConfirmProfilesModal();
         loadStats();
-        initTutorial('patient', 'patient', 'my-health');
         loadRecords();
         loadAdmissions();
       } catch (e) { toast(e.message, "error"); }

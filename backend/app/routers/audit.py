@@ -16,6 +16,18 @@ router = APIRouter(prefix="/audit", tags=["audit"])
 PLATFORM_SUPPORT_LABEL = f"{settings.BRAND_NAME} platform support"
 
 
+# What a hospital admin needs to see. Logins, logouts and page views are recorded but not listed.
+VISIBLE_ACTIONS = [
+    "account_created", "account_activated", "account_deactivated", "account_updated", "role_changed", "password_reset",
+    "login_account_locked", "hospital_updated", "hospital_details_updated", "fee_settings_updated",
+    "patient_updated", "patient_record_corrected", "patient_merge_executed", "patient_data_exported", "patient_anonymised",
+    "consultation_voided", "prescription_edited_after_confirmation",
+    "payment_collected", "payment_reverted", "refund_created", "refund_paid", "waiver_applied", "waiver_approved",
+    "medicine_created", "medicine_updated", "medicine_deactivated", "medicine_stock_added", "medicine_batch_written_off",
+    "test_created", "test_updated", "test_deactivated", "room_deleted",
+]
+
+
 def _is_platform(l):
     return l.actor_role == "super_admin"
 
@@ -66,7 +78,7 @@ def get_audit_logs(
     limit = min(max(1, limit), 200)
 
     query = db.query(AuditLog).filter(
-        AuditLog.hospital_id == current_doctor.hospital_id
+        AuditLog.hospital_id == current_doctor.hospital_id, AuditLog.action.in_(VISIBLE_ACTIONS)
     )
 
     if category:
@@ -131,7 +143,7 @@ def list_audit_actions(
         raise HTTPException(status_code=403, detail="Not authorized")
     rows = (
         db.query(AuditLog.action)
-        .filter(AuditLog.hospital_id == current_doctor.hospital_id)
+        .filter(AuditLog.hospital_id == current_doctor.hospital_id, AuditLog.action.in_(VISIBLE_ACTIONS))
         .distinct().order_by(AuditLog.action).all()
     )
     return [r[0] for r in rows]
@@ -151,7 +163,7 @@ def export_audit_logs(
     if current_doctor.role.value not in ["admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
     q = db.query(AuditLog).filter(
-        AuditLog.hospital_id == current_doctor.hospital_id
+        AuditLog.hospital_id == current_doctor.hospital_id, AuditLog.action.in_(VISIBLE_ACTIONS)
     )
     if category:
         pats = CATEGORY_PATTERNS.get(category)

@@ -296,7 +296,9 @@ def _shift_end(r):
     the off-duty time the staff member gave at the start."""
     if r.status != "off_duty":
         return None
-    t = r.expected_off_duty_at if (r.auto_marked and r.expected_off_duty_at) else r.created_at
+    # A shift closed automatically ends at the time the person gave. If they gave none, the real end is
+    # unknown (created_at is then just the last tap, often the start), so none is shown.
+    t = r.expected_off_duty_at if r.auto_marked else r.created_at
     return t.isoformat() if t else None
 
 
@@ -320,6 +322,8 @@ def attendance_history(
 
     if start > end:
         raise HTTPException(status_code=400, detail="from_date must be before to_date")
+
+    auto_close_stale_shifts(db, current_doctor.hospital_id)   # so finished shifts show their off-duty time
 
     query = db.query(AttendanceRecord).filter(
         AttendanceRecord.hospital_id == current_doctor.hospital_id,

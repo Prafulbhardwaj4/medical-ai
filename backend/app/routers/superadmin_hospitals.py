@@ -35,6 +35,7 @@ U = ce.U
 # ---------------- request bodies ----------------
 class CreateIn(BaseModel):
     is_trial: bool = False
+    trial_credits: Optional[int] = Field(None, ge=1, le=1000)
     name: str = Field(..., max_length=150)
     facility_type: str
     state: str = Field(..., max_length=80)
@@ -164,6 +165,15 @@ def list_hospitals(request: Request, q: str = Query("", max_length=60), facility
         rows = [r for r in rows if r["status"] == status]
     if plan:
         rows = [r for r in rows if r["plan_code"] == plan]
+    from sqlalchemy import func
+    from app.models.feedback import VisitFeedback
+    ratings = {hid: (float(avg), n) for hid, avg, n in db.query(
+        VisitFeedback.hospital_id, func.avg(VisitFeedback.rating), func.count(VisitFeedback.id)
+    ).group_by(VisitFeedback.hospital_id)}
+    for r in rows:
+        avg, n = ratings.get(r["id"], (None, 0))
+        r["rating"] = round(avg, 1) if avg is not None else None
+        r["rating_count"] = n
     counts = defaultdict(int)
     for h in hospitals:
         counts[_status(h)] += 1
@@ -350,8 +360,11 @@ def extend(hospital_id: int, body: ExtendIn, db: Session = Depends(get_db), curr
 
 
 @router.post("/{hospital_id}/start-trial")
-def start_trial(hospital_id: int, db: Session = Depends(get_db), current: Doctor = Depends(require_super_admin)):
-    h = ha.start_trial(db, current, _hospital(db, hospital_id))
+def start_trial(hospital_id: int, credits: Optional[int] = Query(None, ge=1, le=1000),
+                db: Session = Depends(get_db), current: Doctor = Depends(require_super_admin)):
+    target = _hospital(db, hospital_id)
+    target.trial_credits = credits
+    h = ha.start_trial(db, current, target)
     return {"id": h.id, "trial_ends_at": _iso(h.trial_ends_at)}
 
 

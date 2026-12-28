@@ -4,6 +4,8 @@ import json
 import base64
 import hashlib
 from app.utils.auth import now_ist
+from app.utils.schedules import label as schedule_label, normalize as normalize_schedule
+from app.utils.note_fields import active, action_note, stopped_names
 from app.config import settings
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
@@ -30,7 +32,7 @@ def _esc(value) -> str:
     return _sax_escape(str(value))
 
 
-from app.services.documents import frozen_pdf, issued_at_now as _doc_now  # documents are frozen text; PDFs are built in memory
+from app.services.documents import frozen_pdf, issued_at_now as _doc_now, document_room as _doc_room  # documents are frozen text; PDFs are built in memory
 
 PRESCRIPTIONS_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "prescriptions")
 REPORTS_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "reports")
@@ -152,10 +154,11 @@ def _hospital_detail_lines(hospital, style, include_gstin=False):
     lines = [line("Hospital Name", hospital.name)]
 
     if hospital.address:
-        lines.append(line("Address", hospital.address))
+        indent = pdfmetrics.stringWidth("Address : ", style.fontName, style.fontSize)
+        hanging = ParagraphStyle(f"{style.name}_hang", parent=style, leftIndent=indent, firstLineIndent=-indent)
+        lines.append(Paragraph(f"Address : <b>{_esc(hospital.address)}</b>", hanging))  # wraps under the value
         city_state = ", ".join([p for p in [hospital.city, hospital.state] if p])
         if city_state:
-            indent = pdfmetrics.stringWidth("Address : ", style.fontName, style.fontSize)
             indent_style = ParagraphStyle(f"{style.name}_cityindent", parent=style, leftIndent=indent)
             lines.append(Paragraph(f"<b>{_esc(city_state)}</b>", indent_style))
 
@@ -168,10 +171,11 @@ def _hospital_detail_lines(hospital, style, include_gstin=False):
             num = (entry or {}).get("number")
             if not num:
                 continue
-            display = _format_mobile_display(num) if entry.get("type") == "mobile" else num
+            is_mobile = re.fullmatch(r"(\+?91)?[6-9]\d{9}", re.sub(r"[\s-]", "", num))
+            display = _format_mobile_display(num) if is_mobile else num
             lines.append(line("Contact Number", display))
     elif getattr(hospital, "phone", None):
-        lines.append(line("Contact Number", hospital.phone))
+        lines.append(line("Contact Number", _format_mobile_display(hospital.phone)))
 
     if getattr(hospital, "clinical_establishment_reg_no", None):
         lines.append(line("Registration No.", hospital.clinical_establishment_reg_no))
@@ -467,6 +471,8 @@ def generate_prescription_pdf(
     ]
     if getattr(doctor, "registration_number", None):
         doctor_lines.append(Paragraph(f"Reg. No: <b>{_esc(doctor.registration_number)}</b>", biz_style))
+    if _doc_room():
+        doctor_lines.append(Paragraph(f"Room: <b>{_esc(_doc_room())}</b>", biz_style))
 
     # Date / Time — separate block under patient details, with a gap
     rx_now = _doc_now()
@@ -493,6 +499,24 @@ def generate_prescription_pdf(
     elements.append(Spacer(1, 4*mm))
     elements.append(HRFlowable(width="100%", thickness=0.5, color=colors.HexColor("#e2e8f0")))
     elements.append(Spacer(1, 4*mm))
+
+    # Its own session: a reprint from the frozen snapshot has no ORM object to borrow one from.
+    from app.database import SessionLocal
+    from app.models.patient_allergy import PatientAllergy
+    allergies = []
+    if getattr(patient, "id", None):
+        session = SessionLocal()
+        try:
+            allergies = session.query(PatientAllergy).filter(
+                PatientAllergy.patient_id == patient.id, PatientAllergy.hospital_id == patient.hospital_id,
+                PatientAllergy.is_active == True,  # noqa: E712
+            ).all()
+        finally:
+            session.close()
+    if allergies:
+        text = ", ".join(f"{a.allergen} ({a.severity}{', ' + a.reaction if a.reaction else ''})" for a in allergies)
+        elements.append(Paragraph(f"<b>Allergies:</b> {_esc(text)}", ParagraphStyle(
+            "allergy", fontSize=10, leading=14, textColor=colors.HexColor("#991b1b"), spaceAfter=3*mm)))
 
     # ── Section styles ──
     section_style = ParagraphStyle("section", fontSize=11, fontName="Helvetica-Bold", textColor=colors.HexColor("#1a237e"), spaceAfter=2*mm)
@@ -541,7 +565,12 @@ def generate_prescription_pdf(
         elements.append(Spacer(1, 3*mm))
 
     # ── Medicines ──
-    medicines = json.loads(consultation.medicines or "[]")
+    all_lines = json.loads(consultation.medicines or "[]")
+    medicines = active(all_lines)
+    stopped = stopped_names(all_lines)
+    if stopped:
+        elements.append(Paragraph(f"<b>STOP these medicines (do not take):</b> {_esc(', '.join(stopped))}", ParagraphStyle(
+            "stop", fontSize=10, leading=14, textColor=colors.HexColor("#991b1b"), spaceAfter=3*mm)))
     if medicines:
         elements.append(Paragraph("Medicines", section_style))
         med_cell_style = ParagraphStyle("medcell", fontSize=9, fontName="Helvetica", leading=11)
@@ -555,11 +584,11 @@ def generate_prescription_pdf(
 
         has_controlled = False
         for m in medicines:
-            schedule = m.get("schedule", "controlled")
-            if schedule == "controlled":
+            if normalize_schedule(m.get("schedule")) != "otc":
                 has_controlled = True
-            type_label = "Rx" if schedule == "controlled" else "OTC"
-            row = [Paragraph(_esc(cap_sentence(m.get("name", ""))), med_cell_style)]
+            type_label = Paragraph(schedule_label(m.get("schedule")), med_cell_style)
+            note = action_note(m)
+            row = [Paragraph(_esc(cap_sentence(m.get("name", ""))) + (f"<br/><i>{_esc(note)}</i>" if note else ""), med_cell_style)]
             if has_brand:
                 brand = (m.get("brand_name") or "").strip()
                 row.append(Paragraph(_esc(cap_sentence(brand)) if brand else "-", med_cell_style))
@@ -588,11 +617,10 @@ def generate_prescription_pdf(
         ]
 
         for idx, m in enumerate(medicines, start=1):
-            schedule = m.get("schedule", "controlled")
-            color = colors.HexColor("#dc2626") if schedule == "controlled" else colors.HexColor("#16a34a")
+            color = colors.HexColor("#16a34a") if normalize_schedule(m.get("schedule")) == "otc" else colors.HexColor("#dc2626")
             med_table_style.append(("TEXTCOLOR", (type_col, idx), (type_col, idx), color))
 
-        col_widths = [38*mm, 26*mm, 20*mm, 52*mm, 22*mm, 12*mm] if has_brand else [38*mm, 20*mm, 78*mm, 22*mm, 12*mm]
+        col_widths = [36*mm, 25*mm, 19*mm, 50*mm, 22*mm, 18*mm] if has_brand else [36*mm, 20*mm, 74*mm, 22*mm, 18*mm]
         med_table = Table(med_data, colWidths=col_widths)
         med_table.setStyle(TableStyle(med_table_style))
         elements.append(med_table)
@@ -601,7 +629,7 @@ def generate_prescription_pdf(
         if has_controlled:
             warning_style = ParagraphStyle("warning", fontSize=8, fontName="Helvetica-Oblique", textColor=colors.HexColor("#dc2626"))
             elements.append(Paragraph(
-                "⚠ Rx (Red) medicines are prescription-controlled. Pharmacies must verify via QR code or verification code below before dispensing.",
+                "⚠ Medicines marked in red (H, H1, X, Rx - verify) need a prescription. Pharmacies must verify via QR code or verification code below before dispensing.",
                 warning_style
             ))
             elements.append(Spacer(1, 3*mm))
@@ -615,6 +643,9 @@ def generate_prescription_pdf(
         ordered_tests = []
 
     if ordered_tests:
+        # Tests that are not in the hospital's list are saved by name only; print them too
+        known = {t.get("test_name", "").lower() for t in ordered_tests}
+        ordered_tests += [{"test_name": n} for n in json.loads(consultation.tests or "[]") if n.lower() not in known]
         elements.append(Paragraph("Tests / Investigations", section_style))
         test_data = [["#", "Test Name"]]
         for i, t in enumerate(ordered_tests, 1):
@@ -694,6 +725,15 @@ def generate_prescription_pdf(
     if consultation.followup:
         elements.extend(_headed_paragraph("Follow-up", cap_sentence(consultation.followup), section_style, body_style))
         elements.append(Spacer(1, 3*mm))
+
+    # ── Referral and emergency warning (older frozen documents have neither) ──
+    if getattr(consultation, "referral", None):
+        elements.extend(_headed_paragraph("Referral", cap_sentence(consultation.referral), section_style, body_style))
+        elements.append(Spacer(1, 3*mm))
+    if getattr(consultation, "red_flags", None):
+        elements.append(Paragraph(f"<b>Emergency warning:</b> {_esc(cap_sentence(consultation.red_flags))}", ParagraphStyle(
+            "redflag", fontSize=11, leading=15, textColor=colors.HexColor("#991b1b"), borderColor=colors.HexColor("#dc2626"),
+            borderWidth=1, borderPadding=6, spaceBefore=2*mm, spaceAfter=4*mm)))
 
     # ── QR Code + Verification ──
     if verify_hash:

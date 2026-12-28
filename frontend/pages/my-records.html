@@ -10,7 +10,14 @@
   <style>
     .filter-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
     @media (max-width: 600px) { .filter-bar { grid-template-columns: 1fr; } }
-    .rec-day { font-size: 13px; font-weight: 700; color: var(--slate); margin: 18px 0 8px; }
+    .rec-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .rec-tab { border: 1.5px solid var(--border); background: var(--white); color: var(--navy); border-radius: 20px; padding: 7px 14px; cursor: pointer; font: inherit; font-size: 13px; }
+    .rec-tab.active { background: var(--teal); border-color: var(--teal); color: #fff; }
+    .rec-group { background: var(--smoke); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; margin-top: 14px; }
+    .rec-day { font-size: 14px; font-weight: 700; color: var(--navy); margin-bottom: 10px; }
+    .rec-prescription { border-left: 4px solid var(--teal) !important; }
+    .rec-report { border-left: 4px solid #3b82f6 !important; }
+    .rec-invoice { border-left: 4px solid #f59e0b !important; }
     .rec-card { border: 1.5px solid var(--border); border-radius: var(--radius); margin-bottom: 10px; background: var(--white); }
     .rec-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; }
     .rec-toggle { flex: 1; text-align: left; background: none; border: none; cursor: pointer; padding: 0; color: var(--navy); font: inherit; }
@@ -120,8 +127,8 @@
 
     <main class="main-content">
       <div style="margin-bottom:20px">
-        <h1>Records</h1>
-        <p style="color:var(--slate)">Your prescriptions, test reports and invoices. Export any of them as a PDF, as many times as you like.</p>
+        <h1 id="records-title">Records</h1>
+        <p style="color:var(--slate)">Your prescriptions, test reports and invoices, all in one place.</p>
       </div>
 
       <div class="card">
@@ -134,12 +141,13 @@
           </div>
           <div class="form-group" style="margin:0">
             <label class="form-label">Show</label>
-            <select class="form-control" id="filter-kind" onchange="loadRecords()">
-              <option value="">All</option>
-              <option value="prescription">Prescriptions</option>
-              <option value="report">Reports</option>
-              <option value="invoice">Invoices</option>
-            </select>
+            <input type="hidden" id="filter-kind" value="">
+            <div class="rec-tabs">
+              <button type="button" class="rec-tab active" onclick="setKind('', this)">All</button>
+              <button type="button" class="rec-tab" onclick="setKind('prescription', this)">Prescriptions</button>
+              <button type="button" class="rec-tab" onclick="setKind('report', this)">Reports</button>
+              <button type="button" class="rec-tab" onclick="setKind('invoice', this)">Invoice</button>
+            </div>
           </div>
         </div>
         <div id="records-list"><p>Loading...</p></div>
@@ -151,6 +159,10 @@
   <script src="../js/brand.js"></script>
   <script src="../config.js"></script>
   <script src="../js/api.js"></script>
+  <script src="../js/patient-menu.js"></script>
+  <script src="../js/tutorial.js"></script>
+  <script>
+  </script>
   <script>
     if (!requireAuth()) { }
     if (getDoctor()?.role !== 'patient') redirectByRole(getDoctor()?.role);
@@ -168,26 +180,83 @@
     function detailsHtml(r) {
       const d = r.details || {};
       if (r.kind === "prescription") {
-        const meds = (d.medicines || []).map(m => {
-          const more = ["dosage", "frequency", "duration", "instructions"].map(k => m[k]).filter(Boolean).join(" · ");
-          return `<tr><td><strong>${sanitize(m.name || m.medicine_name || "")}</strong></td><td>${sanitize(more)}</td></tr>`;
+        const meds = (d.medicines || []).map((m, i) => {
+          const how = [["How much", m.dosage], ["How often", m.frequency], ["For how long", m.duration]].filter(x => x[1]);
+          return `<div style="background:var(--white);border:1px solid var(--border);border-radius:10px;padding:12px">
+            <div style="font-weight:700;color:var(--navy)">${i + 1}. ${sanitize(m.name || m.medicine_name || "")}</div>
+            ${m.brand_name ? `<div style="font-size:12px;color:var(--slate)">${sanitize(m.brand_name)}</div>` : ""}
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin-top:10px">
+              ${how.map(([label, v]) => `<div><div style="font-size:11px;text-transform:uppercase;color:var(--slate)">${label}</div><div style="font-weight:600">${sanitize(v)}</div></div>`).join("")}
+            </div>
+            ${m.instructions ? `<div style="margin-top:8px;font-size:13px">📝 ${sanitize(m.instructions)}</div>` : ""}
+          </div>`;
         }).join("");
-        return `
-          ${d.diagnosis ? `<p><strong>Diagnosis:</strong> ${sanitize(d.diagnosis)}</p>` : ""}
-          ${meds ? `<table><tbody>${meds}</tbody></table>` : ""}
-          ${d.advice ? `<p><strong>Advice:</strong> ${sanitize(d.advice)}</p>` : ""}
-          ${d.followup ? `<p><strong>Follow-up:</strong> ${sanitize(d.followup)}</p>` : ""}`;
+        const box = (title, body, wide) => body ? `<div style="background:var(--smoke);border-radius:8px;padding:10px 12px;overflow-wrap:anywhere;${wide ? "grid-column:1/-1" : ""}"><strong>${title}</strong><div>${body}</div></div>` : "";
+        const vitals = Object.entries(d.vitals || {}).filter(([, v]) => v).map(([k, v]) => `${sanitize({ bp: "Blood Pressure", pulse: "Pulse", temperature: "Temperature", weight: "Weight", spo2: "SpO2" }[k] || k)}: ${sanitize(String(v))}`).join(" · ");
+        return `<div style="display:grid;gap:10px;margin-top:14px;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))">
+          ${box("Symptoms", sanitize(d.chief_complaint || ""))}
+          ${box("Diagnosis", sanitize(d.diagnosis || ""))}
+          ${box("Vitals", vitals, true)}
+          ${box("Medicines", meds ? `<div style="display:grid;gap:8px;margin-top:6px;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr))">${meds}</div>` : "", true)}
+          ${box("Tests advised", (d.tests || []).map(x => sanitize(x)).join(", "))}
+          ${box("Advice", sanitize(d.advice || ""))}
+          ${box("Follow-up", sanitize(d.followup || ""))}
+          ${box("Referral", sanitize(d.referral || ""))}
+          ${box("Emergency warning", d.red_flags ? `<span style="color:#b91c1c;font-weight:600">${sanitize(d.red_flags)}</span>` : "", true)}</div>`;
       }
       if (r.kind === "report") {
         return (d.tests || []).map(t => `
           <p style="margin:10px 0 0"><strong>${sanitize(t.test_name)}</strong></p>
           ${(t.results || []).length ? `<table><thead><tr><th>Parameter</th><th>Value</th><th>Unit</th><th>Range</th></tr></thead><tbody>
-            ${t.results.map(x => `<tr><td>${sanitize(x.name)}</td><td>${sanitize(String(x.value))}</td><td>${sanitize(x.unit || "—")}</td><td>${sanitize(x.range || "—")}</td></tr>`).join("")}
+            ${t.results.map(x => `<tr><td>${sanitize(x.name)}</td><td style="font-weight:700;color:${rangeColor(x.value, x.range)}">${sanitize(String(x.value))}</td><td>${sanitize(x.unit || "—")}</td><td>${sanitize(x.range || "—")}</td></tr>`).join("")}
           </tbody></table>` : `<p style="color:var(--slate-light)">No values recorded.</p>`}
-          ${t.notes ? `<p style="color:var(--slate)">${sanitize(t.notes)}</p>` : ""}`).join("");
+          ${t.notes ? `<p style="margin-bottom:2px"><strong>Lab note</strong></p><p style="color:var(--slate)">${sanitize(t.notes)}</p>` : ""}`).join("");
       }
       const rows = (d.items || []).map(i => `<tr><td>${sanitize(i.name || i.description || "")}</td><td style="text-align:right">${money(i.line_total ?? i.amount)}</td></tr>`).join("");
       return `${rows ? `<table><tbody>${rows}</tbody></table>` : ""}<p style="text-align:right"><strong>Total: ${money(d.grand_total)}</strong></p>`;
+    }
+
+    // Green inside the range, red outside; no colour when the range isn't a simple one
+    function rangeColor(value, range) {
+      const n = parseFloat(String(value).replace(/,/g, "")), r = String(range || "").replace(/,/g, "").trim();
+      let m;
+      if (isNaN(n)) return "inherit";
+      if ((m = r.match(/^(\d+\.?\d*)\s*(?:-|–|to)\s*(\d+\.?\d*)$/))) return n >= +m[1] && n <= +m[2] ? "#15803d" : "#b91c1c";
+      if ((m = r.match(/^<\s*=?\s*(\d+\.?\d*)$/))) return n <= +m[1] ? "#15803d" : "#b91c1c";
+      if ((m = r.match(/^>\s*=?\s*(\d+\.?\d*)$/))) return n >= +m[1] ? "#15803d" : "#b91c1c";
+      return "inherit";
+    }
+
+    function starsHtml(r) {
+      const f = r.feedback;
+      if (!f || (!f.allowed && !f.rating)) return "";
+      return `<span style="display:inline-block;white-space:nowrap">${[1, 2, 3, 4, 5].map(i =>
+        `<button type="button" ${f.rating ? "disabled" : `onclick="openRating(${f.checkin_id}, ${i})"`} aria-label="${i} star" style="border:0;background:none;padding:2px 4px;font-size:28px;color:#f59e0b;cursor:pointer">${i <= (f.rating || 0) ? "★" : "☆"}</button>`).join("")}</span>`;
+    }
+
+    function openRating(checkinId, rating) {
+      const wrap = document.createElement("div");
+      wrap.className = "modal-overlay open";
+      wrap.innerHTML = `<div class="modal" style="width:94vw;max-width:440px;text-align:center">
+        <h2>Rate your visit</h2><div data-stars></div>
+        <textarea class="form-control" maxlength="1000" rows="4" placeholder="Tell us about your visit (optional)" style="margin:12px 0"></textarea>
+        <div style="display:flex;gap:10px"><button class="btn btn-outline" style="flex:1" data-cancel>Cancel</button><button class="btn btn-primary" style="flex:1" data-send>Submit</button></div></div>`;
+      const draw = () => {
+        const box = wrap.querySelector("[data-stars]");
+        box.innerHTML = [1, 2, 3, 4, 5].map(i => `<button type="button" style="border:0;background:none;font-size:40px;color:#f59e0b;cursor:pointer">${i <= rating ? "★" : "☆"}</button>`).join("");
+        [...box.children].forEach((b, i) => b.onclick = () => { rating = i + 1; draw(); });
+      };
+      draw();
+      wrap.querySelector("[data-cancel]").onclick = () => wrap.remove();
+      wrap.querySelector("[data-send]").onclick = async () => {
+        try {
+          await api("POST", `/portal/dashboard/visits/${checkinId}/feedback`, { rating, comment: wrap.querySelector("textarea").value.trim() || null });
+          wrap.remove();
+          toast("Thanks for the feedback", "success");
+          loadRecords();
+        } catch (e) { toast(e.message, "error"); }
+      };
+      document.body.appendChild(wrap);
     }
 
     function render(records) {
@@ -200,18 +269,24 @@
         g.items.push(r);
       });
       list.innerHTML = days.map(g => `
-        <div class="rec-day">${dayLabel(g.date)}</div>
+        <section class="rec-group"><div class="rec-day" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><span>${dayLabel(g.date)}</span><span>${g.items.map(starsHtml).join("")}</span></div>
         ${g.items.map(r => `
-          <div class="rec-card">
+          <div class="rec-card rec-${r.kind}">
             <div class="rec-head">
-              <button type="button" class="rec-toggle" onclick="this.closest('.rec-card').querySelector('.rec-body').classList.toggle('open')">
+              <button type="button" class="rec-toggle" onclick="toggleSmooth(this.closest('.rec-card').querySelector('.rec-body'))">
                 <strong>${KIND_ICON[r.kind] || ""} ${sanitize(r.title)}</strong>
                 <div class="rec-sub">${sanitize(r.patient_name)} · ${sanitize(r.hospital_name)} · ${sanitize(r.subtitle || "")}</div>
               </button>
               ${r.export ? `<button type="button" class="btn btn-outline btn-sm" onclick="exportRecord(${JSON.stringify(r.export).replace(/"/g, "&quot;")})">Export</button>` : ""}
             </div>
             <div class="rec-body">${detailsHtml(r)}</div>
-          </div>`).join("")}`).join("");
+          </div>`).join("")}</section>`).join("");
+    }
+
+    function setKind(kind, el) {
+      document.getElementById("filter-kind").value = kind;
+      document.querySelectorAll(".rec-tab").forEach(b => b.classList.toggle("active", b === el));
+      loadRecords();
     }
 
     async function loadRecords() {

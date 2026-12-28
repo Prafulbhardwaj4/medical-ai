@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.utils.note_fields import for_patient
 from app.models.checkin import Checkin
 from app.models.doctor import Doctor
 from app.models.hospital import Hospital
@@ -28,6 +29,14 @@ def _json(text, default):
         return v if v is not None else default
     except Exception:
         return default
+
+
+def _feedback_info(db, checkin) -> dict:
+    from app.models.feedback import VisitFeedback
+    from app.routers.portal_dashboard import _feedback_allowed
+    done = db.query(VisitFeedback).filter(VisitFeedback.checkin_id == checkin.id).first()
+    return {"checkin_id": checkin.id, "rating": done.rating if done else None,
+            "allowed": bool(not done and _feedback_allowed(db, checkin))}
 
 
 def _result_rows(order) -> list:
@@ -83,8 +92,11 @@ def list_records(
             d = docs.get(k.doctor_id)
             records.append({**base(c.patient_id, c.visit_date), "kind": "prescription", "key": f"rx{k.id}",
                             "title": "Prescription", "subtitle": f"Token {c.token_number}" + (f" · {d.title} {d.name}" if d else ""),
-                            "details": {"diagnosis": k.diagnosis, "chief_complaint": k.chief_complaint, "medicines": meds,
-                                        "advice": k.advice, "followup": k.followup},
+                            "details": {"diagnosis": k.diagnosis, "chief_complaint": k.chief_complaint, "medicines": for_patient(meds),
+                                        "red_flags": k.red_flags, "referral": k.referral,
+                                        "advice": k.advice, "followup": k.followup,
+                                        "vitals": _json(c.vitals_data, {}) or _json(k.vitals, {}), "tests": _json(k.tests, [])},
+                            "feedback": _feedback_info(db, c),
                             "export": f"{EXPORT}/prescriptions/{k.id}/pdf"})
 
     if kind in (None, "report"):
@@ -115,8 +127,13 @@ def list_records(
     if kind in (None, "invoice"):
         for inv in db.query(Invoice).filter(Invoice.patient_id.in_(ids)).order_by(Invoice.generated_at.desc()).limit(limit).all():
             items = _json(inv.items_json, [])
-            records.append({**base(inv.patient_id, inv.generated_at.date() if inv.generated_at else None), "kind": "invoice",
-                            "key": f"inv{inv.id}", "title": "Invoice", "subtitle": f"Receipt {inv.receipt_number or inv.id}",
+            visit = db.query(Checkin).filter(Checkin.id == inv.checkin_id).first() if inv.checkin_id else None
+            billed = inv.generated_at.date() if inv.generated_at else None
+            note = f" · Billed on {billed:%d %b %Y}" if visit and billed and billed != visit.visit_date else ""
+            pharmacy = bool(items) and all(i.get("type") == "medicine" for i in items)
+            records.append({**base(inv.patient_id, visit.visit_date if visit else billed), "kind": "invoice",
+                            "key": f"inv{inv.id}", "title": "Pharmacy Invoice" if pharmacy else "Invoice",
+                            "subtitle": f"Receipt {inv.receipt_number or inv.id}{note}",
                             "details": {"items": items, "grand_total": inv.grand_total},
                             "export": f"{EXPORT}/invoices/{inv.id}/pdf"})
 

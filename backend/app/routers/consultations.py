@@ -9,12 +9,18 @@ from app.models.patient import Patient
 from app.models.doctor import Doctor, UserRole
 from app.utils.ai_scribe_gate import get_ai_scribe_status, consume_ai_scribe_credit, has_ai_scribe_at_all, scribe_mode
 from app.utils import credit_engine
-from app.schemas.consultation import ConsultationOut, ConsultationHistoryItem, ConsultationStructured, MedicineItem, StructureRequest
+from app.utils.schedules import apply_schedules
+from app.utils.patient_context import build_context, context_for_ai, reconcile, not_mentioned
+from app.utils import safety_checks
+from app.utils.drug_classes import class_conflict
+from app.utils.note_fields import TEXT_FIELDS, clean_structured, dispensable, active, allergy_list, apply_to_patient, stopped_names
+from app.schemas.consultation import ConsultationOut, ConsultationHistoryItem, ConsultationStructured, MedicineItem, StructureRequest, SafetyCheckIn, PatientRecordIn
 from app.utils.auth import get_current_doctor, now_ist_naive, ist_day_bounds, ist_today, decode_access_token, is_token_blacklisted, blacklist_token
 from app.utils.roles import require_roles, effective_role
 from app.utils.audit import log_action
 from app.utils.plan_gate import hospital_has_feature
-from app.services.groq_service import structure_transcript, match_tests_to_catalog, match_radiology_to_catalog
+from app.services.ai_scribe import structure_transcript
+from app.services.groq_service import match_tests_to_catalog, match_radiology_to_catalog
 from app.services.pdf_service import generate_prescription_pdf
 from app.services.sarvam_stream import stream_transcribe
 from app.models.doctor import Doctor as DoctorModel
@@ -50,6 +56,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/consultations", tags=["consultations"])
 
 MIN_TRANSCRIPT_CHARS = 20  # anything shorter cannot hold a real consultation; the LLM would invent content
+SILENCE_LIMIT_SECONDS = 30.0  # a recording with no audio and no text for this long is treated as dead
 
 
 @router.get("/today")
@@ -180,6 +187,7 @@ def _scribe_block(db, hospital, doctor_id, patient_id):
             Consultation.token_number == None,
             Consultation.is_voided == False,
             Consultation.ai_scribe_credit_consumed == True,
+            Consultation.created_at >= ist_day_bounds()[0],
         ).first()
         if paid_draft:
             return None
@@ -220,6 +228,7 @@ def create_ws_ticket(
     import secrets as _secrets
     ticket = _jwt.encode(
         {"sub": str(current_doctor.id), "pid": patient_id, "typ": "ws_ticket", "jti": _secrets.token_hex(8),
+         "act": effective_role(current_doctor),  # a websocket cannot send X-Act-As, so the signed ticket carries it
          "exp": datetime.utcnow() + _td(seconds=30)},
         _ws_ticket_key(), algorithm=settings.ALGORITHM,
     )
@@ -239,32 +248,45 @@ async def _ws_keep_alive(websocket, interval_seconds):
         return  # the connection is gone; the main handler does the clean-up
 
 
+async def _ws_reject(websocket, code, reason, patient_id, doctor_id=None):
+    """Logs why, then accepts and closes at once: a close before accept reaches the browser as a bare 403
+    with no code or reason. Nothing is read or sent on the socket. Never log the ticket."""
+    logger.warning("WebSocket rejected (%s): %s [patient_id=%s doctor_id=%s]", code, reason, patient_id, doctor_id)
+    await websocket.accept()
+    await websocket.close(code=code, reason=reason)
+
+
 @router.websocket("/ws/transcribe/{patient_id}")
 async def websocket_transcribe(
     websocket: WebSocket,
     patient_id: int,
-    ticket: str,
+    ticket: str = "",
     db: Session = Depends(get_db)
 ):
     from app.utils.jwt_compat import jwt as _jwt, JWTError as _JWTError
     try:
         payload = _jwt.decode(ticket, _ws_ticket_key(), algorithms=[settings.ALGORITHM])
-    except _JWTError:
-        await websocket.close(code=4001)
+    except _JWTError as exc:
+        await _ws_reject(websocket, 4001, "Recording link is missing, invalid or expired. Please try again.", patient_id)
+        logger.warning("WebSocket ticket error type: %s", type(exc).__name__)
         return
     if payload.get("typ") != "ws_ticket" or payload.get("pid") != patient_id:
-        await websocket.close(code=4001)
+        await _ws_reject(websocket, 4001, "Recording link does not match this patient.", patient_id)
         return
 
     doctor = db.query(DoctorModel).filter(
         DoctorModel.id == int(payload.get("sub"))
     ).first()
-    if not doctor or not doctor.is_active or doctor.role.value != "doctor":
-        await websocket.close(code=4001)
+    if not doctor or not doctor.is_active:
+        await _ws_reject(websocket, 4001, "Your account is not active.", patient_id, payload.get("sub"))
+        return
+    # Same rule as the ticket step: a doctor, or the admin account working in doctor view.
+    if not (doctor.role.value == "doctor" or (doctor.role.value == "admin" and payload.get("act") == "doctor")):
+        await _ws_reject(websocket, 4001, "Only a doctor can record.", patient_id, doctor.id)
         return
     ws_hospital = db.query(Hospital).filter(Hospital.id == doctor.hospital_id).first()
     if not ws_hospital or ws_hospital.is_active is False:
-        await websocket.close(code=4001)
+        await _ws_reject(websocket, 4001, "This hospital account is not active.", patient_id, doctor.id)
         return
 
     patient = db.query(Patient).filter(
@@ -272,27 +294,29 @@ async def websocket_transcribe(
         Patient.hospital_id == doctor.hospital_id
     ).first()
     if not patient:
-        await websocket.close(code=4003)
+        await _ws_reject(websocket, 4003, "Patient not found in your hospital.", patient_id, doctor.id)
         return
 
     from app.routers.consents import has_recording_consent
     if not has_recording_consent(db, patient.id):
-        await websocket.close(code=4004)  # patient has not agreed to AI recording (or the notice version changed)
+        await _ws_reject(websocket, 4004, "The patient has not agreed to AI recording.", patient_id, doctor.id)
         return
 
     # A ticket works once: its hash is kept in the blacklist table (purged after 8 days, far past the 30 s life).
     try:
         if is_token_blacklisted(ticket, db):
-            await websocket.close(code=4001)
+            await _ws_reject(websocket, 4001, "Recording link was already used. Please try again.", patient_id, doctor.id)
             return
         blacklist_token(ticket, db)
     except Exception:
         db.rollback()
-        await websocket.close(code=4001)
+        logger.exception("WebSocket ticket check failed")
+        await _ws_reject(websocket, 4001, "Could not verify the recording link. Please try again.", patient_id, doctor.id)
         return
 
     ws_blocked = _scribe_block(db, ws_hospital, doctor.id, patient_id)
     if ws_blocked:
+        logger.warning("WebSocket rejected: %s [patient_id=%s doctor_id=%s]", ws_blocked["reason"], patient_id, doctor.id)
         await websocket.accept()
         try:
             await websocket.send_json({
@@ -302,7 +326,7 @@ async def websocket_transcribe(
             })
         except Exception:
             pass
-        await websocket.close()
+        await websocket.close(code=4005 if ws_blocked["reason"] == "credits_finished" else 4002)
         return
 
     await websocket.accept()
@@ -319,9 +343,10 @@ async def websocket_transcribe(
 
     full_transcript = ""
     is_paused = False
+    last_audio = asyncio.get_running_loop().time()
 
     async def receive_audio():
-        nonlocal is_paused
+        nonlocal is_paused, last_audio
         try:
             while True:
                 message = await websocket.receive()
@@ -330,6 +355,7 @@ async def websocket_transcribe(
                 if message.get("bytes") is not None:
                     if is_paused:
                         continue  # defense in depth — client already stops sending while paused
+                    last_audio = asyncio.get_running_loop().time()
                     await audio_queue.put(message["bytes"])
                 elif message.get("text") is not None:
                     try:
@@ -348,6 +374,7 @@ async def websocket_transcribe(
                             pass
                     elif msg_type == "resume":
                         is_paused = False
+                        last_audio = asyncio.get_running_loop().time()
                         meter.resume()
                         try:
                             await websocket.send_json({"type": "resumed"})
@@ -358,6 +385,7 @@ async def websocket_transcribe(
         except Exception:
             pass
         finally:
+            meter.pause()  # waiting for the last words is never billed
             await audio_queue.put(None)
 
     async def send_transcript():
@@ -365,12 +393,14 @@ async def websocket_transcribe(
         while True:
             # No audio arrives while intentionally paused — a long idle window there
             # is expected (a recheck can take minutes), not a dead connection, so
-            # don't let the normal 30s idle timeout tear the session down for it.
-            idle_timeout = 600.0 if is_paused else 30.0
+            # don't let the normal idle timeout tear the session down for it.
+            idle_timeout = 600.0 if is_paused else SILENCE_LIMIT_SECONDS
             try:
                 msg = await asyncio.wait_for(transcript_queue.get(), timeout=idle_timeout)
             except asyncio.TimeoutError:
-                if is_paused:
+                # Speech-to-text returns words only when the speaker stops, so no text is normal during a long
+                # unbroken sentence. End the take only when the audio itself has stopped too.
+                if is_paused or asyncio.get_running_loop().time() - last_audio < SILENCE_LIMIT_SECONDS:
                     continue
                 break
 
@@ -383,7 +413,7 @@ async def websocket_transcribe(
                         "full": full_transcript.strip()
                     })
                 except Exception:
-                    break
+                    pass  # the browser left: keep collecting so the last words are saved
 
             elif msg["type"] == "end":
                 break
@@ -404,8 +434,10 @@ async def websocket_transcribe(
             consultation = db.query(Consultation).filter(
                 Consultation.patient_id == patient_id,
                 Consultation.doctor_id == doctor.id,
-                Consultation.token_number == None
-            ).first()
+                Consultation.token_number == None,
+                Consultation.is_voided == False,
+                Consultation.created_at >= ist_day_bounds()[0],
+            ).order_by(desc(Consultation.created_at)).first()
 
             if not consultation:
                 # This is the real gate — a new consultation must never be
@@ -492,12 +524,13 @@ async def websocket_transcribe(
         return res["exhausted"]
 
     async def billing_loop():
-        """Every 2 seconds: bill, then end the recording at the 60-second dictation limit or when credits run out."""
+        """Every 2 seconds: bill, then end the recording at the dictation limit or when credits run out."""
         try:
             while True:
                 await asyncio.sleep(2)
                 out_of_credits = await flush_billing()
                 if out_of_credits or meter.cap_reached():
+                    meter.pause()
                     try:
                         await websocket.send_json({"type": "credits_finished" if out_of_credits else "limit"})
                     except Exception:
@@ -603,6 +636,12 @@ def get_history(
             tests=c.tests,
             advice=c.advice,
             followup=c.followup,
+            nurse_instructions=c.nurse_instructions,
+            past_history=c.past_history,
+            current_medicines=c.current_medicines,
+            allergies=c.allergies,
+            red_flags=c.red_flags,
+            referral=c.referral,
             whatsapp_status=c.whatsapp_status,
             vitals=c.vitals,
             ordered_tests=c.ordered_tests,
@@ -666,9 +705,10 @@ def verify_prescription(request: Request, token_number: str, hash: str, db: Sess
     doctor = db.query(DoctorModel).filter(DoctorModel.id == consultation.doctor_id).first()
 
     # Public page: only what an outside pharmacy needs to dispense. Nothing else stored on a medicine line is exposed.
+    _lines = json.loads(consultation.medicines or "[]")
     medicines = [
-        {key: m.get(key) for key in ("name", "brand_name", "dosage", "frequency", "duration", "schedule")}
-        for m in json.loads(consultation.medicines or "[]") if isinstance(m, dict)
+        {key: m.get(key) for key in ("name", "brand_name", "dosage", "frequency", "duration", "schedule", "action")}
+        for m in active(_lines)
     ]
 
     name_parts = patient.name.split()
@@ -683,6 +723,7 @@ def verify_prescription(request: Request, token_number: str, hash: str, db: Sess
         "clinic_name": doctor.clinic_name,
         "specialization": doctor.specialization,
         "patient_name": masked_name,
+        "stop_medicines": stopped_names(_lines),
         "date": consultation.created_at.isoformat(),
         "medicines": medicines,
         "is_dispensed": consultation.is_dispensed,
@@ -802,6 +843,51 @@ def discard_dictation(
     return {"ok": True}
 
 
+def _require_open_draft(consultation):
+    """AI output may only ever be written on an unconfirmed, not voided draft."""
+    if consultation.token_number:
+        raise HTTPException(status_code=409, detail="This prescription is already confirmed. AI analysis cannot overwrite it.")
+    if consultation.is_voided:
+        raise HTTPException(status_code=400, detail="This consultation was voided. Please start a new one.")
+
+
+def _own_consultation(db, consultation_id, doctor):
+    row = db.query(Consultation, Patient).join(Patient, Patient.id == Consultation.patient_id).filter(
+        Consultation.id == consultation_id, Consultation.doctor_id == doctor.id,
+        Patient.hospital_id == doctor.hospital_id).first()
+    if not row:
+        raise HTTPException(status_code=404, detail="Consultation not found")
+    return row
+
+
+@router.post("/safety-check/{consultation_id}")
+def safety_check(consultation_id: int, body: SafetyCheckIn, current_doctor: Doctor = Depends(get_current_doctor),
+                 db: Session = Depends(get_db)):
+    """Warnings only. Nothing is saved and nothing is blocked."""
+    require_roles("doctor")(current_doctor)
+    consultation, patient = _own_consultation(db, consultation_id, current_doctor)
+    ctx = build_context(db, consultation, patient, current_doctor.hospital_id)
+    medicines = [m for m in body.medicines if isinstance(m, dict)]
+    others = not_mentioned(medicines, ctx)
+    allergies = list(dict.fromkeys(ctx["allergies"] + allergy_list(body.allergies)))
+    return {"warnings": safety_checks.check(medicines, others, allergies, body.tests, ctx), "not_mentioned": others,
+            "record": {"past_history": patient.past_history or "", "current_medicines": patient.current_medicines or ""}}
+
+
+@router.put("/patient-record/{consultation_id}")
+def update_patient_record(consultation_id: int, body: PatientRecordIn,
+                          current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
+    """The doctor corrects the history and current medicines held for this patient."""
+    require_roles("doctor")(current_doctor)
+    _, patient = _own_consultation(db, consultation_id, current_doctor)
+    patient.past_history = body.past_history.strip() or None
+    patient.current_medicines = body.current_medicines.strip() or None
+    db.commit()
+    log_action(db, current_doctor, action="patient_history_updated", target_type="patient", target_id=patient.id,
+               target_label=f"Patient ID {patient.id}", details="")
+    return {"saved": True}
+
+
 @router.post("/structure/{consultation_id}")
 @limiter.limit("10/minute")
 async def structure(
@@ -817,6 +903,7 @@ async def structure(
     ).first()
     if not consultation:
         raise HTTPException(status_code=404, detail="Consultation not found")
+    _require_open_draft(consultation)
 
     if current_doctor.active_consultation_id != consultation.id:
         current_doctor.active_consultation_id = consultation.id
@@ -843,39 +930,29 @@ async def structure(
         # generic error (item 2: "same as Foundation", not a broken screen).
         raise HTTPException(status_code=402, detail={"ai_scribe_blocked": True, "reason": ai_scribe_status["reason"], "message": ai_scribe_status.get("message")})
 
-    previous = (
-        db.query(Consultation)
-        .filter(
-            Consultation.patient_id == consultation.patient_id,
-            Consultation.id != consultation_id,
-            Consultation.diagnosis != None,
-            Consultation.is_voided == False
-        )
-        .order_by(desc(Consultation.created_at))
-        .limit(3)
-        .all()
-    )
-
-    history_text = ""
-    if previous:
-        lines = []
-        for p in previous:
-            lines.append(f"- Visit {p.created_at.strftime('%d %b %Y')}: diagnosis={p.diagnosis}, medicines={p.medicines}")
-        history_text = "\n".join(lines)
-
     try:
         from app.utils.transcript_mask import mask_identifiers
         _pt = db.query(Patient).filter(Patient.id == consultation.patient_id).first()
-        _safe_text = mask_identifiers(consultation.raw_transcript, _pt.name if _pt else "", _pt.phone if _pt else "")
-        structured = await structure_transcript(_safe_text, history_text)
+        _name, _phone = (_pt.name, _pt.phone) if _pt else ("", "")
+        ctx = build_context(db, consultation, _pt, current_doctor.hospital_id)
+        _safe_text = mask_identifiers(consultation.raw_transcript, _name, _phone)
+        structured = await structure_transcript(_safe_text, mask_identifiers(context_for_ai(ctx), _name, _phone),
+                                                mode=scribe_mode(db, hospital))
     except Exception as e:
-        import logging as _lg
-        _lg.getLogger(__name__).exception("AI structuring failed")
+        logger.error("AI structuring failed: %s", type(e).__name__)  # never the message: it can hold patient words
         raise HTTPException(status_code=502, detail="AI structuring is temporarily unavailable. Please try again in a moment.")
 
     if not already_paid:
         consume_ai_scribe_credit(db, hospital, consultation)  # only counts against the cap once structuring actually succeeds
         consultation.ai_scribe_credit_consumed = True
+
+    # The AI call takes seconds: check again, with a row lock, that nobody confirmed or voided meanwhile.
+    db.commit()
+    db.refresh(consultation, with_for_update=True)
+    _require_open_draft(consultation)
+    structured = clean_structured(structured)
+    structured["medicines"] = reconcile(structured["medicines"], ctx, consultation.raw_transcript)
+    structured["medicines"] = apply_schedules(db, current_doctor.hospital_id, structured.get("medicines"))
 
     consultation.chief_complaint = structured.get("chief_complaint", "")
     consultation.diagnosis = structured.get("diagnosis", "")
@@ -883,6 +960,9 @@ async def structure(
     consultation.tests = json.dumps(structured.get("tests", []))
     consultation.advice = structured.get("advice", "")
     consultation.followup = structured.get("followup", "")
+    consultation.nurse_instructions = structured.get("nurse_instructions", "")
+    for _field in TEXT_FIELDS:
+        setattr(consultation, _field, structured[_field])
     consultation.has_pending_tests = len(structured.get("tests", [])) > 0
     consultation.vitals = json.dumps(structured.get("vitals", {}))
 
@@ -908,6 +988,21 @@ async def structure(
                 if matched_name and matched_name in catalog_by_name:
                     c = catalog_by_name[matched_name]
                     matched_tests.append({"raw_term": m.get("raw_term", ""), "test_id": c.id, "test_name": c.name})
+
+    # Not in the hospital's list: use the master name (no price), else keep it exactly as dictated
+    if raw_tests:
+        from app.models.master_test import MasterTest
+        done = {m["raw_term"].strip().lower() for m in matched_tests}
+        master = {t.name.lower(): t.name for t in db.query(MasterTest).filter(MasterTest.is_active == True)}  # noqa: E712
+        for raw in raw_tests:
+            said = str(raw).strip()
+            if not said or said.lower() in done:
+                continue
+            words = set(said.lower().replace(",", " ").split())
+            if any(words <= set(m["test_name"].lower().replace("(", " ").replace(")", " ").split()) for m in matched_tests):
+                continue  # a fragment of a test already added, e.g. "Dengue" beside "Dengue NS1 Antigen"
+            name = master.get(said.lower()) or next((v for k, v in master.items() if f"({said.lower()})" in k), said)
+            matched_tests.append({"raw_term": said, "test_id": None, "test_name": name})
 
     # Same pattern as tests, one step behind — matches dictated imaging
     # studies (X-ray/CT/MRI/USG) against this hospital's own radiology
@@ -956,6 +1051,8 @@ def confirm_prescription(
         raise HTTPException(status_code=400, detail="Consultation not structured yet. Run /structure first.")
     if consultation.token_number:
         raise HTTPException(status_code=400, detail="Prescription already confirmed.")
+    if consultation.is_voided:
+        raise HTTPException(status_code=400, detail="This consultation was voided. Please start a new one.")
 
     patient = db.query(Patient).filter(Patient.id == consultation.patient_id).first()
 
@@ -1033,10 +1130,11 @@ def confirm_prescription(
             logger.exception("Nurse vitals could not be merged into consultation %s; the vitals already on the record were kept", consultation.id)
 
     try:
-        _meds_for_allergy = json.loads(consultation.medicines or "[]")
+        _meds_for_allergy = apply_schedules(db, current_doctor.hospital_id, json.loads(consultation.medicines or "[]"))
+        consultation.medicines = json.dumps(_meds_for_allergy)
     except Exception:
         _meds_for_allergy = []
-    _conflicts = _allergy_conflicts(db, consultation.patient_id, _meds_for_allergy)
+    _conflicts = _allergy_conflicts(db, consultation.patient_id, _meds_for_allergy, allergy_list(consultation.allergies))
     if _conflicts:
         _why = (payload.allergy_override_reason or "").strip()
         if len(_why) < 5:
@@ -1052,6 +1150,8 @@ def confirm_prescription(
             target_label=f"Patient ID {consultation.patient_id}",
             details="; ".join(f"{c['medicine']} vs {c['allergen']} ({c['severity']})" for c in _conflicts) + f". Reason: {_why}"
         )
+
+    apply_to_patient(db, consultation, current_doctor)  # the doctor approved: history and allergies go on record
 
     if payload.recommended_test_ids:
         test_items = db.query(TestCatalogItem).filter(
@@ -1146,7 +1246,7 @@ def confirm_prescription(
                 ))
 
     try:
-        prescribed_medicines = json.loads(consultation.medicines or "[]")
+        prescribed_medicines = dispensable(json.loads(consultation.medicines or "[]"))
     except Exception:
         prescribed_medicines = []
 
@@ -1257,6 +1357,9 @@ def confirm_prescription(
 
     consultation.token_number = token_number
     todays_checkin.consult_finished_at = now_ist_naive()
+    from app.routers.patients import get_doctor_current_room
+    # fix the room the consultation happened in; later room changes never touch this visit
+    todays_checkin.doctor_room = get_doctor_current_room(db, current_doctor.id, current_doctor.hospital_id) or todays_checkin.doctor_room or ""
     if not todays_checkin.consult_started_at:
         todays_checkin.consult_started_at = consultation.created_at or todays_checkin.consult_finished_at
 
@@ -1328,11 +1431,29 @@ def update_consultation(
                 detail="A confirmed prescription can only be edited on the day of the visit. Please start a new consultation."
             )
     old_medicines = json.loads(consultation.medicines or "[]") if was_confirmed else []
+    if was_confirmed:  # a medicine added after confirmation gets the same allergy check as at confirm
+        _old_names = {(m.get("name") or "").strip().lower() for m in old_medicines}
+        _heard = consultation.allergies if payload.allergies is None else payload.allergies
+        _new_allergy = _heard != consultation.allergies  # then every line is checked again
+        _added = [m.dict() for m in payload.medicines if _new_allergy or m.name.strip().lower() not in _old_names]
+        _conflicts = _allergy_conflicts(db, consultation.patient_id, _added, allergy_list(_heard))
+        if _conflicts:
+            _why = (payload.allergy_override_reason or "").strip()
+            if len(_why) < 5:
+                raise HTTPException(status_code=409, detail={
+                    "message": "Allergy warning: " + "; ".join(f"{c['medicine']} (patient allergic to {c['allergen']})" for c in _conflicts),
+                    "allergy_conflict": _conflicts,
+                })
+            log_action(
+                db, current_doctor, action="allergy_warning_overridden", target_type="consultation",
+                target_id=consultation.id, target_label=f"Patient ID {consultation.patient_id}",
+                details="; ".join(f"{c['medicine']} vs {c['allergen']} ({c['severity']})" for c in _conflicts) + f". Reason: {_why}",
+            )
 
     new_values = {
         "chief_complaint": payload.chief_complaint,
         "diagnosis": payload.diagnosis,
-        "medicines": json.dumps([m.dict() for m in payload.medicines]),
+        "medicines": json.dumps(apply_schedules(db, current_doctor.hospital_id, [m.dict() for m in payload.medicines])),
         "tests": json.dumps(payload.tests),
         "advice": payload.advice,
         "followup": payload.followup,
@@ -1348,7 +1469,18 @@ def update_consultation(
             field_diff[field] = {"old": old_value, "new": new_value}
         setattr(consultation, field, new_value)
 
+    for _field in TEXT_FIELDS:
+        _value = getattr(payload, _field)
+        if _value is not None:
+            if getattr(consultation, _field) != _value:
+                changed_fields.append(_field)
+            setattr(consultation, _field, _value)
+    if was_confirmed:  # a same-day save by the doctor is an approval too
+        apply_to_patient(db, consultation, current_doctor)
+
     consultation.has_pending_tests = len(payload.tests) > 0
+    if payload.nurse_instructions is not None:
+        consultation.nurse_instructions = payload.nurse_instructions
 
     # A confirmed consultation's medicines can be edited after test reports
     # come back — pharmacy only ever sees what has a real MedicineOrder row,
@@ -1366,9 +1498,11 @@ def update_consultation(
                 (m.get("frequency") or "").strip().lower(),
                 (m.get("duration") or "").strip().lower(),
             )
-        new_keys = {_key(m.dict()) for m in payload.medicines}
-        already_ordered_keys = {_key(m) for m in old_medicines}
-        newly_added = [m.dict() for m in payload.medicines if _key(m.dict()) not in already_ordered_keys]
+        new_lines = dispensable([m.dict() for m in payload.medicines])  # a line turned into STOP cancels its order
+        old_lines = dispensable(old_medicines)
+        new_keys = {_key(m) for m in new_lines}
+        already_ordered_keys = {_key(m) for m in old_lines}
+        newly_added = [m for m in new_lines if _key(m) not in already_ordered_keys]
 
         # Anything the doctor dropped or changed enough to no longer match a
         # prior line: cancel the real order row IF pharmacy hasn't dispensed
@@ -1377,7 +1511,7 @@ def update_consultation(
         # irreversible: leave it exactly as-is, and whatever the doctor
         # prescribes instead becomes a brand-new, separately-payable order
         # (already handled by newly_added below).
-        superseded = [m for m in old_medicines if _key(m) not in new_keys]
+        superseded = [m for m in old_lines if _key(m) not in new_keys]
         if superseded:
             existing_orders = db.query(MedicineOrder).filter(
                 MedicineOrder.consultation_id == consultation.id,
@@ -1658,19 +1792,28 @@ from pydantic import BaseModel as _BM, Field as _F
 class VoidConsultationIn(_BM):
     reason: str = _F(..., min_length=5, max_length=300)
 
-def _allergy_conflicts(db, patient_id, medicines):
+def _allergy_conflicts(db, patient_id, medicines, heard=()):
     """Soft allergy check: an active recorded allergen that appears in a prescribed
     medicine's name/brand (or vice versa). Names only, so it can warn but never prove safety."""
     from app.models.patient_allergy import PatientAllergy
     allergies = db.query(PatientAllergy).filter(
         PatientAllergy.patient_id == patient_id, PatientAllergy.is_active == True  # noqa: E712
     ).all()
+    known = {(a.allergen or "").strip().lower() for a in allergies}
+    # Allergies heard in this note count at once, before they are saved to the record.
+    allergies += [PatientAllergy(allergen=h, severity="moderate") for h in heard if h.lower() not in known]
+    medicines = active(medicines)  # stopping a drug never raises a warning
     out = []
     for a in allergies:
         al = (a.allergen or "").strip().lower()
         if len(al) < 3:
             continue
         for m in medicines:
+            cls = class_conflict(al, f"{m.get('name') or ''} {m.get('brand_name') or ''}")
+            if cls:
+                out.append({"medicine": (m.get("name") or m.get("brand_name") or "").strip(),
+                            "allergen": a.allergen, "severity": a.severity})
+                continue
             for nm in ((m.get("name") or ""), (m.get("brand_name") or "")):
                 n = nm.strip().lower()
                 if n and (al in n or (len(n) >= 3 and n in al)):
@@ -1832,6 +1975,18 @@ def void_consultation(
     )
 
     return {"message": "Consultation voided"}
+
+@router.get("/feedback-summary")
+def get_feedback_summary(db: Session = Depends(get_db), current_doctor: Doctor = Depends(get_current_doctor)):
+    """This hospital's overall patient rating, for the admin Overview."""
+    if current_doctor.role.value != "admin":
+        raise HTTPException(status_code=403, detail="Not authorized")
+    from sqlalchemy import func
+    from app.models.feedback import VisitFeedback
+    average, count = db.query(func.avg(VisitFeedback.rating), func.count(VisitFeedback.id)).filter(
+        VisitFeedback.hospital_id == current_doctor.hospital_id).one()
+    return {"average": round(float(average), 1) if count else None, "count": count}
+
 
 @router.get("/admin-dashboard")
 def admin_dashboard(
@@ -2009,9 +2164,7 @@ def admin_dashboard(
 
     for c in window_rows:
         diag = c.diagnosis.strip().capitalize() if c.diagnosis else None
-        for m in _loads(c.medicines):
-            if not isinstance(m, dict):
-                continue
+        for m in active(_loads(c.medicines)):
             name = (m.get("name") or "").strip().capitalize()
             if name:
                 medicine_counts[name] = medicine_counts.get(name, 0) + 1
@@ -2119,7 +2272,8 @@ def admin_dashboard(
         "recent_consultations": recent_list,
         "patients": patients_list,
         "top_medicines": top_medicines_detailed,
-        "top_tests": [{"name": k, "count": v} for k, v in top_tests],
+        "top_tests": ([{"name": k, "count": v} for k, v in top_tests]
+                      if hospital_has_feature(db, hospital_id, "lab") else []),
         "top_diagnoses": [{"name": k, "count": v} for k, v in top_diagnoses],
         "demographics": {
             "age_groups": age_groups,
@@ -2233,6 +2387,8 @@ def admin_consultations(
             Patient.patient_uid.label("patient_uid"),
             DoctorModel.title.label("doctor_title"),
             DoctorModel.name.label("doctor_name"),
+            Consultation.diagnosis.label("diagnosis"),
+            Consultation.tests.label("tests"),
             VisitFeedback.rating.label("feedback_rating"),
             VisitFeedback.comment.label("feedback_comment"),
         )
@@ -2253,6 +2409,8 @@ def admin_consultations(
             "is_voided": c.is_voided,
             "feedback_rating": c.feedback_rating,
             "feedback_comment": c.feedback_comment,
+            "diagnosis": c.diagnosis or "—",
+            "tests": ", ".join(json.loads(c.tests or "[]")) or "—",
         })
 
     return {

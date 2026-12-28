@@ -17,7 +17,7 @@ from app.utils.superadmin_events import record_superadmin_event
 from app.utils.timezone import now_ist_naive
 
 U = 60                       # units per credit
-DICTATION_CAP_SECONDS = 60   # one dictation = at most 60 seconds
+DICTATION_CAP_SECONDS = 120   # one dictation = at most 2 minutes (billed per second actually recorded)
 LOW_BALANCE_FRACTION = 0.10  # warning on the admin dashboard at 10% left
 
 
@@ -53,7 +53,7 @@ def yearly_units(db, hospital, plan=None, doctors=None) -> int:
     if plan is None or plan.scribe_mode == "none":
         return 0
     if hospital.is_trial:
-        return (plan.trial_credits or 0) * U
+        return (hospital.trial_credits or plan.trial_credits or 0) * U
     doctors = doctors or _doctors(db, hospital)
     v = _variant(db, plan, doctors)
     if v and v.yearly_credits:
@@ -286,7 +286,7 @@ def attach_consultation(db, ledger_ids, consultation_id):
 
 
 class RecordingMeter:
-    """Counts the seconds the microphone is really on (pause stops it). Dictation passes cap_seconds=60."""
+    """Counts the seconds the microphone is really on (pause stops it). Dictation passes DICTATION_CAP_SECONDS."""
 
     def __init__(self, cap_seconds=None, clock=time.monotonic):
         self.cap, self.clock, self.billed = cap_seconds, clock, 0

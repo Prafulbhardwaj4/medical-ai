@@ -30,16 +30,26 @@ Return ONLY valid JSON with exactly these fields:
       "duration": "string - e.g. 5 days, 1 week",
       "times_per_day": "number or null - how many doses per day, derived from frequency e.g. 'once daily'=1, 'morning and night'=2, 'three times a day'=3. Use null (not 0) if frequency is SOS/PRN/as-needed/ambiguous/has no fixed daily count.",
       "duration_days": "number or null - duration converted to whole days e.g. '5 days'=5, '1 week'=7, '2 weeks'=14. Use null if duration is not mentioned or has no fixed length (e.g. 'until follow-up').",
+      "action": "NEW, CONTINUE, STOP, CHANGE DOSE or REPLACE",
+      "replaces": "string - the old medicine when action is REPLACE, else empty",
       "schedule": "string - either 'otc' or 'controlled'"
     }
   ],
   "tests": ["string - test name, one entry per individual test — see Rules for tests below"],
   "advice": "string - all doctor advice, lifestyle instructions, dietary recommendations",
   "followup": "string - follow up instructions if mentioned, else empty string",
-  "nurse_instructions": "string - any post-consultation tasks for the nurse mentioned by doctor: injections, dressings, IV fluids, wound care, etc. Empty string if not mentioned."
+  "nurse_instructions": "string - any post-consultation tasks for the nurse mentioned by doctor: injections, dressings, IV fluids, wound care, etc. Empty string if not mentioned.",
+  "past_history": "string - past illnesses, chronic diseases, surgeries, family history, pregnancy, as spoken",
+  "current_medicines": "string - medicines the patient already takes, with dose, comma separated",
+  "allergies": "string - allergies spoken, comma separated; 'none' only if said",
+  "red_flags": "string - every emergency warning, e.g. 'Go to emergency if chest pain'",
+  "referral": "string - referral to another doctor or hospital"
 }
 
 Rules for medicines:
+- action: "stop X" = STOP (keep the entry, even with no dose). "continue X" = CONTINUE. A new strength or timing of a current drug = CHANGE DOSE. "X instead of Y" = REPLACE with replaces=Y. Otherwise NEW.
+- A current medicine the doctor gives no instruction about goes in current_medicines only, never in medicines.
+- An emergency warning goes in red_flags and must never be left out.
 - ALWAYS capture exact timing and food instructions in the frequency field — 'morning and night after food', 'at bedtime', 'on empty stomach', '30 minutes after Azithromycin' etc.
 - If two medicines have a timing relationship (take one 30 min after another), capture that in the frequency field of the second medicine.
 - times_per_day / duration_days exist purely so the pharmacy system can pre-calculate a tablet count — never guess these. Only fill them when the frequency/duration genuinely states a fixed daily count and length. Leave both null for SOS/PRN/as-needed medicines, or anything without a clear fixed schedule — a wrong number here silently affects what pharmacy dispenses, so null is always safer than a guess.
@@ -69,19 +79,19 @@ Other rules:
 - Do not include any explanation or markdown — only the raw JSON object
 - If a field is not mentioned, use empty string or empty array
 
-Rules for "repeat" shorthand:
-- If the doctor uses shorthand like "repeat the medicines", "same as last time", "get CBC done again", or similar — resolve it using ONLY the most recent previous visit shown in the patient history above (the first one listed), never any earlier visit.
-- Expand the shorthand into the full, explicit medicine/test entries in the normal "medicines"/"tests" output arrays above, exactly as if the doctor had listed them out loud. Do not output a placeholder string like "same as before" — always the real, structured entries.
-- If no patient history is provided and the doctor uses repeat-shorthand, leave the corresponding array empty rather than guessing.
+Rules for the patient record:
+- A "Patient record" may come before the transcript. Use it only to understand the doctor, e.g. which drug "stop the BP medicine" means.
+- Never copy anything from it into the output unless the doctor speaks about it.
+- For "same medicines as last time" do not list them; the system adds them.
 """
 
-async def structure_transcript(transcript: str, patient_history: str = "") -> dict:
+async def structure_transcript(transcript: str, patient_history: str = "") -> dict: 
     """Send transcript to Groq and return structured prescription as dict."""
     import re
 
     user_message = f"Consultation transcript:\n{transcript}"
     if patient_history:
-        user_message = f"Patient history summary:\n{patient_history}\n\n{user_message}"
+        user_message = f"Patient record (context only):\n{patient_history}\n\n{user_message}"
 
     headers = {
         "Authorization": f"Bearer {settings.GROQ_API_KEY}",
@@ -112,7 +122,7 @@ async def structure_transcript(transcript: str, patient_history: str = "") -> di
                 await asyncio.sleep(wait_seconds)
 
     if response.status_code != 200:
-        raise Exception(f"Groq API error {response.status_code}: {response.text}")
+        raise Exception(f"Groq API error {response.status_code}")  # no body: it can echo patient words
 
     content = response.json()["choices"][0]["message"]["content"].strip()
 
@@ -126,7 +136,7 @@ async def structure_transcript(transcript: str, patient_history: str = "") -> di
     try:
         return json.loads(content)
     except json.JSONDecodeError:
-        raise Exception(f"Groq returned invalid JSON: {content}")
+        raise Exception("Groq returned invalid JSON") from None
 
 
 MEDICINE_EXTRACTION_PROMPT = """You are extracting a hospital's medicine formulary from raw text taken from a PDF or Excel file.
@@ -162,7 +172,9 @@ async def extract_medicines(raw_text: str) -> list:
     # per-minute token budget on the current account tier by itself,
     # starving anything else (like a live consultation) running the same
     # minute. Catalog rows are short; this still covers a large file.
-    truncated = raw_text[:8000]
+    if len(raw_text) > 8000:  # never drop rows silently
+        raise ValueError(f"This file has {len(raw_text)} characters; the limit is 8000. Nothing was imported. Split the file and try again.")
+    truncated = raw_text
 
     headers = {
         "Authorization": f"Bearer {settings.GROQ_API_KEY}",
@@ -474,7 +486,9 @@ async def extract_tests(raw_text: str) -> list:
     does appear across chunks (e.g. a panel's intro line repeated), it's
     left as-is here — dedup happens wherever this list is reviewed before
     import, same as any other extraction result."""
-    truncated = raw_text[:40000]  # overall document cap, unrelated to the per-request TPM limit
+    if len(raw_text) > 40000:  # overall document cap; never drop rows silently
+        raise ValueError(f"This file has {len(raw_text)} characters; the limit is 40000. Nothing was imported. Split the file and try again.")
+    truncated = raw_text
     chunks = _chunk_source_text(truncated)
 
     headers = {

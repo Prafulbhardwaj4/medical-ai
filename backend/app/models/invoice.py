@@ -6,7 +6,7 @@ class Invoice(Base):
     __tablename__ = "invoices"
 
     id = Column(Integer, primary_key=True, index=True)
-    checkin_id = Column(Integer, ForeignKey("checkins.id"), nullable=True, unique=True)
+    checkin_id = Column(Integer, ForeignKey("checkins.id"), nullable=True, index=True)
     admission_id = Column(Integer, ForeignKey("admissions.id"), nullable=True)
     patient_id = Column(Integer, ForeignKey("patients.id"), nullable=False)
     hospital_id = Column(Integer, ForeignKey("hospitals.id"), nullable=False)

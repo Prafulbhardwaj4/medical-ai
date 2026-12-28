@@ -1,9 +1,15 @@
 """One logging setup for the whole app: one handler on stdout, one line per record."""
 import logging
 import sys
+from datetime import datetime
+
+from app.utils.timezone import IST
 
 
 class OneLineFormatter(logging.Formatter):
+    # Log times are IST even though the server clock is UTC.
+    converter = staticmethod(lambda ts: datetime.fromtimestamp(ts, IST).timetuple())
+
     def format(self, record):
         text = super().format(record)
         return text.replace("\r\n", " | ").replace("\n", " | ")

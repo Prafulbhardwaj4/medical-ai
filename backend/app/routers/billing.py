@@ -182,6 +182,26 @@ def _derive_payment_method(db: Session, checkin: Checkin):
     return None
 
 
+def unbilled_items(current: list, invoices: list) -> list:
+    """What this visit owes that no earlier bill covers."""
+    if not invoices:
+        return current
+    billed = {}
+    for inv in invoices:
+        for i in json.loads(inv.items_json):
+            key = (i["type"], i["name"])
+            billed[key] = billed.get(key, 0) + (i.get("line_total") or 0)
+    out = []
+    for i in current:
+        key, amount = (i["type"], i["name"]), i.get("line_total") or 0
+        covered = max(min(amount, billed.get(key, 0)), 0)
+        billed[key] = billed.get(key, 0) - covered
+        due = round(amount - covered, 2)
+        if due > 0:
+            out.append(i if not covered else {**i, "qty": 1, "unit_price": due, "line_total": due})
+    return out
+
+
 @router.post("/checkins/{checkin_id}/finalize-invoice")
 def finalize_invoice(
     checkin_id: int,
@@ -189,104 +209,69 @@ def finalize_invoice(
     current_doctor: Doctor = Depends(get_current_doctor)
 ):
     require_billing_staff(current_doctor)
-
     checkin = db.query(Checkin).filter(
-        Checkin.id == checkin_id,
-        Checkin.hospital_id == current_doctor.hospital_id
-    ).first()
+        Checkin.id == checkin_id, Checkin.hospital_id == current_doctor.hospital_id
+    ).with_for_update().first()
     if not checkin:
         raise HTTPException(status_code=404, detail="Visit not found")
 
-    items = gather_invoice_items(db, checkin)
-    if not items:
+    previous = db.query(Invoice).filter(
+        Invoice.checkin_id == checkin.id, Invoice.hospital_id == current_doctor.hospital_id
+    ).order_by(Invoice.id).all()
+    all_items = gather_invoice_items(db, checkin)
+    if not all_items:
         raise HTTPException(status_code=400, detail="Nothing paid yet for this visit")
+    items = unbilled_items(all_items, previous)
+    if not items:
+        return serialize_invoice(previous[-1])  # nothing new: show the latest bill, unchanged
 
     patient = db.query(Patient).filter(Patient.id == checkin.patient_id).first()
     hospital = db.query(Hospital).filter(Hospital.id == current_doctor.hospital_id).first()
     consulting_doctor = db.query(Doctor).filter(Doctor.id == checkin.doctor_id).first()
-
-    items, subtotal, gst_total, grand_total = apply_gst(items, hospital)
-    if grand_total < 0:
-        raise HTTPException(status_code=400, detail="Refunds on this visit are more than what was paid, so the bill would be negative. Ask the admin to review the refund entries before finalizing.")
     payment_method = _derive_payment_method(db, checkin)
 
-    if checkin.is_finalized and checkin.invoice_id:
-        # Combined bill regenerates in place when something new was paid later in the
-        # same visit (e.g. a test paid after the first invoice was generated) — same
-        # invoice row, same receipt number, updated items/total/PDF.
-        invoice = db.query(Invoice).filter(Invoice.id == checkin.invoice_id).first()
-        invoice.items_json = json.dumps(items)
-        invoice.grand_total = grand_total
-        invoice.subtotal = subtotal
-        invoice.gst_total = gst_total
-        invoice.generated_by = current_doctor.id
-        invoice.generated_from = current_doctor.role.value
-        invoice.payment_method = payment_method
-        if not invoice.place_of_supply:
-            invoice.place_of_supply = hospital.state
-        if not invoice.verify_hash:
-            invoice.verify_hash = generate_verify_hash(invoice.id, invoice.hospital_id)
-        from app.services import documents as _docs
-        _docs.mark_stale(f"inv:{invoice.id}")  # same-visit bill changed: freeze the new version
-        pdf_path = generate_invoice_pdf(
-            invoice.id, hospital, items, grand_total, patient, consulting_doctor,
+    groups = {
+        "pharmacy": [i for i in items if i["type"] == "medicine"],
+        "services": [i for i in items if i["type"] != "medicine"],
+    }
+    priced = {name: apply_gst(group, hospital) for name, group in groups.items() if group}
+    if any(total < 0 for _, _, _, total in priced.values()):
+        raise HTTPException(status_code=400, detail="Refunds on this visit are more than what was paid, so the bill would be negative. Raise a credit note instead.")
+
+    created = {}
+    for name, (lines, subtotal, gst_total, grand_total) in priced.items():
+        invoice = Invoice(
+            checkin_id=checkin.id, patient_id=checkin.patient_id, hospital_id=current_doctor.hospital_id,
+            items_json=json.dumps(lines), grand_total=grand_total, subtotal=subtotal, gst_total=gst_total,
+            generated_by=current_doctor.id, generated_from=current_doctor.role.value,
+            payment_method=payment_method, receipt_number=next_receipt_number(db, hospital),
+            place_of_supply=hospital.state,
+        )
+        db.add(invoice)
+        db.flush()
+        invoice.verify_hash = generate_verify_hash(invoice.id, invoice.hospital_id)
+        generate_invoice_pdf(
+            invoice.id, hospital, lines, grand_total, patient, consulting_doctor,
             receipt_number=invoice.receipt_number, place_of_supply=invoice.place_of_supply,
             subtotal=subtotal, gst_total=gst_total, verify_hash=invoice.verify_hash, is_duplicate=False,
             token_number=checkin.token_number,
         )
-        db.commit()
-        db.refresh(invoice)
-        log_action(
-            db, current_doctor,
-            action="invoice_regenerated",
-            target_type="invoice",
-            target_id=invoice.id,
-            target_label=f"{patient.name if patient else 'Patient'} - Bill {invoice.receipt_number or invoice.id} - Rs.{grand_total:.2f} (Token {checkin.token_number})",
-            hospital_id=current_doctor.hospital_id
-        )
-        return serialize_invoice(invoice)
+        created[name] = invoice
 
-    invoice = Invoice(
-        checkin_id=checkin.id,
-        patient_id=checkin.patient_id,
-        hospital_id=current_doctor.hospital_id,
-        items_json=json.dumps(items),
-        grand_total=grand_total,
-        subtotal=subtotal,
-        gst_total=gst_total,
-        generated_by=current_doctor.id,
-        generated_from=current_doctor.role.value,
-        payment_method=payment_method,
-        receipt_number=next_receipt_number(db, hospital),
-        place_of_supply=hospital.state,
-    )
-    db.add(invoice)
-    db.flush()
-    invoice.verify_hash = generate_verify_hash(invoice.id, invoice.hospital_id)
-
-    pdf_path = generate_invoice_pdf(
-        invoice.id, hospital, items, grand_total, patient, consulting_doctor,
-        receipt_number=invoice.receipt_number, place_of_supply=invoice.place_of_supply,
-        subtotal=subtotal, gst_total=gst_total, verify_hash=invoice.verify_hash, is_duplicate=False,
-        token_number=checkin.token_number,
-    )
-
+    mine = "pharmacy" if current_doctor.role.value == "pharmacy" else "services"
+    primary = created.get(mine) or next(iter(created.values()))
     checkin.is_finalized = True
-    checkin.invoice_id = invoice.id
-
+    checkin.invoice_id = primary.id
     db.commit()
-    db.refresh(invoice)
 
-    log_action(
-        db, current_doctor,
-        action="invoice_generated",
-        target_type="invoice",
-        target_id=invoice.id,
-        target_label=f"{patient.name if patient else 'Patient'} - Bill {invoice.receipt_number or invoice.id} - Rs.{grand_total:.2f} (Token {checkin.token_number})",
-        hospital_id=current_doctor.hospital_id
-    )
-    return serialize_invoice(invoice)
-
+    for invoice in created.values():
+        log_action(
+            db, current_doctor, action="invoice_generated", target_type="invoice", target_id=invoice.id,
+            target_label=f"{patient.name if patient else 'Patient'} - Bill {invoice.receipt_number} - Rs.{invoice.grand_total:.2f} (Token {checkin.token_number})",
+            hospital_id=current_doctor.hospital_id,
+        )
+    db.refresh(primary)
+    return serialize_invoice(primary)
 
 def serialize_invoice(invoice: Invoice):
     return {
@@ -304,6 +289,52 @@ def serialize_invoice(invoice: Invoice):
         "einvoice_status": invoice.einvoice_status,
         "generated_at": invoice.generated_at.isoformat() if invoice.generated_at else None
     }
+
+
+@router.get("/checkins/{checkin_id}/invoices")
+def list_visit_invoices(checkin_id: int, db: Session = Depends(get_db), current_doctor: Doctor = Depends(get_current_doctor)):
+    require_billing_staff(current_doctor)
+    rows = db.query(Invoice).filter(
+        Invoice.checkin_id == checkin_id, Invoice.hospital_id == current_doctor.hospital_id
+    ).order_by(Invoice.id).all()
+    return [serialize_invoice(i) for i in rows]
+
+
+@router.get("/checkins/{checkin_id}/preview")
+def preview_visit_bill(checkin_id: int, db: Session = Depends(get_db), current_doctor: Doctor = Depends(get_current_doctor)):
+    """What Generate would bill, plus what is already billed. Creates nothing."""
+    require_billing_staff(current_doctor)
+    checkin = db.query(Checkin).filter(Checkin.id == checkin_id, Checkin.hospital_id == current_doctor.hospital_id).first()
+    if not checkin:
+        raise HTTPException(status_code=404, detail="Visit not found")
+    previous = db.query(Invoice).filter(Invoice.checkin_id == checkin.id).order_by(Invoice.id).all()
+    due = unbilled_items(gather_invoice_items(db, checkin), previous)
+    hospital = db.query(Hospital).filter(Hospital.id == current_doctor.hospital_id).first()
+    pending = []
+    for group in ([i for i in due if i["type"] != "medicine"], [i for i in due if i["type"] == "medicine"]):
+        if group:
+            lines, subtotal, gst_total, grand_total = apply_gst(group, hospital)
+            pending.append({"items": lines, "gst_total": gst_total, "grand_total": grand_total})
+    return {"pending": pending, "generated": [serialize_invoice(i) for i in previous]}
+
+
+@router.get("/unbilled")
+def list_unbilled_visits(db: Session = Depends(get_db), current_doctor: Doctor = Depends(get_current_doctor)):
+    """Earlier visits (last 30 days) with paid charges that are on no bill yet."""
+    require_billing_staff(current_doctor)
+    today = ist_today()
+    visits = db.query(Checkin, Patient).join(Patient, Patient.id == Checkin.patient_id).filter(
+        Checkin.hospital_id == current_doctor.hospital_id,
+        Checkin.visit_date >= today - timedelta(days=30), Checkin.visit_date < today,
+    ).order_by(Checkin.visit_date.desc()).limit(200).all()
+    out = []
+    for visit, patient in visits:
+        previous = db.query(Invoice).filter(Invoice.checkin_id == visit.id).all()
+        due = unbilled_items(gather_invoice_items(db, visit), previous)
+        if due and sum(i.get("line_total") or 0 for i in due) > 0:
+            out.append({"checkin_id": visit.id, "patient_name": patient.name, "token_number": visit.token_number,
+                        "visit_date": visit.visit_date.isoformat()})
+    return out
 
 
 @router.get("/checkins/{checkin_id}/invoice")
@@ -387,6 +418,8 @@ def list_invoices(
     from_date: str = None,
     to_date: str = None,
     search: str = "",
+    page: int = 1,
+    per_page: int = 20,
     db: Session = Depends(get_db),
     current_doctor: Doctor = Depends(get_current_doctor)
 ):
@@ -400,14 +433,25 @@ def list_invoices(
     if to_date:
         query = query.filter(Invoice.generated_at <= datetime.fromisoformat(to_date + "T23:59:59"))
 
-    invoices = query.order_by(Invoice.generated_at.desc()).limit(500).all()
+    # Search in the database, so it covers every invoice and not only the newest ones.
+    term = (search or "").strip().lower()
+    if term:
+        query = (query.outerjoin(Patient, Patient.id == Invoice.patient_id)
+                 .outerjoin(Checkin, Checkin.id == Invoice.checkin_id)
+                 .filter(or_(func.lower(Patient.name).contains(term, autoescape=True),
+                             func.lower(Checkin.token_number).contains(term, autoescape=True))))
+
+    per_page = max(1, min(per_page, 100))
+    total = query.count()
+    pages = max(1, (total + per_page - 1) // per_page)
+    page = max(1, min(page, pages))
+    invoices = (query.order_by(Invoice.generated_at.desc(), Invoice.id.desc())
+                .offset((page - 1) * per_page).limit(per_page).all())
 
     result = []
     for inv in invoices:
         patient = db.query(Patient).filter(Patient.id == inv.patient_id).first()
         checkin = db.query(Checkin).filter(Checkin.id == inv.checkin_id).first()
-        if search and patient and search.lower() not in patient.name.lower() and (not checkin or search.lower() not in (checkin.token_number or "").lower()):
-            continue
         result.append({
             "id": inv.id,
             "patient_name": patient.name if patient else "Unknown",
@@ -419,7 +463,7 @@ def list_invoices(
             "payment_method": inv.payment_method,
             "generated_at": inv.generated_at.isoformat() if inv.generated_at else None
         })
-    return result
+    return {"invoices": result, "page": page, "pages": pages, "total": total}
 
 
 def serialize_credit_debit_note(note):

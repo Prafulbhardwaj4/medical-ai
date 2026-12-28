@@ -652,6 +652,12 @@ def checkin_today(
     if not checkin:
         return {"exists": False}
 
+    # A doctor sees their own check-in when the patient has several today
+    checkin = db.query(Checkin).filter(
+        Checkin.patient_id == patient_id, Checkin.visit_date == ist_today(),
+        Checkin.doctor_id == current_doctor.id,
+    ).order_by(desc(Checkin.created_at)).first() or checkin
+
     doctor = db.query(Doctor).filter(Doctor.id == checkin.doctor_id).first()
 
     if checkin.vitals_status == "done" and checkin.vitals_recorded_by:
@@ -684,6 +690,7 @@ def checkin_today(
 
     return {
         "exists": True,
+        "checkin_id": checkin.id,
         "token_number": checkin.token_number,
         "patient_name": patient.name,
         "patient_uid": patient.patient_uid,
@@ -1065,7 +1072,7 @@ def get_hospital_tests(
         TestCatalogItem.is_active == True
     ).order_by(TestCatalogItem.name).all()
     return [
-        {"id": t.id, "test_name": t.name, "price": t.fee, "aliases": t.aliases or ""}
+        {"id": t.id, "test_name": t.name, "price": t.fee, "aliases": t.aliases or "", "category": t.category}
         for t in items
     ]
 
@@ -1088,6 +1095,26 @@ def get_hospital_radiology_templates(
         {"id": t.id, "study_name": t.name, "study_type": t.study_type, "price": t.fee}
         for t in items
     ]
+
+@router.get("/master-suggestions")
+def get_master_suggestions(
+    db: Session = Depends(get_db),
+    current_doctor: Doctor = Depends(get_current_doctor)
+):
+    """Clinic Basic only: the platform master lists, names only, never rates."""
+    from app.models.hospital import Hospital
+    from app.models.plan import Plan
+    from app.models.master_medicine import MasterMedicine
+    from app.models.master_test import MasterTest
+    plan = db.query(Plan).join(Hospital, Hospital.plan_id == Plan.id).filter(Hospital.id == current_doctor.hospital_id).first()
+    medicines = db.query(MasterMedicine).filter(MasterMedicine.is_active == True).order_by(MasterMedicine.generic_name).all()  # noqa: E712
+    tests = db.query(MasterTest).filter(MasterTest.is_active == True).order_by(MasterTest.name).all()  # noqa: E712
+    return {
+        "hide_rates": bool(plan and (plan.facility_type, plan.code) == ("clinic", "basic")),
+        "medicines": [{"id": m.id, "name": m.generic_name, "strength": m.strength, "schedule": m.schedule} for m in medicines],
+        "tests": [{"id": t.id, "name": t.name, "category": t.category} for t in tests],
+    }
+
 
 @router.get("/hospital-medicines")
 def get_hospital_medicines(
@@ -1206,9 +1233,10 @@ def get_checkin_room(db: Session, checkin, hospital_id: int) -> Optional[str]:
     """The room fixed on this check-in when its token was issued. Only older
     tokens (doctor_room is NULL, from before the column existed) fall back to
     today's live attendance lookup."""
-    if checkin.doctor_room is not None:
-        return checkin.doctor_room or None
-    return get_doctor_current_room(db, checkin.doctor_id, hospital_id)
+    if checkin.consult_finished_at is not None and checkin.doctor_room is not None:
+        return checkin.doctor_room or None            # consultation done: the room it happened in is fixed for good
+    # not seen yet: the doctor's room right now (they may have moved since check-in)
+    return get_doctor_current_room(db, checkin.doctor_id, hospital_id) or (checkin.doctor_room or None)
 
 
 def generate_token_number(db: Session, hospital_id: int, hospital_code: str) -> str:
@@ -1953,7 +1981,8 @@ def reception_pending_payments(
                 MedicineOrder.consultation_id.in_(consultation_ids),
                 MedicineOrder.included == True
             ).all()
-            if medicine_orders:
+            from app.utils.plan_gate import hospital_has_feature
+            if medicine_orders and hospital_has_feature(db, current_doctor.hospital_id, "pharmacy"):
                 statuses = set(m.status for m in medicine_orders)
                 if "advised" in statuses:
                     pharm_status = "pending"
@@ -2916,6 +2945,10 @@ def execute_merge_request(request_id: int, db: Session = Depends(get_db), curren
             dup_link.patient_id = primary_id
         else:
             unmerged_note = "Duplicate record had its own linked portal account, which was not carried over since the primary already has one — review manually if needed."
+
+    for _field in ("past_history", "current_medicines"):
+        _both = [v for v in (getattr(primary, _field), getattr(duplicate, _field)) if v]
+        setattr(primary, _field, "\n".join(dict.fromkeys(_both)) or None)
 
     duplicate.is_active = False
     duplicate.merged_into_id = primary_id
