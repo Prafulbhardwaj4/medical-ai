@@ -69,7 +69,7 @@
 
   var hospitalTypes = [
     {
-      key: 'clinic', label: 'Clinic',
+      key: 'clinic', label: 'Clinic', maxDoctors: 2, maxBeds: 0,
       size: '1 doctor included, a 2nd doctor can be added.',
       icon: 'home', facts: ['1 doctor (+1 optional)', 'Receptionist and compounder', 'Outpatient (OPD) clinic'],
       tagline: 'For single-doctor clinics.',
@@ -94,7 +94,7 @@
       ]
     },
     {
-      key: 'nursing_home', label: 'Nursing Home',
+      key: 'nursing_home', label: 'Nursing Home', maxDoctors: 4, maxBeds: 15,
       size: '3 doctors included, a 4th can be added. Up to 15 beds.',
       icon: 'bed', facts: ['3 doctors (+1 optional)', 'Up to 15 beds', 'Admissions (IPD) included'],
       tagline: 'For nursing homes with admissions.',
@@ -115,20 +115,20 @@
       ]
     },
     {
-      key: 'hospital', label: 'Hospitals',
+      key: 'hospital', label: 'Hospital', maxDoctors: 7,
       size: '6 doctors included, a 7th can be added. Unlimited beds.',
       icon: 'building', facts: ['6 doctors (+1 optional)', 'Unlimited beds', 'Setup support from our team'],
       tagline: 'For hospitals with 6 or more doctors.',
       tiers: [
         tier('hospital', 'basic', 'Basic', 184999, 174999, H_BASIC),
         tier('hospital', 'dictation', 'Dictation', 292999, 282999, [
-          'Everything in Hospitals Basic',
+          'Everything in Hospital Basic',
           'AI scribe in dictation mode (2 minutes per consultation), shared by all doctors',
           'Monthly credit pool shown on the dashboard',
           'Extra credits available'
         ]),
         tier('hospital', 'full_recording', 'Consultation', 359999, 349999, [
-          'Everything in Hospitals Basic',
+          'Everything in Hospital Basic',
           'AI scribe with full consultation recording, shared by all doctors',
           'Monthly credit pool shown on the dashboard',
           'Extra credits available'

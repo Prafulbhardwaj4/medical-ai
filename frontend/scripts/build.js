@@ -24,28 +24,32 @@ function assemble(header, footer) {
 
 function chrome(lang, slug) {
   const t = require('../i18n/' + lang.code).chrome;
-  const url = (l, s) => (l.prefix + (s ? '/' + s : '')) || '/';
-  const a = (s, label) => `<a href="${url(lang, s)}">${label}</a>`;
-  const main = [['features', t.features], ['ai-medical-scribe-india', t.scribe], ['pricing', t.pricing], ['whats-coming', t.coming]].map(x => a(...x)).join('');
-  const types = a('clinic-software', t.clinic) + a('nursing-home-software', t.nursing) + a('hospital-management-software', t.hospital);
-  const switcher = `<span class="lang">${LANGS.map(l => `<a href="${url(l, slug)}" hreflang="${l.htmlLang}" lang="${l.htmlLang}" data-lang="${l.code}"${l === lang ? ' aria-current="true"' : ''}>${l.label}</a>`).join(' | ')}</span>`;
+  const url = (l, s) => s === 'privacy' || s === 'terms' ? (l.prefix || '/pages') + '/' + s : (l.prefix + (s ? '/' + s : '')) || '/';
+  const a = (s, label, cls) => `<a href="${url(lang, s)}"${cls ? ` class="${cls}"` : ''}${s === slug ? ' aria-current="page"' : ''}>${label}</a>`;
+  const TYPES = [['clinic-software', t.clinic], ['nursing-home-software', t.nursing], ['hospital-management-software', t.hospital]];
+  const START = [['', t.home], ['features', t.features], ['ai-medical-scribe-india', t.scribe]];
+  const END = [['pricing', t.pricing], ['whats-coming', t.coming], ['about-contact', t.about]];
+  const links = (list, cls) => list.map(x => a(x[0], x[1], cls)).join('');
+  const langs = LANGS.map(l => `<a href="${url(l, slug)}" hreflang="${l.htmlLang}" lang="${l.htmlLang}" data-lang="${l.code}"${l === lang ? ' aria-current="true"' : ''}>${l.label}</a>`).join('');
+  const fill = (html, v) => html.replace(/\{\{(\w+)\}\}/g, (_, k) => v[k]);
 
-  const header = part('header')
-    .replace('href="#top"', `href="${url(lang, '')}"`)
-    .replace(/(<nav class="nav"[^>]*>)[\s\S]*?<\/nav>/, (_, open) => `${open}${main}<details class="dd"><summary>${t.solutions}</summary><div>${types}</div></details>${a('about-contact', t.about)}</nav>`)
-    .replace('<div class="hdr-cta">', m => m + switcher)
-    .replace(/(<nav class="mnav"[^>]*>)[\s\S]*?<\/nav>/, (_, open) => `${open}${main}${types}${a('about-contact', t.about)}<a href="/login">Login</a>${switcher}<a class="btn btn-primary" href="#contact">${t.demo}</a></nav>`);
+  const header = fill(part('header'), {
+    home: url(lang, ''), curLang: lang.label, langs,
+    nav1: links(START, 'sk-link'), nav2: links(END, 'sk-link'), types: links(TYPES),
+    solOn: TYPES.some(x => x[0] === slug) ? ' on' : '',
+    mobile: links(START) + `<h4>${t.solutions}</h4>` + links(TYPES) + links(END)
+  });
 
-  const col = (title, links) => `<nav aria-label="${title}"><h4>${title}</h4><ul>${links.map(x => `<li>${x}</li>`).join('')}</ul></nav>`;
-  const columns = col(t.product, [a('features', t.features), a('ai-medical-scribe-india', t.scribe), a('pricing', t.pricing), a('whats-coming', t.coming),
-      a('clinic-software', t.clinic), a('nursing-home-software', t.nursing), a('hospital-management-software', t.hospital),
-      a('built-for-india', t.india), a('why-scribekare', t.why), a('patient-portal', t.portal), a('security', t.security), a('faq', t.faq)])
-    + col(t.company, [a('about-contact', t.about), `<a href="/pages/privacy">${t.privacy}</a>`, `<a href="/pages/terms">${t.terms}</a>`])
+  const col = (title, list) => `<nav aria-label="${title}"><h4>${title}</h4><ul>${list.map(x => `<li>${x}</li>`).join('')}</ul></nav>`;
+  const columns = col(t.product, [a('features', t.features), a('ai-medical-scribe-india', t.scribe), a('pricing', t.pricing), a('whats-coming', t.coming), a('patient-portal', t.portal), a('security', t.security)])
+    + col(t.solutions, [...TYPES.map(x => a(...x)), a('built-for-india', t.india), a('why-scribekare', t.why)])
+    + col(t.company, [a('about-contact', t.about), a('faq', t.faq), `<a href="#contact">${t.demo}</a>`, `<a href="/login">${t.login}</a>`, `<a href="/pages/privacy">${t.privacy}</a>`, `<a href="/pages/terms">${t.terms}</a>`])
     + col(t.languages, LANGS.map(l => `<a href="${url(l, slug)}" lang="${l.htmlLang}" data-lang="${l.code}">${l.label}</a>`));
-  // Replace only the link columns; the brand block, contact block and bottom bar stay as they were
-  const footer = part('footer').replace(/<nav aria-label="Product">[\s\S]*<\/nav>/, () => columns);
-  return { header, footer };
+  return { header, footer: fill(part('footer'), { columns }) };
 }
+
+// Fonts (display=swap; the CSS falls back to system fonts)
+const FONTS = '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">';
 
 const vm = require('vm');
 const window = {};
@@ -84,8 +88,19 @@ const road = { window: {}, document: { documentElement: { className: '' } } };
 vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/home-1.js'), 'utf8'), road);
 const roadmap = () => road.ROADMAP.map(r => `<div><h3>${r.title}</h3><p>${r.desc}</p><p>${r.status}</p></div>`).join('');
 
+// Home only: the parts of section-top after <!--home-more-->, filled from the catalog and the features partial
+const homeTop = () => sec('top')
+  .replace('{{audience}}', () => ['clinic-software', 'nursing-home-software', 'hospital-management-software'].map((slug, i) => {
+    const h = PR.hospitalTypes.find(x => x.key === ['clinic', 'nursing_home', 'hospital'][i]);
+    return `<a class="card sk-aud-c reveal" href="/${slug}">${icon(h.icon)}<h3>${h.label}</h3><p>${h.tagline}</p><ul>${h.facts.map(f => `<li>${f}</li>`).join('')}</ul></a>`;
+  }).join(''))
+  .replace('{{roles}}', () => sec('features'))
+  .split('<!--home-more-->');
+const homeEnd = () => `<section class="section alt" aria-labelledby="h-price"><div class="wrap sk-price reveal"><h2 id="h-price">From ${low} a year</h2><p>${PR.PRICE_NOTE}</p><a class="btn btn-primary btn-lg" href="#plans">See plans</a></div></section>
+<section class="section" aria-labelledby="h-safe"><div class="wrap"><div class="sec-head reveal"><h2 id="h-safe">Patient data deserves care</h2></div><ul class="sk-safe reveal">${[...sec('security').matchAll(/<h3>([\s\S]*?)<\/h3>/g)].map(m => `<li>${icon('shield')}<a href="/security">${m[1]}</a></li>`).join('')}</ul></div></section>`;
+
 const BODIES = {
-  '': t => sec('top') + sec('problem')
+  '': t => homeTop()[0] + sec('problem') + homeTop()[1] + homeEnd()
     + block(t.teaserTitle, `<div class="tz">${t.teasers.map(([href, h, p]) => `<a class="card tz-c" href="${href}"><h3>${h}</h3><p>${p.replace('{{from}}', low)}</p></a>`).join('')}</div>`, true)
     + faq(qa.slice(0, 4)) + sec('contact'),
   features: () => asH1(sec('features')),
@@ -105,10 +120,57 @@ const fill = x => x.replace(/\{\{from(?::(\w+))?\}\}/g, (_, k) => k ? PR.priceTe
   .replace(/href="\/pharmacy-and-lab-software"/g, 'href="/features"');
 const intro = p => `<section class="section"><div class="wrap prose"><div class="sec-head"><h1>${p.h1}</h1></div><p><strong>${fill(p.lead)}</strong></p>${fill(p.body.replace(/<h2>[^<]*<\/h2>\{\{plans:\w+\}\}/, ''))}</div></section>`;
 const ownFaq = p => faq(p.faq.map(([q, a]) => `<details><summary>${q}</summary><div class="ans">${fill(a)}</div></details>`));
-for (const [slug, key] of [['clinic-software', 'clinic'], ['nursing-home-software', 'nursing_home'], ['hospital-management-software', 'hospital']]) {
-  const list = PR.hospitalTypes.filter(h => h.key === key);
-  BODIES[slug] = t => intro(old[slug]) + `<section class="section"><div class="wrap"><div class="plans one">${planCards(list)}</div></div></section>` + allPrices(t, list) + ownFaq(old[slug]);
+// The three solution pages: one layout. Stages: [icon, title, sample line]
+const SOL = {
+  'clinic-software': { key: 'clinic', stages: [['users', 'Reception', 'Token 14'], ['pulse', 'Vitals', 'BP 120/80 · Pulse 82'], ['doc', 'Consultation', 'Prescription with QR'], ['rupee', 'Billing', 'Cash, UPI or card'], ['clock', 'Day-end closing', 'Collections closed']] },
+  'nursing-home-software': { key: 'nursing_home', stages: [['users', 'Admission', 'From OPD or emergency'], ['bed', 'Ward and bed', 'Ward 1 · Bed 4'], ['clip', 'Nursing notes', 'Medicine orders'], ['rupee', 'Live bill', 'Charges added'], ['doc', 'Discharge', 'Summary and invoice']] },
+  'hospital-management-software': { key: 'hospital', stages: [['users', 'Reception', 'Token 14'], ['doc', 'Doctor', 'Medicines and tests'], ['flask', 'Lab', 'Sample collected'], ['pill', 'Pharmacy', 'Billed from stock'], ['bed', 'Ward', 'Notes until discharge']] }
+};
+function solution(p, slug, L, pre) {
+  const { key, stages } = SOL[slug], type = PR.hospitalTypes.find(h => h.key === key);
+  const text = x => fill(x).replace(/href="(\/hi)?\/pharmacy-and-lab-software"/g, `href="${pre}/features"`).replace(/href="\/features"/g, `href="${pre}/features"`);
+  const parts = p.body.split('<h2>').slice(1).map(x => { const [h, ...r] = x.split('</h2>'); return { h, html: text(r.join('</h2>').replace(/\{\{plans:\w+\}\}/, '')) }; });
+  const [who, flow, inc, extra, plans, ready] = parts;
+  const items = html => [...html.matchAll(/<li>([\s\S]*?)<\/li>/g)].map(m => m[1]);
+  const head = h => `<div class="sec-head reveal"><h2>${h}</h2></div>`;
+  const demo = `${pre}/about-contact#contact`;
+  const card = (t, h) => {
+    const list = t.includes.map(i => L(i.t) + (i.soon ? ` (${L('coming soon')})` : ''));
+    const stack = /^Everything in /.test(t.includes[0].t) ? list.shift() : '';
+    return `<article class="card sk-tier reveal" id="plan-${t.key}"><h3>${L(h.label + ' ' + t.label)}</h3><p class="sk-muted">${L(t.note)}</p>
+<p class="sk-y1"><strong>${PR.priceText(t.year1)}</strong> ${L('first year')}</p><p class="sk-y2"><strong>${PR.priceText(t.year2)}</strong> ${L('second year')}</p>
+${stack ? `<p class="sk-stack">${icon('layers')}<span>${stack}</span></p>` : ''}<details class="sk-inc"><summary>${L('What is included')}</summary><ul>${list.map(x => `<li>${x}</li>`).join('')}</ul></details>
+<a class="btn btn-ghost btn-block" href="${demo}">${L('Ask about this plan')}</a></article>`;
+  };
+  const results = PR.hospitalTypes.flatMap(h => h.tiers.map(t => {
+    const own = Object.keys(SOL).find(s => SOL[s].key === h.key);
+    return `<div data-r="${h.key}:${t.label}" hidden><h3>${L(h.label + ' ' + t.label)}</h3><p><strong>${PR.priceText(t.year1)}</strong> ${L('first year')}</p><a class="btn btn-primary" href="${own === slug ? '' : pre + '/' + own}#plan-${t.key}">${L('See this plan')}</a></div>`;
+  })).join('') + `<div data-r="enterprise" hidden><h3>Enterprise</h3><p>${L('Pricing is set around your needs.')}</p><a class="btn btn-primary" href="${demo}">${L('Tell us your needs')}</a></div>`;
+  const facts = `<article class="plan"><div class="plan-top"><span class="plan-ic">${icon(type.icon)}</span><div class="plan-hd"><h3>${L(type.label)}</h3><p class="ptag">${L(type.tagline)}</p></div></div>
+<ul class="plan-facts">${type.facts.map(f => `<li>${icon('check')}<span>${L(f)}</span></li>`).join('')}</ul>
+<p class="from">${L('Plans from')}<strong>${PR.priceText(PR.lowestYear1(type))}<small> ${L('a year')}</small></strong></p><a class="btn btn-primary btn-block" href="${demo}">${L('Ask about this plan')}</a></article>`;
+
+  return `<!--SOL--><section class="section sk-sol"><div class="wrap sk-strip">
+<div><div class="sec-head"><h1>${p.h1}</h1></div><p class="lead">${text(p.lead)}</p><div class="hero-ctas"><a class="btn btn-primary btn-lg" href="${demo}">${L('Book a demo')}</a><a class="btn btn-ghost btn-lg" href="#finder">${L('Find my plan')}</a></div></div>
+<div class="card sk-board"><span class="badge b-teal">${L('Sample data')}</span><ol>${stages.map(([ic, name, note], i) => `<li style="--i:${i}">${icon(ic)}<b>${L(name)}</b><span>${L(note)}</span></li>`).join('')}</ol></div></div></section>
+<section class="section alt"><div class="wrap sk-strip"><div class="prose reveal"><h2>${who.h}</h2>${who.html}</div>${facts}</div></section>
+<section class="section"><div class="wrap">${head(flow.h)}<div class="sk-journey" data-tabs>
+<div class="sk-steps" role="tablist">${stages.map(([ic, name], i) => `<button type="button" role="tab" id="st-${i}" aria-controls="sp-${i}" aria-selected="${!i}"${i ? ' tabindex="-1"' : ''}>${icon(ic)}<span>${L(name)}</span></button>`).join('')}</div>
+${items(flow.html).map((x, i) => `<div class="card sk-step" role="tabpanel" id="sp-${i}" aria-labelledby="st-${i}"><b>${i + 1}</b><p>${x}</p></div>`).join('')}</div></div></section>
+<section class="section alt"><div class="wrap">${head(inc.h)}<div class="tz">${items(inc.html).map((x, i) => `<div class="card sk-feat reveal">${icon(['users', 'doc', 'rupee', 'message', 'shield'][i % 5])}<p>${x}</p></div>`).join('')}</div>
+<div class="card sk-extra prose reveal"><h2>${extra.h}</h2>${extra.html}</div></div></section>
+<section class="section" id="finder"><div class="wrap">${head(L('Plan finder'))}<div class="card sk-finder" data-finder>
+<form><label>${L('Number of doctors')}<input type="number" name="doctors" min="1" max="500" value="${key === 'clinic' ? 1 : key === 'nursing_home' ? 3 : 6}" inputmode="numeric"></label>
+<label>${L('Number of beds')}<input type="number" name="beds" min="0" max="5000" value="${key === 'clinic' ? 0 : key === 'nursing_home' ? 15 : 30}" inputmode="numeric"></label>
+<label>${L('AI scribe')}<select name="ai"><option value="Basic">${L('Not needed')}</option><option value="Dictation">Dictation</option><option value="Consultation">Consultation</option></select></label></form>
+<div class="sk-result" aria-live="polite">${results}</div></div></div></section>
+<section class="section alt" id="plans"><div class="wrap"><div class="sec-head reveal"><h2>${plans.h}</h2><p>${L('Every plan and price')}</p></div><div class="sk-years" role="group" aria-label="${L('Price year')}"><button type="button" aria-pressed="true" data-year="1">${L('Year 1')}</button><button type="button" aria-pressed="false" data-year="2">${L('Year 2')}</button></div>
+<div class="tz">${type.tiers.map(t => card(t, type)).join('')}</div><p class="price-note">${L(PR.PRICE_NOTE)}</p></div></section>
+<section class="section"><div class="wrap prose reveal"><h2>${ready.h}</h2>${ready.html}</div></section>
+<section class="section alt" id="faq"><div class="wrap"><div class="sec-head"><span class="eyebrow">${L('FAQ')}</span><h2>${L('Questions hospital owners ask')}</h2></div><div class="faq">${p.faq.map(([q, a]) => `<details><summary>${q}</summary><div class="ans">${fill(a)}</div></details>`).join('\n')}</div></div></section>
+<section class="section"><div class="wrap"><div class="sk-band reveal"><h2>${L('Book a demo')}</h2><p>${L('Tell us about your hospital')}</p><a class="btn btn-lg" href="${demo}">${L('Book a demo')}</a></div></div></section><!--/SOL-->`;
 }
+for (const slug of Object.keys(SOL)) BODIES[slug] = () => solution(old[slug], slug, x => x, '');
 BODIES['about-contact'] = () => intro(old['about-contact']) + sec('contact');
 BODIES.faq = () => asH1(faq(qa.filter(q => !q.includes('<summary>How do we start?</summary>'))));
 
@@ -128,7 +190,7 @@ for (const [slug, body] of Object.entries(BODIES)) {
     .replace(/(property="og:title" content=|name="twitter:title" content=)"[^"]*"/g, (_, a) => `${a}"${title}"`)
     .replace(/(rel="canonical" href=|property="og:url" content=)"[^"]*"/g, (_, a) => `${a}"${url}"`)
     .replace(/href="#(plans|features|ai-scribe|coming-soon|why|patients)"/g, (_, id) => `href="${MOVED[id]}"`)
-    .replace('</head>', '<script src="/js/lang.js" defer></script>\n</head>');
+    .replace('</head>', FONTS + '<script src="/js/lang.js" defer></script>\n</head>');
   if (!main.includes('id="contact"')) html = html.replace(/href="#contact"/g, 'href="/about-contact#contact"');
   fs.writeFileSync(path.join(ROOT, 'pages', (slug || 'home') + '.html'), html);
 }
@@ -153,7 +215,7 @@ for (const d of ['privacy', 'terms']) {
     .replace(/<footer class="lg-ftr"[\s\S]*?<\/footer>/, () => c.footer)
     .replace(/document\.getElementById\("lgYear"\)[^;]*;/, '')
     .replace(/<main[^>]*>/, m => `${m}<noscript><div class="lg-wrap">${legalText(d)}</div></noscript>`)
-    .replace(/<link rel="stylesheet" href="\.\.\/css\/legal\.css"[^>]*>/, m => '<link rel="stylesheet" href="/css/site.css">' + m + '<link rel="stylesheet" href="/css/chrome.css">')
+    .replace(/<link rel="stylesheet" href="\.\.\/css\/legal\.css"[^>]*>/, m => '<link rel="stylesheet" href="/css/site.css">' + m + '<link rel="stylesheet" href="/css/chrome.css">' + FONTS)
     .replace(/(src|href)="\.\.\//g, '$1="/').replace(/href="login\.html"/g, 'href="/login"').replace(/href="home\.html/g, 'href="/').replace(/href="(privacy|terms)\.html"/g, 'href="/pages/$1"')
     .replace('</body>', '<script src="/js/home.js"></script><script src="/js/lang.js"></script>\n</body>');
   fs.writeFileSync(path.join(ROOT, 'pages', d + '.html'), html);
@@ -185,11 +247,13 @@ for (const slug of done) {
   const alternates = `<link rel="alternate" hreflang="en-IN" href="${en}"><link rel="alternate" hreflang="hi-IN" href="${url}"><link rel="alternate" hreflang="x-default" href="${en}">`;
   const source = fs.readFileSync(enFile, 'utf8');
   // Type pages and About: put the ready Hindi copy in place of the English copy
-  const o = oldHi[slug] && /clinic|nursing|hospital-management|about/.test(slug) ? oldHi[slug] : null;
+  const o = oldHi[slug] && /about/.test(slug) ? oldHi[slug] : null;
+  const L = x => x in hi.s ? hi.s[x] : (missing.add(x), x);
   const prep = o ? source.replace(/<section class="section"><div class="wrap prose">[\s\S]*?<\/section>/, '<!--HI-INTRO-->').replace(/<details>[\s\S]*<\/details>/, '<!--HI-FAQ-->') : source;
-  let out = prep.split(/(<(?:script|style|svg|title)\b[\s\S]*?<\/(?:script|style|svg|title)>|<!--[\s\S]*?-->|<[^>]+>)/)
+  let out = (SOL[slug] ? prep.replace(/<!--SOL-->[\s\S]*<!--\/SOL-->/, '<!--HI-SOL-->') : prep).split(/(<(?:script|style|svg|title)\b[\s\S]*?<\/(?:script|style|svg|title)>|<!--[\s\S]*?-->|<[^>]+>)/)
     .map((x, i) => !x ? '' : i % 2 === 0 ? tr(x) : x.replace(/(aria-label|placeholder|alt)="([^"]*)"/g, (_, a, v) => `${a}="${tr(v)}"`))
     .join('');
+  if (SOL[slug]) out = out.replace('<!--HI-SOL-->', () => solution(oldHi[slug], slug, L, '/hi'));
   if (o) out = out.replace('<!--HI-INTRO-->', () => intro(o).replace(/href="\/hi\/pharmacy-and-lab-software"/g, 'href="/hi/features"'))
     .replace('<!--HI-FAQ-->', () => o.faq.map(([q, a]) => `<details><summary>${q}</summary><div class="ans">${fill(a)}</div></details>`).join(''));
   const [title, desc] = hi.pages[slug];
@@ -203,8 +267,10 @@ for (const slug of done) {
     .replace(/href="\/([a-z-]+)"(?![^>]*data-lang)/g, (m, s) => done.includes(s) ? `href="/hi/${s}"` : m)
     .replace(/href="\/"(?![^>]*data-lang)/g, done.includes('') ? 'href="/hi"' : 'href="/"')
     .replace('src="/js/home.js"', 'src="/js/home.hi.js"')
+    .replace(/href="\/about-contact#contact"/g, 'href="/hi/about-contact#contact"')
+    .replace(/(<span data-cur-lang>)[^<]*/g, '$1' + LANGS[1].label)
     .replace('</body>', '<script src="/js/hi-dom.js"></script>\n</body>')
-    .replace('</head>', alternates + '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&display=swap"><style>body{font-family:Inter,"Noto Sans Devanagari",system-ui,sans-serif}h1,h2{letter-spacing:0!important;line-height:1.3!important}</style>\n</head>');
+    .replace('</head>', alternates + '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700;800&display=swap">\n</head>');
   fs.writeFileSync(path.join(ROOT, 'pages/hi', file), out);
   fs.writeFileSync(enFile, source.replace('</head>', alternates + '\n</head>'));
 }
@@ -224,6 +290,8 @@ for (const [d, [title, desc]] of Object.entries(legalHi)) {
     .replace(/ aria-current="true"/g, '').replace(/data-lang="hi"/g, 'data-lang="hi" aria-current="true"')
     .replace(/href="\/([a-z-]+)"(?![^>]*data-lang)/g, (m, s) => done.includes(s) ? `href="/hi/${s}"` : m)
     .replace(/href="\/"(?![^>]*data-lang)/g, 'href="/hi"')
+    .replace(/(<span data-cur-lang>)[^<]*/g, '$1' + LANGS[1].label)
+    .replace(/href="\/about-contact#contact"/g, 'href="/hi/about-contact#contact"')
     .replace(/href="\/pages\/(privacy|terms)"(?![^>]*data-lang)/g, 'href="/hi/$1"')
     .replace(/<main[^>]*>/, m => `${m}<p class="lg-wrap" lang="hi">ध्यान दें: यह कानूनी दस्तावेज़ अंग्रेज़ी में है। सवाल हो तो support@scribekare.com पर लिखें।</p>`)
     .replace('</head>', alternates + '</head>');

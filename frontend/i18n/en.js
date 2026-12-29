@@ -21,9 +21,10 @@ module.exports = {
   ],
   allPlans: 'Every plan and price', year1: 'first year', year2: 'second year', soon: 'coming soon',
   chrome: {
+    home: 'Home', login: 'Login',
     features: 'Features', scribe: 'AI Scribe', pricing: 'Pricing', coming: "What's coming", solutions: 'Solutions',
     clinic: 'Clinic', nursing: 'Nursing Home', hospital: 'Hospital', about: 'About & Contact', demo: 'Book a demo',
-    product: 'Product pages', company: 'Company', languages: 'Languages', privacy: 'Privacy Policy', terms: 'Terms of Service',
+    product: 'Product', company: 'Company', languages: 'Languages', privacy: 'Privacy Policy', terms: 'Terms of Service',
     india: 'Built for India', why: 'Why ScribeKare', portal: 'Patient portal', security: 'Security', faq: 'FAQ'
   }
 };

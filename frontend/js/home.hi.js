@@ -25,20 +25,7 @@
       // API base: same logic as before (config.js sets MEDSCRIBE_API_BASE).
       var LP_API_BASE = window.MEDSCRIBE_API_BASE || (["localhost", "127.0.0.1"].indexOf(window.location.hostname) !== -1 ? "http://localhost:8000" : "");
 
-      // Header shadow + mobile menu
-      var hdr = $('#hdr');
-      function onScroll() { hdr.classList.toggle('scrolled', window.scrollY > 8); }
-      window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
-      var mb = $('#menuBtn'), mnav = $('#mnav');
-      function setMenu(open) {
-        mnav.hidden = !open;
-        mb.setAttribute('aria-expanded', String(open));
-        mb.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
-      }
-      mb.addEventListener('click', function () { setMenu(mnav.hidden); });
-      mnav.addEventListener('click', function (e) { if (e.target.closest('a')) setMenu(false); });
-      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !mnav.hidden) { setMenu(false); mb.focus(); } });
-      window.addEventListener('resize', function () { if (window.innerWidth > 980) setMenu(false); });
+      // Header, dropdowns and mobile menu now live in js/site.js
 
       // Tabs (roving tabindex, arrow keys)
       function initTabs(list, onChange) {

@@ -1,19 +1,6 @@
 <section class="hero" id="top" aria-labelledby="h-hero">
       <div class="wrap hero-grid">
         <div>
-          <span class="eyebrow eb-bharat"><svg class="eb-flag" viewBox="0 0 36 24" role="img"
-              aria-label="Flag of India">
-              <rect width="36" height="8" fill="#FF9933" />
-              <rect y="8" width="36" height="8" fill="#fff" />
-              <rect y="16" width="36" height="8" fill="#138808" />
-              <circle cx="18" cy="12" r="3" fill="none" stroke="#000080" stroke-width=".9" />
-              <g stroke="#000080" stroke-width=".5">
-                <line x1="18" y1="9" x2="18" y2="15" />
-                <line x1="15" y1="12" x2="21" y2="12" />
-                <line x1="15.9" y1="9.9" x2="20.1" y2="14.1" />
-                <line x1="20.1" y1="9.9" x2="15.9" y2="14.1" />
-              </g>
-            </svg>Vande Mataram — Proudly built in Bharat, for Hospitals of Bharat</span>
           <h1 id="h-hero">Run your whole hospital on <span class="grad">one connected system.</span></h1>
           <p class="lead">OPD, pharmacy, pathology lab, billing, admissions and a patient portal, working together.
             Built for Indian hospitals and nursing homes.</p>
@@ -44,10 +31,11 @@
             <button type="button" role="tab" id="mt-3" aria-selected="false" aria-controls="mp-3" tabindex="-1">Patient
               portal</button>
           </div>
+          <button type="button" class="sk-pause" id="mockPause" aria-pressed="false" aria-label="Pause preview"></button>
           <div class="app" role="group" aria-label="Illustration of the ScribeKare screens, with sample data">
             <div class="app-top">
               <div class="app-brand">Scribe<span>Kare</span></div>
-              <div class="app-user"><span>Demo hospital</span><i aria-hidden="true">DS</i></div>
+              <div class="app-user"><span>Demo hospital</span><span class="badge b-teal">Sample data</span></div>
             </div>
             <div class="app-panels">
               <!-- Panel 1: doctor queue -->
@@ -89,8 +77,8 @@
                         <tr>
                           <th>Token</th>
                           <th>Patient</th>
-                          <th>Vitals</th>
-                          <th></th>
+                          <th>Vitals status</th>
+                          <th>Action</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -231,3 +219,32 @@
         </div>
       </div>
     </section>
+<!--home-more-->
+<section class="section alt" aria-labelledby="h-aud">
+  <div class="wrap">
+    <div class="sec-head reveal"><h2 id="h-aud">Who it is for</h2></div>
+    <div class="sk-aud">{{audience}}</div>
+  </div>
+</section>
+{{roles}}
+<section class="section" aria-labelledby="h-try">
+  <div class="wrap sk-strip reveal">
+    <div>
+      <span class="eyebrow">AI scribe</span>
+      <h2 id="h-try">Your doctors talk. The note writes itself.</h2>
+      <p class="sk-quote">बुखार 3 दिन से है, body ache भी है. Paracetamol 500 twice a day, teen din ke liye.</p>
+      <div class="hero-ctas">
+        <button type="button" class="btn btn-primary" id="playSample">Play sample</button>
+        <a class="btn btn-ghost" href="/ai-medical-scribe-india">See how it works</a>
+      </div>
+    </div>
+    <div class="sk-note card" id="sampleNote">
+      <span class="badge b-teal">Sample data</span>
+      <div class="sk-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <p>Complaint: fever for 3 days, body ache</p>
+      <p>Advice: rest, plenty of fluids</p>
+      <p>Rx: Paracetamol 500 mg · 1 tab · twice daily · 3 days</p>
+      <p><strong>The AI drafts. The doctor decides.</strong></p>
+    </div>
+  </div>
+</section>
