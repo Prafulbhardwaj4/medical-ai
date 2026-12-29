@@ -20,7 +20,9 @@ from app.utils.roles import require_roles, effective_role
 from app.utils.audit import log_action
 from app.utils.plan_gate import hospital_has_feature
 from app.services.ai_scribe import structure_transcript
-from app.utils import guardrails, test_match
+from app.utils import test_match
+from app.services import note_pipeline
+from app.services.corrections import snapshot, log_changes
 from app.services.pdf_service import generate_prescription_pdf
 from app.services.sarvam_stream import stream_transcribe
 from app.models.doctor import Doctor as DoctorModel
@@ -951,12 +953,8 @@ async def structure(
     db.commit()
     db.refresh(consultation, with_for_update=True)
     _require_open_draft(consultation)
-    structured = clean_structured(structured)
-    structured["medicines"] = reconcile(structured["medicines"], ctx, consultation.raw_transcript)
-    # Guardrails: remove what was not said, then one entry per spoken test.
     _said = consultation.raw_transcript
-    structured["tests"] = list(structured.get("tests") or []) + list(structured.pop("imaging", None) or [])
-    attention = guardrails.apply(structured, _said, ctx["aliases"])
+    structured, attention = note_pipeline.process(structured, ctx, _said)
     matched_tests, _notes = test_match.finalize(db, current_doctor.hospital_id, structured["tests"], _said)
     structured["tests"] = [t["test_name"] for t in matched_tests]
     attention += _notes
@@ -975,6 +973,7 @@ async def structure(
         setattr(consultation, _field, structured[_field])
     consultation.has_pending_tests = len(structured.get("tests", [])) > 0
     consultation.vitals = json.dumps(structured.get("vitals", {}))
+    consultation.ai_note = snapshot(consultation)
 
     db.commit()
     db.refresh(consultation)
@@ -1108,6 +1107,9 @@ def confirm_prescription(
         )
 
     apply_to_patient(db, consultation, current_doctor)  # the doctor approved: history and allergies go on record
+    log_changes(db, consultation, current_doctor.hospital_id,
+                scribe_mode(db, db.query(Hospital).filter(Hospital.id == current_doctor.hospital_id).first()),
+                patient.name if patient else "", patient.phone if patient else "")
 
     if payload.recommended_test_ids:
         test_items = db.query(TestCatalogItem).filter(

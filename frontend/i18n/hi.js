@@ -1,179 +1,139 @@
+// Keys are the English text exactly as it appears on the page
 module.exports = {
-  ui: { skip: 'सीधे मुख्य भाग पर जाएँ', menu: 'मेन्यू', theme: 'थीम', login: 'Login', demo: 'Demo बुक करें',
-    home: 'होम', features: 'सुविधाएँ', clinic: 'Clinic', nursing: 'Nursing Home', hospital: 'Hospital',
-    scribe: 'AI Scribe', pricing: 'कीमत', pharmacy: 'Pharmacy और Lab', about: 'हमारे बारे में और संपर्क',
-    privacy: 'Privacy', terms: 'Terms', product: 'प्रोडक्ट', company: 'कंपनी', language: 'भाषा',
-    legal: { privacyUrl: '/hi/privacy', note: 'ध्यान दें: यह कानूनी दस्तावेज़ अंग्रेज़ी में है। कोई सवाल हो तो support@scribekare.com पर लिखें।',
-      privacy: ['Privacy Policy | ScribeKare', 'ScribeKare hospital, staff और मरीज़ों की जानकारी कैसे सँभालता है।'],
-      terms: ['Terms of Service | ScribeKare', 'ScribeKare इस्तेमाल करने की शर्तें।'] },
-    faq: 'सवाल और जवाब', cta: 'अपने काम के तरीके पर इसे देखें', seePricing: 'कीमत देखें',
-    year1: 'पहला साल', year2: 'दूसरा साल', soon: 'जल्द आ रहा है',
-    form: { title: 'Demo बुक करें', hospital: 'Hospital का नाम', name: 'आपका नाम', phone: 'फ़ोन नंबर', email: 'ईमेल',
-      state: 'राज्य', city: 'शहर', lang: 'सबसे ज़्यादा बोली जाने वाली भाषा', plan: 'किस plan में रुचि है', unsure: 'अभी तय नहीं',
-      more: 'कुछ और? (ज़रूरी नहीं)', send: 'भेजें, हम संपर्क करेंगे', fine: 'ये जानकारी सिर्फ़ ScribeKare के बारे में आपसे संपर्क करने के लिए है।',
-      ok: 'धन्यवाद। हमारी टीम जल्द संपर्क करेगी। आपकी जानकारी मिल गई है।', nojs: 'फ़ॉर्म के लिए JavaScript चाहिए। आप हमें ईमेल कर सकते हैं:',
-      msg: { required: 'सभी ज़रूरी जानकारी भरें।', phone: 'फ़ोन नंबर ठीक 10 अंकों का होना चाहिए।', email: 'सही ईमेल पता लिखें।',
-        busy: 'इस डिवाइस से बहुत सारी requests आई हैं। कुछ देर बाद कोशिश करें।', fail: 'कुछ गड़बड़ हुई। दोबारा कोशिश करें।', sending: 'भेजा जा रहा है…' } } },
-  include: {
-    'Receptionist, doctor and compounder logins': 'Receptionist, doctor और compounder के login',
-    'Patient registration and token queue': 'मरीज़ का registration और token queue',
-    'Online appointments': 'Online appointment',
-    'Vitals recording (by the compounder or the doctor)': 'Vitals दर्ज करना (compounder या doctor)',
-    'Consultation and prescriptions with QR verification': 'Consultation और QR से जाँचे जा सकने वाले prescription',
-    'GST billing (cash, UPI, card), refunds and day-end closing': 'GST billing (cash, UPI, card), refund और दिन का हिसाब',
-    'WhatsApp reminders and tokens': 'WhatsApp reminder और token',
-    'Patient portal': 'मरीज़ों के लिए portal',
-    'Audit trail and staff attendance': 'किसने क्या किया उसका record और staff की हाज़िरी',
-    'Everything in Clinic Plus': 'Clinic Plus की सारी सुविधाएँ',
-    'IPD: admissions, beds and wards': 'IPD: भर्ती, bed और ward',
-    'Discharge and discharge summary': 'Discharge और discharge summary',
-    'Nursing notes and medicine orders for admitted patients': 'भर्ती मरीज़ों के nursing notes और दवा के order',
-    'Live bill and automatic invoice at discharge': 'चलता हुआ bill और discharge पर अपने आप invoice',
-    'Emergency intake': 'Emergency में भर्ती',
-    'Referral of patients to other hospitals': 'मरीज़ को दूसरे hospital में refer करना',
-    'Consent forms': 'सहमति (consent) फ़ॉर्म',
-    'Medico-legal case (MLC) records': 'MLC के record',
-    'Staff chat': 'Staff के लिए chat',
-    'Analytics dashboard': 'आँकड़ों का dashboard',
-    'Unlimited staff logins': 'जितने चाहें staff login',
-    'Pre-filled templates for prescriptions, diagnoses and discharge summaries': 'Prescription, diagnosis और discharge summary के तैयार template',
-    'IPD order sets': 'IPD order set',
-    'Everything in Nursing Home Basic': 'Nursing Home Basic की सारी सुविधाएँ',
-    'Built for multi-doctor hospitals: 6 doctors included': 'कई doctor वाले hospital के लिए: 6 doctor शामिल',
-    'Setup support from our team': 'शुरुआत में हमारी टीम की मदद',
-    'Maternity management': 'Maternity का प्रबंधन',
-    'OT and surgery documentation': 'OT और surgery के record',
-    'Blood bank': 'Blood bank',
-    'Everything in Basic': 'Basic की सारी सुविधाएँ',
-    'Lab portal: test catalog, sample tracking, results with High/Low and critical flags, QR-verified reports': 'Lab portal: test की सूची, sample tracking, High/Low और critical निशान, QR वाली report',
-    'Pharmacy portal: stock by batch and expiry, per-pack billing, Schedule H1 and X registers, returns': 'Pharmacy portal: batch और expiry के हिसाब से stock, pack की billing, Schedule H1 और X register, वापसी',
-    'Needs separate lab and pharmacy staff': 'Lab और pharmacy के लिए अलग staff चाहिए',
-    'Everything in Plus': 'Plus की सारी सुविधाएँ',
-    'AI scribe in dictation mode: the doctor dictates diagnosis, medicines and tests (limit 2 minutes per consultation)': 'AI scribe Dictation: doctor बीमारी, दवा और test बोलते हैं (हर consultation में 2 मिनट तक)',
-    'The doctor reviews and confirms every line': 'Doctor हर line जाँचकर पक्की करते हैं',
-    'AI scribe with full consultation recording: the doctor and patient just talk, and the prescription is drafted from the conversation': 'AI scribe पूरी recording के साथ: doctor और मरीज़ बात करें, उसी से prescription का draft बनता है',
-    'The doctor reviews and confirms': 'Doctor जाँचकर पक्का करते हैं',
-    'Scribe credits visible on the dashboard': 'Scribe credit dashboard पर दिखते हैं',
-    'Extra credits can be added': 'और credit जोड़े जा सकते हैं',
-    'AI scribe in dictation mode (2 minutes per consultation), shared by all doctors': 'AI scribe Dictation (हर consultation में 2 मिनट), सभी doctor के लिए साझा',
-    'Monthly credit pool shown on the dashboard': 'महीने के साझा credit dashboard पर दिखते हैं',
-    'Extra credits available': 'अतिरिक्त credit मिल सकते हैं',
-    'Everything in Hospitals Basic': 'Hospitals Basic की सारी सुविधाएँ',
-    'AI scribe with full consultation recording, shared by all doctors': 'AI scribe पूरी consultation recording के साथ, सभी doctor के लिए साझा'
-  },
   pages: {
-    '': {
-      title: 'ScribeKare: Clinic और Hospital Software, AI Scribe', desc: 'Clinic, Nursing Home और Hospital के लिए AI scribe वाला software। {{from}} सालाना से, GST अलग।',
-      h1: 'पूरा clinic या hospital एक ही system पर', form: true,
-      lead: 'ScribeKare भारत के clinic, Nursing Home और hospital के लिए AI scribe वाला software है। इसके plan {{from}} सालाना से शुरू होते हैं, GST अलग।',
-      body: `<p>ScribeKare का उच्चारण: स्क्राइबकरे</p><h2>यह किसके लिए है?</h2><div class="cards">
-<article class="card"><h3><a href="/hi/clinic-software">Clinic</a></h3><p>एक doctor की practice के लिए token, prescription और billing।</p></article>
-<article class="card"><h3><a href="/hi/nursing-home-software">Nursing Home</a></h3><p>OPD के साथ भर्ती, bed, nursing notes और discharge, 15 bed तक।</p></article>
-<article class="card"><h3><a href="/hi/hospital-management-software">Hospital</a></h3><p>कई doctor, जितने चाहें bed और शुरुआत में मदद।</p></article></div>
-<h2>इसमें क्या-क्या है?</h2><ul>
-<li><a href="/hi/features">OPD queue और appointment</a></li><li><a href="/hi/nursing-home-software">IPD में भर्ती और discharge</a></li>
-<li><a href="/hi/features">GST billing और दिन का हिसाब</a></li><li><a href="/hi/pharmacy-and-lab-software">Pharmacy और lab</a></li>
-<li><a href="/hi/features">मरीज़ portal और WhatsApp reminder</a></li><li><a href="/hi/ai-medical-scribe-india">हिंदी और अंग्रेज़ी में AI scribe</a></li></ul>
-<h2>AI scribe कैसे काम करता है?</h2><ol><li>Plan के हिसाब से doctor बोलकर लिखवाते हैं या मरीज़ से बात करते हैं।</li><li>ScribeKare prescription का draft बनाता है।</li><li>Doctor उसे जाँचकर पक्का करते हैं।</li></ol>`,
-      faq: [['ScribeKare की कीमत क्या है?', 'पहले साल के plan {{from}} से शुरू होते हैं। सभी कीमतें सालाना हैं, GST नियम के अनुसार अलग लगता है।'],
-        ['क्या free trial है?', 'हाँ। Free trial 7 दिन या पहले 200 मरीज़ तक है।'],
-        ['AI scribe कौन सी भाषा समझता है?', 'हिंदी और अंग्रेज़ी।'],
-        ['आखिरी फ़ैसला किसका होता है?', 'Doctor का। AI scribe का draft doctor जाँचकर पक्का करते हैं।']]
-    },
-    pricing: {
-      title: 'ScribeKare कीमत: Clinic और Hospital Plan', desc: 'Clinic, Nursing Home और Hospital plan की सालाना कीमत। {{from}} से शुरू, GST अलग।',
-      h1: 'ScribeKare की कीमत', offers: 'all',
-      lead: 'ScribeKare की कीमत clinic, Nursing Home और hospital के लिए सालाना होती है। Plan पहले साल {{from}} से शुरू होते हैं, GST अलग।',
-      body: `<p>आखिरी अपडेट: 28 दिसंबर 2026। हर plan में पहले और दूसरे साल की कीमत लिखी है। GST नियम के अनुसार अलग लगता है।</p>
-<h2>आपके लिए कौन सा plan प्रकार सही है?</h2><p>अपनी practice के आकार से चुनें। Clinic plan में 1 doctor शामिल है और दूसरा जोड़ा जा सकता है। Nursing Home plan में 3 doctor शामिल हैं, चौथा जोड़ा जा सकता है, और 15 bed तक चलता है। Hospital plan में 6 doctor शामिल हैं, सातवाँ जोड़ा जा सकता है, और bed की कोई सीमा नहीं है।</p>
-<h2>कौन सा level चुनें?</h2><p>Basic रोज़ के काम के लिए है, इसमें AI scribe नहीं है। Clinic में Plus भी है, जिसमें lab और pharmacy जुड़ते हैं। Dictation में doctor बीमारी, दवा और test बोलते हैं। Consultation में doctor और मरीज़ की बातचीत से prescription का draft बनता है।</p>
-{{plans:all}}
-<h2>Enterprise क्या है?</h2><p>Hospital group और बड़े संस्थानों के लिए plan उनकी ज़रूरत के हिसाब से बनता है, कीमत पूछने पर बताई जाती है। <a href="/hi/about-contact#contact">अपनी ज़रूरत बताएँ</a>।</p>`,
-      faq: [['क्या ये कीमतें महीने की हैं?', 'नहीं। सभी कीमतें सालाना हैं।'], ['क्या GST शामिल है?', 'नहीं। GST नियम के अनुसार अलग लगता है।'],
-        ['क्या free trial है?', 'हाँ। Free trial 7 दिन या पहले 200 मरीज़ तक है।'],
-        ['क्या AI scribe के और credit मिल सकते हैं?', 'हाँ। Credit dashboard पर दिखते हैं और और credit जोड़े जा सकते हैं।']]
-    },
-    'clinic-software': {
-      title: 'भारत के लिए Clinic Software | ScribeKare', desc: 'Clinic के लिए token, prescription, GST billing और AI scribe। {{from:clinic}} सालाना से, GST अलग।',
-      h1: 'व्यस्त OPD के लिए clinic software', offers: 'clinic',
-      lead: 'ScribeKare एक doctor वाले clinic के लिए software है, जिसमें दूसरा doctor भी जोड़ा जा सकता है। इसके plan {{from:clinic}} सालाना से शुरू होते हैं, GST अलग।',
-      body: `<h2>यह किसके लिए है?</h2><p>यह ऐसे OPD clinic के लिए है जहाँ एक doctor, receptionist और compounder के साथ काम करते हैं। सबका अपना login होता है, इसलिए doctor मरीज़ देखते रहें और front desk registration करता रहे। दूसरा doctor जुड़े तो उन्हें भी जोड़ सकते हैं।</p>
-<h2>एक visit कैसे आगे बढ़ती है?</h2><ol><li>Reception मरीज़ का registration करके token देता है, या मरीज़ online appointment लेता है।</li><li>Compounder या doctor vitals दर्ज करते हैं।</li><li>Doctor देखकर prescription लिखते हैं, जिस पर QR से जाँच हो सकती है।</li><li>Clinic GST bill बनाता है और cash, UPI या card लेता है।</li><li>दिन के आखिर में दिनभर की वसूली का हिसाब बंद करते हैं।</li></ol>
-<h2>क्या-क्या शामिल है?</h2><ul><li>मरीज़ का registration, token queue और online appointment</li><li>Consultation, vitals और prescription</li><li>Billing, refund और दिन का हिसाब</li><li>WhatsApp reminder और token</li><li>मरीज़ portal, काम का record और staff की हाज़िरी</li></ul>
-<h2>क्या आपको lab और pharmacy चाहिए?</h2><p>अगर clinic की अपनी lab या दवा का counter है तो Plus लें। इनके लिए अलग staff चाहिए। <a href="/hi/pharmacy-and-lab-software">Pharmacy और lab software</a> देखें। अगर type करने में doctor का समय जाता है, तो Dictation या Consultation देखें और <a href="/hi/ai-medical-scribe-india">AI scribe</a> के बारे में पढ़ें।</p>
-<h2>Clinic के plan और कीमत</h2>{{plans:clinic}}`,
-      faq: [['क्या दो doctor clinic plan इस्तेमाल कर सकते हैं?', 'हाँ। एक doctor शामिल है और दूसरा जोड़ा जा सकता है।'], ['क्या Basic में AI scribe है?', 'नहीं। AI scribe Dictation और Consultation plan में आता है।'], ['क्या मरीज़ online appointment ले सकते हैं?', 'हाँ। Online appointment clinic plan का हिस्सा है।'], ['क्या free trial है?', 'हाँ, 7 दिन या पहले 200 मरीज़ तक।']]
-    },
-    'nursing-home-software': {
-      title: 'IPD वाला Nursing Home Software | ScribeKare', desc: '15 bed तक के Nursing Home के लिए OPD, भर्ती, discharge और billing। {{from:nursing_home}} सालाना से, GST अलग।',
-      h1: 'OPD और IPD के लिए Nursing Home software', offers: 'nursing_home',
-      lead: 'ScribeKare ऐसा Nursing Home software है जो 15 bed तक OPD और IPD को साथ रखता है, जिसमें 3 doctor शामिल हैं और चौथा जोड़ा जा सकता है। इसके plan {{from:nursing_home}} सालाना से शुरू होते हैं, GST अलग।',
-      body: `<h2>यह किसके लिए है?</h2><p>यह उस Nursing Home के लिए है जहाँ रोज़ OPD चलती है और मरीज़ भर्ती भी होते हैं। Front desk से ward और discharge तक मरीज़ का वही record चलता है, और staff login की कोई सीमा नहीं है।</p>
-<h2>भर्ती का काम कैसे चलता है?</h2><ol><li>OPD से या emergency में मरीज़ को भर्ती करें।</li><li>Ward और bed दें।</li><li>इलाज के दौरान nursing notes और दवा के order दर्ज करें।</li><li>खर्च जुड़ने के साथ चलता हुआ bill देखें।</li><li>Discharge summary बनाएँ, discharge पर invoice बन जाता है।</li></ol>
-<h2>क्या-क्या शामिल है?</h2><ul><li>Clinic Plus की सारी सुविधाएँ, lab और pharmacy सहित</li><li>भर्ती, bed, ward और discharge</li><li>सहमति फ़ॉर्म और MLC record</li><li>दूसरे hospital में refer करना</li><li>Staff chat और आँकड़ों का dashboard</li></ul>
-<h2>AI scribe कहाँ काम आता है?</h2><p>Dictation और Consultation plan में <a href="/hi/ai-medical-scribe-india">AI scribe</a> जुड़ता है। सभी doctor महीने के साझा credit इस्तेमाल करते हैं, जो dashboard पर दिखते हैं, और अतिरिक्त credit मिल सकते हैं। Draft इस्तेमाल करने से पहले doctor उसे जाँचते हैं।</p>
-<h2>Nursing Home के plan और कीमत</h2>{{plans:nursing_home}}`,
-      faq: [['कितने bed तक चलता है?', '15 bed तक।'], ['क्या OPD के लिए अलग software चाहिए?', 'नहीं। OPD और IPD एक ही system में चलते हैं।'], ['कितने doctor इस्तेमाल कर सकते हैं?', 'तीन doctor शामिल हैं और चौथा जोड़ा जा सकता है।'], ['15 से ज़्यादा bed हों तो?', 'Hospital plan देखें, उनमें bed की कोई सीमा नहीं है।']]
-    },
-    'hospital-management-software': {
-      title: 'Hospital Management Software | ScribeKare', desc: 'कई doctor के लिए OPD, IPD, pharmacy, lab और billing, बिना bed सीमा के। {{from:hospital}} सालाना से, GST अलग।',
-      h1: 'कई doctor वाली टीम के लिए hospital software', offers: 'hospital',
-      lead: 'ScribeKare कई doctor वाले hospital के लिए management software है, जिसमें 6 doctor शामिल हैं, सातवाँ जोड़ा जा सकता है और bed की सीमा नहीं है। इसके plan {{from:hospital}} सालाना से शुरू होते हैं, GST अलग।',
-      body: `<h2>यह किसके लिए है?</h2><p>यह उन hospital के लिए है जहाँ reception, doctor, nurse, lab, pharmacy और billing desk एक ही मरीज़ों पर काम करते हैं। एक counter से दूसरे तक पर्ची भेजने के बजाय हर टीम अपना काम एक ही system में दर्ज करती है। शुरुआत में हमारी टीम की मदद शामिल है।</p>
-<h2>एक department से दूसरे तक काम कैसे पहुँचता है?</h2><ol><li>Reception registration करके queue सँभालता है।</li><li>Doctor देखकर दवा या test लिखते हैं।</li><li>Lab sample पर नज़र रखती है और result दर्ज करती है।</li><li>Pharmacy stock से दवा का bill बनाती है।</li><li>भर्ती मरीज़ के लिए nurse notes जोड़ती हैं और discharge तक bill बनता रहता है।</li></ol>
-<h2>क्या-क्या शामिल है?</h2><ul><li>OPD, IPD, ward, bed और discharge summary</li><li>Pharmacy और lab portal</li><li>Cash, UPI और card के साथ GST billing</li><li>Emergency भर्ती, referral, सहमति और MLC record</li><li>मरीज़ portal, staff chat, हाज़िरी, काम का record और आँकड़े</li></ul>
-<h2>Demo में क्या पूछें?</h2><p>अपना कोई असली काम लेकर आएँ, जैसे emergency में भर्ती या lab result बाकी रहते discharge, और उसे कदम-दर-कदम देखें। हमें बताएँ कि कितने doctor, bed और counter हैं। कई शाखाओं वाले group Enterprise के बारे में पूछ सकते हैं, जिसकी कीमत पूछने पर बताई जाती है।</p>
-<h2>Hospital के plan और कीमत</h2>{{plans:hospital}}`,
-      faq: [['क्या bed की कोई सीमा है?', 'नहीं। Hospital plan में bed की सीमा नहीं है।'], ['कितने doctor शामिल हैं?', 'छह, और सातवाँ जोड़ा जा सकता है।'], ['क्या शुरू करने में मदद मिलती है?', 'हाँ। हमारी टीम की मदद शामिल है।'], ['Hospital group के लिए क्या है?', 'Enterprise की कीमत पूछने पर बताई जाती है।']]
-    },
-    'ai-medical-scribe-india': {
-      title: 'भारत के doctors के लिए AI Medical Scribe', desc: 'हिंदी और अंग्रेज़ी में AI scribe: Dictation या Consultation। {{from}} सालाना से, GST अलग।',
-      h1: 'भारतीय doctors के लिए AI medical scribe', offers: 'clinic',
-      lead: 'ScribeKare एक AI medical scribe है जो clinic, Nursing Home और hospital में हिंदी या अंग्रेज़ी बातचीत से prescription का draft बनाता है। Software के plan {{from}} सालाना से शुरू होते हैं, GST अलग, और AI scribe Dictation व Consultation plan में आता है।',
-      body: `<h2>Dictation और Consultation में क्या फ़र्क है?</h2><p><strong>Dictation:</strong> doctor visit के दौरान या बाद में बीमारी, दवा और test बोलते हैं, हर consultation में 2 मिनट तक। यह उन doctors के लिए है जो पहले फ़ैसला करके साफ़-साफ़ बोलना पसंद करते हैं।</p><p><strong>Consultation:</strong> doctor और मरीज़ बस बात करते हैं, बातचीत record होती है और उसी से prescription का draft बनता है। इससे doctor का ध्यान मरीज़ पर रहता है।</p>
-<h2>किस भाषा में बोल सकते हैं?</h2><p>हिंदी और अंग्रेज़ी। जैसे आप अपने कमरे में आम तौर पर बात करते हैं, वैसे ही बोलें।</p>
-<h2>आखिरी फ़ैसला किसका होता है?</h2><p>Doctor का। हर draft इस्तेमाल से पहले doctor जाँचकर पक्का करते हैं। जो बोला नहीं गया, वह जोड़ा नहीं जाता। फिर भी आवाज़ गलत सुनी जा सकती है, इसलिए दवा का नाम, dose और अवधि ध्यान से देखें और गलती सुधारें।</p>
-<h2>Scribe credit क्या हैं?</h2><p>Credit यानी AI scribe इस्तेमाल करने का आपका कोटा। ये dashboard पर दिखते हैं, इसलिए पता रहता है कि कितने बचे हैं। Nursing Home और hospital plan में सभी doctor महीने के साझा credit इस्तेमाल करते हैं। ज़रूरत हो तो और credit जोड़े जा सकते हैं। Demo में पूछें कि आपके मरीज़ों की संख्या के हिसाब से कोटा कैसा रहेगा।</p>
-<h2>अच्छे नतीजे के लिए क्या करें?</h2><ul><li>जहाँ हो सके, शांत जगह में बोलें।</li><li>दवा का नाम और dose साफ़ बोलें।</li><li>हर दवा का समय और अवधि बताएँ।</li><li>मरीज़ को बताएँ कि बातचीत record हो रही है और सहमति लें।</li><li>पक्का करने से पहले draft पढ़ें।</li></ul>
-<p><a href="/hi/pricing">कीमत वाले page</a> पर level की तुलना करें, या देखें कि scribe <a href="/hi/clinic-software">clinic</a>, <a href="/hi/nursing-home-software">Nursing Home</a> या <a href="/hi/hospital-management-software">hospital</a> में कैसे काम आता है।</p>`,
-      faq: [['क्या AI scribe doctor की जगह लेता है?', 'नहीं। वह draft बनाता है, doctor जाँचकर पक्का करते हैं।'], ['क्या मैं हिंदी में बोल सकता हूँ?', 'हाँ। हिंदी और अंग्रेज़ी दोनों चलती हैं।'], ['क्या Dictation में समय की सीमा है?', 'हाँ, हर consultation में 2 मिनट।'], ['क्या AI scribe हर plan में है?', 'नहीं। यह Dictation और Consultation plan में आता है।']]
-    },
-    'pharmacy-and-lab-software': {
-      title: 'Pharmacy और Lab Software | ScribeKare', desc: 'Batch-expiry stock, Schedule H1 और X register, lab sample और QR report। {{from:clinic}} सालाना से।',
-      h1: 'Doctor से जुड़ा pharmacy और lab software', offers: 'all',
-      lead: 'ScribeKare clinic, Nursing Home और hospital को मरीज़ के इलाज से जुड़ा pharmacy counter और lab portal देता है। यह Clinic Plus और उससे ऊपर के clinic plan तथा Nursing Home और hospital plan में आता है; software की कीमत {{from}} सालाना से शुरू है, GST अलग।',
-      body: `<h2>Pharmacy counter पर क्या होता है?</h2><p>Stock batch और expiry date के हिसाब से रहता है, इसलिए staff देख सकता है कि कौन सा batch बिक रहा है और किसकी expiry पास है। Bill pack के हिसाब से बनता है और वापसी दर्ज होती है। Pharmacy staff का अपना portal होता है।</p>
-<h2>Schedule H1 और X दवाओं का हिसाब कैसे रहता है?</h2><p>Software में Schedule H1 और X register रहते हैं। पर्ची जाँचना, सही जानकारी भरना और अपनी pharmacy पर लागू नियम मानना pharmacist की ज़िम्मेदारी रहती है।</p>
-<h2>Lab test कैसे आगे बढ़ता है?</h2><ol><li>आपकी test सूची से test चुना जाता है।</li><li>Lab staff sample पर नज़र रखता है।</li><li>Result भरे जाते हैं और High, Low व critical value पर निशान लगता है।</li><li>QR से जाँची जा सकने वाली report जारी होती है।</li></ol>
-<p>निशान सिर्फ़ ध्यान दिलाता है, मतलब नहीं बताता। वह काम योग्य professional का है।</p>
-<h2>इन्हें एक ही system में क्यों रखें?</h2><p>Front desk, doctor, lab और pharmacy जब एक ही मरीज़ record पर काम करते हैं, तो जानकारी बार-बार type नहीं करनी पड़ती। यह देखना भी आसान होता है कि क्या लिखा गया और किसका bill बना।</p>
-<h2>शुरू करने के लिए क्या चाहिए?</h2><p>Test की सूची, reference range और batch-expiry के साथ मौजूदा stock तैयार रखें। Lab और pharmacy के लिए अलग staff की योजना बनाएँ। <a href="/hi/pricing">सभी plan</a> देखें या <a href="/hi/about-contact#contact">demo बुक करें</a>।</p>`,
-      faq: [['क्या Clinic Basic में pharmacy और lab है?', 'नहीं। Clinic Plus या ऊपर का clinic plan लें।'], ['क्या lab report जाँची जा सकती है?', 'हाँ। Report पर QR होता है।'], ['क्या pharmacy में वापसी दर्ज होती है?', 'हाँ।'], ['क्या expiry पर नज़र रहती है?', 'हाँ, stock batch और expiry के हिसाब से रहता है।']]
-    },
-    features: {
-      title: 'ScribeKare की सुविधाएँ: OPD, IPD, Billing', desc: 'OPD, IPD, billing, मरीज़ portal, WhatsApp reminder और appointment। {{from}} सालाना से, GST अलग।',
-      h1: 'मरीज़ की पूरी visit के लिए सुविधाएँ',
-      lead: 'ScribeKare भारत के clinic, Nursing Home और hospital के लिए OPD, IPD, billing, appointment और follow-up का एक system है। इसके plan {{from}} सालाना से शुरू होते हैं, GST अलग, और सुविधाएँ plan पर निर्भर हैं।',
-      body: `<h2>OPD कैसे चलती है?</h2><p>Reception registration करके token देता है। Vitals दर्ज होते हैं, doctor को queue दिखती है और QR वाला prescription बनता है। यह हर <a href="/hi/clinic-software">clinic plan</a> की बुनियाद है।</p>
-<h2>IPD में क्या आता है?</h2><p>भर्ती, bed, ward, nursing notes, दवा के order, discharge और discharge summary। इलाज के साथ bill जुड़ता रहता है और discharge पर invoice बनता है। IPD <a href="/hi/nursing-home-software">Nursing Home</a> और <a href="/hi/hospital-management-software">hospital</a> plan में आता है।</p>
-<h2>Billing कैसे होती है?</h2><p>GST bill बनाएँ, cash, UPI या card लें, refund दर्ज करें और दिन बंद करें। इससे desk की दिनभर की वसूली साफ़ दिखती है।</p>
-<h2>Appointment और reminder से क्या मदद मिलती है?</h2><p>मरीज़ online appointment ले सकते हैं। WhatsApp reminder और token से उन्हें आने का समय पता रहता है, जिससे waiting area सँभालना आसान हो सकता है।</p>
-<h2>मरीज़ portal क्या है?</h2><p>इसमें मरीज़ का अपना login होता है, staff की screen से अलग। Demo में पूछें कि आपके मरीज़ों को क्या-क्या दिखेगा।</p>
-<h2>टीम चलाने में क्या काम आता है?</h2><p>Staff की हाज़िरी और काम का record हर plan में है। Nursing Home और hospital plan में staff chat और आँकड़ों का dashboard भी है।</p>
-<h2>और क्या जुड़ा है?</h2><ul><li><a href="/hi/pharmacy-and-lab-software">Pharmacy और lab portal</a></li><li><a href="/hi/ai-medical-scribe-india">हिंदी और अंग्रेज़ी में AI scribe</a></li><li><a href="/hi/pricing">Plan के हिसाब से कीमत</a></li></ul>`,
-      faq: [['क्या हर plan में सब सुविधाएँ हैं?', 'नहीं। सुविधाएँ plan के प्रकार और level पर निर्भर हैं।'], ['क्या clinic plan में IPD है?', 'नहीं। IPD Nursing Home और hospital plan में आता है।'], ['क्या WhatsApp reminder हैं?', 'हाँ।'], ['क्या मरीज़ online appointment ले सकते हैं?', 'हाँ।']]
-    },
-    'about-contact': {
-      title: 'ScribeKare के बारे में और संपर्क', desc: 'ScribeKare Technologies Private Limited, support ईमेल और demo फ़ॉर्म। Plan {{from}} सालाना से।',
-      h1: 'हमारे बारे में और संपर्क', form: true,
-      lead: 'ScribeKare को ScribeKare Technologies Private Limited भारत के clinic, Nursing Home और hospital के लिए बनाती है। इसके plan {{from}} सालाना से शुरू होते हैं, GST अलग।',
-      body: `<h2>हम क्या बना रहे हैं?</h2><p>इलाज के एक दिन में काम कई हाथों से गुज़रता है: registration, token, vitals, doctor, bill, फिर दवा या test। हर कदम अलग register या program में हो तो वही जानकारी बार-बार लिखनी पड़ती है और मरीज़ इंतज़ार करता है। ScribeKare इन कदमों को जोड़े रखता है, ताकि अगला व्यक्ति वहीं से आगे बढ़े।</p>
-<p>लिखने में मरीज़ का समय जाता है, इसलिए हम AI scribe भी बनाते हैं। वह हिंदी या अंग्रेज़ी में बोली गई बात से draft बनाता है। Doctor उसे जाँचकर पक्का करते हैं।</p>
-<h2>हम किनके साथ काम करते हैं?</h2><p><a href="/hi/clinic-software">Clinic</a> को तेज़ queue, prescription और billing चाहिए। <a href="/hi/nursing-home-software">Nursing Home</a> को भर्ती, bed और discharge भी। <a href="/hi/hospital-management-software">Hospital</a> को यही काम ज़्यादा doctor और bed के साथ।</p>
-<h2>Demo माँगने के बाद क्या होता है?</h2><p>नीचे का फ़ॉर्म भेजें, हमारी टीम आपके दिए फ़ोन या ईमेल पर संपर्क करेगी। यह बताना मदद करता है कि कितने doctor हैं, महीने में लगभग कितने consultation होते हैं, क्या आप मरीज़ भर्ती करते हैं और staff कौन सी भाषा ज़्यादा बोलता है।</p>
-<p>पहले से plan चुनना ज़रूरी नहीं है। “अभी तय नहीं” चुनें, या पहले <a href="/hi/pricing">कीमत वाला page</a> देखें। Free trial 7 दिन या पहले 200 मरीज़ तक है।</p>
-<h2>Support से कैसे जुड़ें?</h2><p><a href="mailto:support@scribekare.com">support@scribekare.com</a> पर ईमेल करें। अपने hospital या clinic का नाम और ज़रूरत लिखें। ईमेल में मरीज़ का नाम, report या इलाज की जानकारी न भेजें।</p>`,
-      faq: [['क्या demo से पहले plan चुनना ज़रूरी है?', 'नहीं। फ़ॉर्म में “अभी तय नहीं” चुन सकते हैं।'], ['Support ईमेल क्या है?', 'support@scribekare.com']]
-    }
+    pricing: ['ScribeKare कीमत: Clinic और Hospital Plan', 'Clinic, Nursing Home और hospital plan की सालाना कीमत, GST अलग।'],
+    'whats-coming': ['ScribeKare में आगे क्या आएगा', 'आने वाली सुविधाओं की interactive झलक देखें। इनमें से कोई अभी चालू नहीं है।'],
+    features: ['ScribeKare सुविधाएँ: हर Role के लिए', 'Admin, reception, doctor, nurse, pharmacy, lab और मरीज़ के लिए screen।'],
+    '': ['ScribeKare: Hospital और Clinic Software, AI Scribe', 'भारत के clinic, Nursing Home और hospital के लिए AI scribe वाला software। GST अलग।'],
+    'patient-portal': ['मरीज़ Portal | ScribeKare', 'Hospital system के साथ मरीज़ portal: visit, prescription, report और online appointment।'],
+    'built-for-india': ['भारत के Hospitals के लिए Software | ScribeKare', 'GST, UPI, Schedule H1 और X, batch-expiry और QR verification।'],
+    faq: ['ScribeKare सवाल-जवाब: Plan, Setup, Data', 'Setup, data की सुरक्षा, plan, भाषा, कीमत और free trial के जवाब।'],
+    'ai-medical-scribe-india': ['भारत के Doctors के लिए AI Scribe | ScribeKare', 'Doctor बोलें, AI note का draft बनाए। Doctor जाँचकर पक्का करें। Dictation और Consultation plan।'],
+    security: ['मरीज़ों के Data की सुरक्षा | ScribeKare', 'Role के हिसाब से access, हर hospital का data अलग, audit trail और HTTPS।'],
+    'why-scribekare': ['ScribeKare क्यों चुनें', 'एक जुड़ा हुआ system और AI scribe, clinic और hospital के लिए।']
+  },
+  s: {
+    'Home': 'होम',
+    'Ask about this plan': 'इस plan के बारे में पूछें',
+    'Plans': 'Plan', 'Simple, flat yearly pricing': 'सीधी-सादी सालाना कीमत', 'Pick the hospital type that fits you, then choose a plan.': 'अपने हिसाब का hospital प्रकार चुनें, फिर plan।', 'Pick your hospital type': 'Hospital का प्रकार चुनें', 'Compare the plans': 'Plan की तुलना करें', 'Contact us to get started': 'शुरू करने के लिए संपर्क करें',
+    'For single-doctor clinics.': 'एक doctor वाले clinic के लिए।', '1 doctor (+1 optional)': '1 doctor (+1 जोड़ सकते हैं)', 'Receptionist and compounder': 'Receptionist और compounder', 'Outpatient (OPD) clinic': 'OPD clinic', '4 plans': '4 plan', 'Basic': 'Basic', 'Plus': 'Plus', 'Dictation': 'Dictation', 'Plans from': 'Plan शुरू', 'a year': 'सालाना', 'See plans and prices': 'Plan और कीमत देखें',
+    'For nursing homes with admissions.': 'भर्ती वाले Nursing Home के लिए।', '3 doctors (+1 optional)': '3 doctor (+1 जोड़ सकते हैं)', 'Up to 15 beds': '15 bed तक', 'Admissions (IPD) included': 'भर्ती (IPD) शामिल', '3 plans': '3 plan', 'Hospitals': 'Hospitals', 'For hospitals with 6 or more doctors.': '6 या ज़्यादा doctor वाले hospital के लिए।', '6 doctors (+1 optional)': '6 doctor (+1 जोड़ सकते हैं)', 'Unlimited beds': 'जितने चाहें bed',
+    'Pricing is set around your needs.': 'कीमत आपकी ज़रूरत के हिसाब से।', 'Hospital groups': 'Hospital group', 'Large organisations': 'बड़े संस्थान', 'Plan built around your needs': 'आपकी ज़रूरत के हिसाब से plan', 'Price on demand': 'कीमत पूछने पर', 'Tell us your needs': 'अपनी ज़रूरत बताएँ', 'All prices are per year. GST is charged as applicable.': 'सभी कीमतें सालाना हैं। GST नियम के अनुसार अलग।',
+    'Not sure which plan fits?': 'कौन सा plan सही रहेगा, पता नहीं?', 'Tell us about your hospital and we will suggest one.': 'अपने hospital के बारे में बताएँ, हम सुझाएँगे।', 'Talk to us': 'हमसे बात करें', 'Tell us your requirements': 'अपनी ज़रूरतें बताएँ', 'Pricing is set around your needs. Tell us about your organisation and we will get back to you.': 'कीमत आपकी ज़रूरत के हिसाब से तय होती है। अपने संस्थान के बारे में बताएँ, हम संपर्क करेंगे।',
+    'Organisation name': 'संस्थान का नाम', 'Number of hospitals or branches': 'Hospital या शाखाओं की संख्या', 'Approximate number of doctors': 'Doctor की अनुमानित संख्या', 'Requirements': 'ज़रूरतें', 'Close': 'बंद करें', 'Swipe sideways to compare plans': 'तुलना के लिए बगल में swipe करें', 'Every plan and price': 'हर plan और कीमत',
+    'Clinic Basic': 'Clinic Basic', 'first year': 'पहला साल', 'second year': 'दूसरा साल', '{0} second year': '{0} दूसरा साल', 'Clinic Plus': 'Clinic Plus', 'Clinic Dictation': 'Clinic Dictation', 'Clinic Consultation': 'Clinic Consultation', 'Nursing Home Basic': 'Nursing Home Basic', 'Nursing Home Dictation': 'Nursing Home Dictation', 'Nursing Home Consultation': 'Nursing Home Consultation', 'Hospitals Basic': 'Hospitals Basic', 'Hospitals Dictation': 'Hospitals Dictation', 'Hospitals Consultation': 'Hospitals Consultation',
+    'Pre-filled templates for prescriptions, diagnoses and discharge summaries (coming soon)': 'Prescription, diagnosis और discharge summary के तैयार template (जल्द)', 'IPD order sets (coming soon)': 'IPD order set (जल्द)', 'Maternity management (coming soon)': 'Maternity का प्रबंधन (जल्द)', 'OT and surgery documentation (coming soon)': 'OT और surgery के record (जल्द)', 'Blood bank (coming soon)': 'Blood bank (जल्द)',
+    'How to choose a plan': 'Plan कैसे चुनें', 'What do you need from ScribeKare?': 'आपको ScribeKare से क्या चाहिए?', '1 doctor included, a 2nd doctor can be added.': '1 doctor शामिल, दूसरा जोड़ा जा सकता है।', 'Everyday clinic workflow': 'Clinic का रोज़ का काम', 'Year 1': 'पहला साल', 'Year 2 onwards': 'दूसरे साल से', 'Choose this plan': 'यह plan चुनें', 'Adds lab and pharmacy': 'साथ में lab और pharmacy', 'Adds AI dictation': 'साथ में AI Dictation', 'Adds AI consultation recording': 'साथ में AI consultation recording',
+    '3 doctors included, a 4th can be added. Up to 15 beds.': '3 doctor शामिल, चौथा जुड़ सकता है। 15 bed तक।', 'Adds admissions (IPD)': 'साथ में भर्ती (IPD)', 'Coming soon': 'जल्द आ रहा है', '6 doctors included, a 7th can be added. Unlimited beds.': '6 doctor शामिल, सातवाँ जुड़ सकता है। Bed की सीमा नहीं।', 'Built for multi-doctor hospitals': 'कई doctor वाले hospital के लिए बना',
+    'Roadmap': 'आगे की योजना', "What's coming next": 'आगे क्या आने वाला है', 'Pick anything below to see a short preview of how it is planned to work. None of it is live yet.': 'नीचे कुछ भी चुनें और देखें कि वह कैसे काम करेगा। इनमें से कुछ भी अभी चालू नहीं है।',
+    'Hospital group view': 'Hospital group view', 'One view across all branches of a hospital group, on the same system. Enterprise is priced on demand.': 'Hospital group की सभी शाखाएँ एक जगह, इसी system पर। Enterprise की कीमत पूछने पर।', 'In progress': 'काम जारी', 'progress': 'काम जारी', 'planned': 'योजना में', 'Planned': 'योजना में',
+    'Radiology department': 'Radiology department', 'Imaging orders, reports and results inside the same patient record.': 'Imaging के order, report और result उसी मरीज़ record में।', 'Patient portal payments': 'मरीज़ portal से भुगतान', 'Patients pay from the portal, so there is no queue at the payment counter.': 'मरीज़ portal से भुगतान करें, counter पर कतार नहीं।',
+    'Voice assistant appointments': 'आवाज़ से appointment', 'Patients book and change appointments by talking, in their own language.': 'मरीज़ अपनी भाषा में बोलकर appointment लें और बदलें।', 'ABHA-ready health records': 'ABHA के लिए तैयार health record', 'Records prepared to work with national health ID standards.': 'National health ID के मानकों के साथ काम करने के लिए तैयार record।',
+    'Support for government hospitals': 'सरकारी hospitals के लिए सुविधा', 'Workflows for the way government hospitals run.': 'सरकारी hospital के कामकाज के हिसाब से workflow।', 'Mobile app': 'Mobile app', 'ScribeKare on the phones of staff and patients.': 'Staff और मरीज़ों के फ़ोन पर ScribeKare।', 'Self-service check-ins': 'खुद check-in', 'Patients check themselves in at the front desk.': 'मरीज़ front desk पर खुद check-in करें।',
+    'Several hospitals': 'कई hospitals', 'One group view': 'पूरे group का एक view', 'Enterprise on demand': 'Enterprise ज़रूरत पर', 'Branch A': 'शाखा A', 'Branch B': 'शाखा B', 'Branch C': 'शाखा C', 'One view across your hospital group': 'पूरे hospital group का एक view', 'Enterprise': 'Enterprise', 'For hospital groups and large organisations': 'Hospital group और बड़े संस्थानों के लिए', 'Setup by our team': 'Setup हमारी टीम करेगी', 'Priced around your needs': 'आपकी ज़रूरत के हिसाब से कीमत',
+    'Doctor orders a scan': 'Doctor scan लिखते हैं', 'Radiology records it': 'Radiology दर्ज करती है', 'Report is ready': 'Report तैयार', 'Patient sees it': 'मरीज़ देखता है', 'Scan attached to the order': 'Scan order के साथ जुड़ा', 'Radiology report': 'Radiology report', 'QR to verify': 'जाँच के लिए QR', 'Report appears in the patient portal': 'Report मरीज़ portal में दिखती है',
+    'Bill is ready': 'Bill तैयार है', 'Pay from the portal': 'Portal से भुगतान', 'Receipt, no queue': 'रसीद, बिना कतार', 'Bill ready': 'Bill तैयार', 'Dr. Sharma · General Medicine': 'Dr. Sharma · General Medicine', 'Pay with UPI': 'UPI से भुगतान', 'Choose your UPI app and confirm': 'UPI app चुनें और पक्का करें', 'Paid. Receipt saved in your records': 'भुगतान हो गया। रसीद आपके record में है',
+    'Patient speaks': 'मरीज़ बोलता है', 'Assistant offers a slot': 'Assistant समय बताता है', 'Patient confirms': 'मरीज़ पक्का करता है', 'Booked': 'Book हो गया', 'Booked: Tomorrow, 10:30 AM, Dr. Sharma': 'Book हो गया: कल, 10:30 AM, Dr. Sharma',
+    'Link a health ID': 'Health ID जोड़ें', 'Records line up': 'Record एक जगह आते हैं', 'Doctor sees history': 'Doctor पुराना इलाज देखते हैं', 'Health ID (sample)': 'Health ID (नमूना)', 'XX-XXXX-XXXX-XXXX': 'XX-XXXX-XXXX-XXXX', 'Ram Kumar': 'Ram Kumar', 'Visits and prescriptions': 'Visit और prescription', 'Lab reports': 'Lab report',
+    'Busy OPD queue': 'भीड़ वाली OPD queue', 'Pharmacy and lab': 'Pharmacy और lab', 'One record': 'एक record', 'OPD': 'OPD', 'Built around how government hospitals run': 'सरकारी hospital के कामकाज के हिसाब से',
+    'Open the app': 'App खोलें', 'See your token': 'अपना token देखें', 'Get alerted': 'सूचना पाएँ', 'Next appointment': 'अगला appointment', 'Tomorrow, 10:30 AM · Dr. Sharma': 'कल, 10:30 AM · Dr. Sharma', 'Your token': 'आपका token', '3 patients ahead of you': 'आपसे पहले 3 मरीज़', 'Almost your turn': 'आपकी बारी आने वाली है',
+    'Enter phone number': 'फ़ोन नंबर डालें', 'Confirm details': 'जानकारी पक्की करें', 'Get a token': 'Token लें', 'Check in': 'Check in', 'Token 21 · Room 2': 'Token 21 · कमरा 2', 'Replay preview': 'झलक दोबारा देखें', 'Illustrative preview of a planned feature. Not live yet. Sample data only.': 'आने वाली सुविधा की उदाहरण झलक। अभी चालू नहीं। सिर्फ़ नमूना data।', 'Plans are subject to change.': 'योजनाएँ बदल सकती हैं।',
+    'Coming soon features': 'आने वाली सुविधाएँ', 'Illustration of a scan image': 'Scan image का उदाहरण', 'मुझे कल सुबह Dr. Sharma से appointment चाहिए.': 'मुझे कल सुबह Dr. Sharma से appointment चाहिए.', 'कल सुबह 10:30 का slot खाली है. Book कर दूँ?': 'कल सुबह 10:30 का slot खाली है. Book कर दूँ?',
+    'Visits, prescriptions, bills and reports in one place': 'Visit, prescription, bill और report एक जगह',
+    'A screen built for everyone on your team': 'आपकी टीम के हर सदस्य के लिए अपनी screen', 'Each person logs in and sees only what their job needs. Access follows the role.': 'हर व्यक्ति login करके सिर्फ़ अपने काम की चीज़ें देखता है। Access role के हिसाब से मिलता है।',
+    'Hospital admin': 'Hospital admin', 'Reception': 'Reception', 'Doctor': 'Doctor', 'Nurse': 'Nurse', 'Roles': 'Role', 'Replaces:': 'इनकी जगह:', 'Nursing Home and above': 'Nursing Home और उससे ऊपर', 'AI scribe plans': 'AI scribe plan',
+    'The front desk, without the register.': 'Front desk, बिना register के।', 'Register patients and issue a token': 'मरीज़ का registration करें और token दें', 'Token queue and token display': 'Token queue और token display', 'Online appointments: arrivals, rescheduling, cancellation and refunds': 'Online appointment: आना, समय बदलना, रद्द करना और refund', 'GST invoices. Cash, UPI or card': 'GST invoice। Cash, UPI या card', 'Waivers and refunds, with a record': 'छूट और refund, record के साथ', 'Day-end cash closing': 'दिन के आखिर में cash का हिसाब', 'paper registers, token slip pads and the bill book.': 'कागज़ के register, token पर्ची और bill book।',
+    'Less typing. More time with the patient.': 'कम typing। मरीज़ के लिए ज़्यादा समय।', "Today's queue with the nurse's vitals already in": 'आज की queue, nurse के दर्ज किए vitals के साथ', 'Speak in your own language, mixed or not. The AI drafts the note in many Indian languages': 'अपनी भाषा में बोलें, मिली-जुली भी। AI कई भारतीय भाषाओं में note का draft बनाता है', 'You review and confirm. The AI never finalises anything': 'आप जाँचकर पक्का करें। AI खुद कुछ final नहीं करता', 'Prescriptions with a QR code anyone can verify': 'QR code वाले prescription, जिन्हें कोई भी जाँच सके', 'Order lab tests from the consultation': 'Consultation से ही lab test लिखें', 'Refer a patient to another doctor in the same hospital': 'मरीज़ को इसी hospital के दूसरे doctor के पास भेजें', 'handwritten prescriptions and rewriting notes after OPD.': 'हाथ से लिखे prescription और OPD के बाद note दोबारा लिखना।',
+    'Vitals first, so the doctor starts informed.': 'पहले vitals, ताकि doctor को जानकारी पहले से हो।', 'Record vitals before the consultation': 'Consultation से पहले vitals दर्ज करें', "Vitals show up in the doctor's queue": 'Vitals doctor की queue में दिखते हैं', 'Nursing notes for admitted patients': 'भर्ती मरीज़ों के nursing notes', 'Medicine orders for admitted patients': 'भर्ती मरीज़ों के दवा के order', 'Attendance recorded in the same system': 'हाज़िरी इसी system में दर्ज', 'vitals on loose paper and nursing notes in a file.': 'खुली पर्चियों पर vitals और file में nursing notes।',
+    'Stock you can trust, bills that are correct.': 'भरोसे लायक stock, सही bill।', 'Stock by batch and expiry. Expired stock is never sold': 'Batch और expiry के हिसाब से stock। Expired stock कभी नहीं बिकता', 'Per-pack billing': 'Pack के हिसाब से billing', 'Returns handled and recorded': 'वापसी दर्ज होती है', 'Ready-made medicine master list. Tick what you stock': 'दवाओं की तैयार सूची। जो रखते हैं उस पर tick करें', 'the stock register, the H1 register book and Excel price lists.': 'stock register, H1 की कॉपी और Excel की कीमत सूची।',
+    'From sample to verified report.': 'Sample से जाँची हुई report तक।', 'Test catalog with panels and parameters': 'Panel और parameter वाली test सूची', 'Sample collection tracking': 'Sample लेने पर नज़र', 'Result entry with High/Low flags and critical alerts': 'High/Low निशान और critical alert के साथ result', 'Report PDFs with QR verification': 'QR verification वाली PDF report', 'Amendments tracked, never silently changed': 'हर सुधार दर्ज होता है, चुपचाप कुछ नहीं बदलता', 'Ready-made test master list. Tick what you offer': 'Test की तैयार सूची। जो करते हैं उस पर tick करें', 'hand-written reports and results sent over WhatsApp.': 'हाथ से लिखी report और WhatsApp पर भेजे result।',
+    'Control and visibility across the hospital.': 'पूरे hospital पर नियंत्रण और नज़र।', 'Staff accounts with role-based access': 'Role के हिसाब से staff account', 'Audit trail of important actions': 'ज़रूरी कामों का audit trail', 'Staff attendance': 'Staff की हाज़िरी', 'Beds, wards, admissions and discharge': 'Bed, ward, भर्ती और discharge', 'Live bill for admitted patients': 'भर्ती मरीज़ों का चलता हुआ bill', 'Staff chat': 'Staff chat', 'guessing who did what, and attendance on paper.': 'अंदाज़ा लगाना कि किसने क्या किया, और कागज़ पर हाज़िरी।',
+    'Their own records, whenever they need them.': 'मरीज़ के अपने record, जब चाहें।', 'Book an appointment slot online': 'Online appointment बुक करें', 'phone calls asking for a copy of a report.': 'report की कॉपी माँगने वाले फ़ोन।',
+    'Paracetamol 500 mg · 1 tab · twice daily · 3 days': 'Paracetamol 500 mg · 1 गोली · दिन में दो बार · 3 दिन', 'Confirm note': 'Note पक्का करें', 'Prescription': 'Prescription',
+    'Run your whole hospital on': 'पूरा hospital चलाएँ', 'one connected system.': 'एक ही system पर।',
+    'OPD, pharmacy, pathology lab, billing, admissions and a patient portal, working together. Built for Indian hospitals and nursing homes.': 'ScribeKare (स्क्राइबकरे) में OPD, pharmacy, pathology lab, billing, भर्ती और मरीज़ portal साथ काम करते हैं। भारत के hospital और Nursing Home के लिए बना।',
+    'See plans': 'Plan देखें', 'Plans for every hospital size': 'हर आकार के hospital के लिए plan', 'Indian languages': 'भारतीय भाषाएँ', 'Unlimited staff logins': 'जितने चाहें staff login',
+    'Doctor queue': 'Doctor की queue', 'Consultation': 'Consultation', 'Demo hospital': 'Demo hospital', 'DS': 'DS', 'Navigation': 'मेन्यू', 'Patients': 'मरीज़', 'Quick actions': 'जल्दी वाले काम', 'Availability': 'उपलब्धता',
+    "Today's queue": 'आज की queue', 'General Medicine · Room 2': 'General Medicine · कमरा 2', 'Up next': 'अगला मरीज़', 'Token 14 · Demo patient A': 'Token 14 · Demo मरीज़ A', 'BP 120/80 · Pulse 82': 'BP 120/80 · Pulse 82',
+    'Fever and body ache for 3 days': '3 दिन से बुखार और बदन दर्द', 'Consult': 'देखें', 'Walk-ins': 'Walk-in', '3 waiting': '3 इंतज़ार में', 'Token': 'Token', 'Patient': 'मरीज़', 'Vitals': 'Vitals',
+    'Demo patient C': 'Demo मरीज़ C', 'Demo patient A': 'Demo मरीज़ A', 'Demo patient D': 'Demo मरीज़ D', 'Demo patient E': 'Demo मरीज़ E', 'Done': 'हो गया', 'Consulted': 'देख लिया', 'Booked online': 'Online booking', 'Pending': 'बाकी',
+    'Dashboard': 'Dashboard', 'New consultation': 'नई consultation', 'Record Consultation': 'Consultation record करें', 'Recording… click to stop': 'Recording… रोकने के लिए click करें', 'Review & Edit Prescription': 'Prescription जाँचें और सुधारें',
+    'AI Structured': 'AI से तैयार', 'Chief complaint': 'मुख्य तकलीफ़', 'Fever for 3 days, body ache': '3 दिन से बुखार, बदन दर्द', 'Medicines': 'दवाएँ', 'Doctor reviews every line': 'Doctor हर line जाँचते हैं',
+    'Appointments': 'Appointment', 'Welcome, Ram Kumar': 'स्वागत है, Ram Kumar', 'Linked Profiles': 'जुड़े हुए profile', 'Consultations': 'Consultation', 'Admitted': 'भर्ती', "You're not currently admitted at any hospital.": 'आप अभी किसी hospital में भर्ती नहीं हैं।',
+    'Health Records': 'Health record', 'Sample data': 'नमूना data', 'Search': 'खोजें', 'Search by hospital, doctor, token…': 'Hospital, doctor, token से खोजें…', 'All hospitals': 'सभी hospital', 'All profiles': 'सभी profile',
+    'Demo Hospital A': 'Demo Hospital A', 'Demo Hospital B': 'Demo Hospital B', 'Dr. Sharma · Token 14': 'Dr. Sharma · Token 14', 'Dr. Rao · Token 6': 'Dr. Rao · Token 6', 'Lab report': 'Lab report', 'Bill': 'Bill', 'Doctor confirmed': 'Doctor ने पक्का किया', 'Prescription verified': 'Prescription जाँचा गया',
+    'The problem': 'दिक्कत', 'Stop juggling. Start running one system.': 'बिखरा काम छोड़ें। एक system चलाएँ।', 'Most hospitals run on a patchwork. Every desk keeps its own copy, and nothing talks to anything else.': 'ज़्यादातर hospital जोड़-तोड़ से चलते हैं। हर desk की अपनी कॉपी, और आपस में कोई तालमेल नहीं।',
+    'Today, for many hospitals': 'आज कई hospitals में', 'Everything lives in a different place': 'हर चीज़ अलग जगह', 'Paper registers at the front desk': 'Front desk पर कागज़ के register', 'Excel sheets for stock and bills': 'Stock और bill के लिए Excel sheet', 'A separate software for each department': 'हर department का अलग software', 'WhatsApp groups to pass on reports': 'Report भेजने के लिए WhatsApp group', 'The same patient details typed again at every desk': 'हर desk पर वही जानकारी दोबारा type',
+    'With ScribeKare': 'ScribeKare के साथ', 'One patient record, every department connected': 'एक मरीज़ record, सारे department जुड़े', 'Register once. Doctor, pharmacy, lab and billing work from the same record.': 'एक बार registration। Doctor, pharmacy, lab और billing उसी record पर काम करें।',
+    'Pharmacy': 'Pharmacy', 'Lab': 'Lab', 'Billing': 'Billing', 'Explore ScribeKare': 'ScribeKare को जानें', 'Features by role': 'हर role की सुविधाएँ', 'Screens for admin, reception, doctor, nurse, pharmacy, lab and patient.': 'Admin, reception, doctor, nurse, pharmacy, lab और मरीज़ के लिए screen।', 'AI scribe': 'AI scribe',
+    'Speak in Hindi or English. The doctor reviews and confirms.': 'हिंदी या अंग्रेज़ी में बोलें। Doctor जाँचकर पक्का करें।', 'Plans from {0} a year, plus GST.': 'Plan {0} सालाना से, GST अलग।', 'Role-based access, separate hospital data and an audit trail.': 'Role के हिसाब से access, अलग data और audit trail।', 'Preview the features we are planning. They are not live yet.': 'आने वाली सुविधाओं की झलक देखें। ये अभी चालू नहीं हैं।',
+    'Tell us about your hospital. We will reach out and show you how ScribeKare fits the way you work.': 'अपने hospital के बारे में बताएँ। हम संपर्क करके दिखाएँगे कि ScribeKare आपके काम में कैसे बैठता है।', 'Send the form. It takes about a minute.': 'Form भेजें। करीब एक मिनट लगता है।', 'We contact you and walk you through the system.': 'हम संपर्क करके system दिखाते हैं।', 'We help you pick the plan that fits your hospital.': 'सही plan चुनने में मदद करते हैं।',
+    'Tell us about your hospital': 'अपने hospital के बारे में बताएँ', 'Fields marked': 'जिन पर निशान', 'are required.': 'है, वे ज़रूरी हैं।', 'Hospital name': 'Hospital का नाम', 'Your name': 'आपका नाम', 'Phone number': 'फ़ोन नंबर', 'Email': 'ईमेल', 'State': 'राज्य', 'City': 'शहर', 'Most commonly used language': 'सबसे ज़्यादा बोली जाने वाली भाषा', 'Plan you are interested in': 'किस plan में रुचि है', 'Not sure yet': 'अभी तय नहीं',
+    'Clinic: Basic': 'Clinic: Basic', 'Clinic: Plus': 'Clinic: Plus', 'Clinic: Dictation': 'Clinic: Dictation', 'Clinic: Consultation': 'Clinic: Consultation', 'Nursing Home: Basic': 'Nursing Home: Basic', 'Nursing Home: Dictation': 'Nursing Home: Dictation', 'Nursing Home: Consultation': 'Nursing Home: Consultation', 'Hospitals: Basic': 'Hospitals: Basic', 'Hospitals: Dictation': 'Hospitals: Dictation', 'Hospitals: Consultation': 'Hospitals: Consultation', 'Enterprise (on demand)': 'Enterprise (पूछने पर)',
+    'Anything else?': 'कुछ और?', '(optional)': '(ज़रूरी नहीं)', "Send. We'll reach out": 'भेजें, हम संपर्क करेंगे', 'We use these details only to contact you about ScribeKare. See our': 'यह जानकारी सिर्फ़ ScribeKare के बारे में संपर्क के लिए है। देखें हमारी', 'Thanks. Our team will reach out shortly.': 'धन्यवाद। हमारी टीम जल्द संपर्क करेगी।', 'We have received your details.': 'आपकी जानकारी मिल गई है।',
+    'Product preview': 'Product की झलक', 'Illustration of the ScribeKare screens, with sample data': 'ScribeKare screen का उदाहरण, नमूना data के साथ', 'ScribeKare at the centre, connected to OPD, Pharmacy, Lab, Billing, Patient portal and Admissions': 'बीच में ScribeKare, जो OPD, Pharmacy, Lab, Billing, मरीज़ portal और भर्ती से जुड़ा है', '10-digit mobile number': '10 अंकों का mobile नंबर', 'For example, Hindi': 'जैसे, हिंदी', 'Number of doctors, consultations a month, timeline, questions': 'Doctor की संख्या, महीने की consultation, कब शुरू करना है, सवाल',
+    'DP': 'DP', 'For your patients': 'आपके मरीज़ों के लिए', 'A patient portal that comes with your hospital system': 'आपके hospital system के साथ मरीज़ portal',
+    'Your patients get their own login. Your front desk gets fewer phone calls.': 'मरीज़ों का अपना login। आपके front desk पर कम फ़ोन।',
+    'See visits, prescriptions, bills and reports in one place': 'Visit, prescription, bill और report एक जगह देखें', 'Book an appointment slot with a doctor, online': 'Doctor का appointment online बुक करें',
+    'Reception handles arrivals, rescheduling, cancellation and refunds': 'आना, समय बदलना, रद्द करना और refund reception सँभालता है', 'Anyone can verify a prescription or report with its QR code': 'QR code से कोई भी prescription या report जाँच सकता है',
+    'WhatsApp reminders and tokens': 'WhatsApp reminder और token', 'Patient login': 'मरीज़ login', 'Welcome, Demo Patient': 'स्वागत है, Demo मरीज़',
+    'All your prescriptions, reports, and appointments — in one place.': 'आपके सारे prescription, report और appointment — एक जगह।', 'Total Hospital Visits': 'कुल Hospital Visit', 'Visits (Last 30 Days)': 'Visit (पिछले 30 दिन)',
+    'Book appointment': 'Appointment बुक करें', 'Online': 'Online', 'General Medicine · Tomorrow': 'General Medicine · कल', 'Confirm booking': 'Booking पक्की करें', 'Admissions': 'भर्ती', 'Records': 'Record', 'Visits': 'Visit',
+    'Illustration of the patient portal on a phone, with sample data': 'फ़ोन पर मरीज़ portal का उदाहरण, नमूना data के साथ',
+    'Made for how Indian hospitals actually work': 'भारतीय hospital के असली कामकाज के लिए बना',
+    'Not a foreign system with a rupee sign added. The rules you deal with every day are part of the product.': 'यह रुपये का निशान लगाया हुआ विदेशी system नहीं है। रोज़ के नियम product का हिस्सा हैं।',
+    'GST invoices and Indian payments': 'GST invoice और भारतीय भुगतान', 'GST invoices, with payments by cash, UPI or card. Waivers and refunds are recorded, and the cash drawer is closed at day end.': 'GST invoice, और cash, UPI या card से भुगतान। छूट और refund दर्ज होते हैं, और दिन के आखिर में cash का हिसाब बंद होता है।',
+    'Schedule H1 and X registers': 'Schedule H1 और X register', 'Controlled medicines are recorded in the registers as you dispense them. No separate book to keep up.': 'Controlled दवा देते ही register में दर्ज हो जाती है। अलग कॉपी रखने की ज़रूरत नहीं।',
+    'Batch and expiry safety': 'Batch और expiry की सुरक्षा', 'Stock is tracked by batch and expiry date. Expired stock is never sold.': 'Stock पर batch और expiry date से नज़र रहती है। Expired stock कभी नहीं बिकता।',
+    'Your language, even mixed': 'आपकी भाषा, मिली-जुली भी', 'The AI scribe understands doctors who switch between languages in the same sentence.': 'एक ही वाक्य में भाषा बदलने वाले doctor को भी AI scribe समझता है।',
+    'See languages we cover': 'भाषाएँ देखें', 'languages today': 'भाषाएँ आज', 'Hindi': 'हिंदी', 'More Indian languages are planned.': 'और भारतीय भाषाएँ जोड़ने की योजना है।',
+    'QR-verified prescriptions and reports': 'QR से जाँचे जा सकने वाले prescription और report', 'Prescriptions and lab reports carry a QR code that opens a public verify page.': 'Prescription और lab report पर QR code होता है, जिससे जाँच का page खुलता है।',
+    'Questions hospital owners ask': 'Hospital मालिकों के सवाल', 'How do we get started?': 'शुरुआत कैसे करें?',
+    'Your hospital admin creates staff accounts for each role. You then load your tests and medicines from ready-made master lists: tick what you offer and type your prices, or upload a small Excel file. Setup by our team is included in the Hospitals plans, and for Enterprise we plan it around your needs.': 'Hospital का admin हर role के staff account बनाता है। फिर तैयार सूची से अपने test और दवाएँ जोड़ें: जो देते हैं उस पर tick करके कीमत लिखें, या छोटी Excel file upload करें। Hospitals plan में हमारी टीम setup करती है, और Enterprise में आपकी ज़रूरत के हिसाब से।',
+    'Is our data safe?': 'क्या हमारा data सुरक्षित है?', "Access is role-based, so each person sees only what their job needs. Each hospital's data is kept separate from every other hospital. Important actions are recorded in an audit trail, and connections are encrypted with HTTPS.": 'हर व्यक्ति को उसके काम जितना ही दिखता है। हर hospital का data अलग रहता है। ज़रूरी काम audit trail में दर्ज होते हैं, और connection HTTPS से encrypted है।',
+    'Which plan should we choose?': 'कौन सा plan चुनें?', 'Clinic is for one doctor, and a second doctor can be added. Nursing Home includes 3 doctors (a 4th can be added) and adds admissions, wards and staff chat. Hospital includes 6 doctors (a 7th can be added). Enterprise is for hospital groups and large organisations, priced on demand. Every type has a Basic plan, plus Dictation and Consultation plans with the AI scribe, and clinics also have Plus, which adds lab and pharmacy. Tell us about your hospital in the contact form and we will suggest one.': 'Clinic एक doctor के लिए है, दूसरा जोड़ा जा सकता है। Nursing Home में 3 doctor शामिल हैं (चौथा जुड़ सकता है), साथ में भर्ती, ward और staff chat। Hospital में 6 doctor शामिल हैं (सातवाँ जुड़ सकता है)। Enterprise बड़े hospital group के लिए है, कीमत पूछने पर। हर प्रकार में Basic, Dictation और Consultation plan हैं, और Clinic में Plus भी, जिसमें lab और pharmacy जुड़ते हैं। Contact form में अपने hospital के बारे में बताएँ, हम plan सुझाएँगे।',
+    'Which languages does it support?': 'कौन सी भाषाएँ चलती हैं?', 'The AI scribe understands Indian languages, even when a doctor mixes them in the same sentence. Hindi and English are supported today, and more Indian languages are planned.': 'AI scribe भारतीय भाषाएँ समझता है, एक वाक्य में मिली-जुली भी। अभी हिंदी और अंग्रेज़ी चलती हैं, और भाषाएँ जोड़ने की योजना है।',
+    'How does the AI scribe work?': 'AI scribe कैसे काम करता है?', 'The doctor speaks during the consultation. The system drafts the note and a prescription. The doctor reviews, edits and confirms. The AI never finalises anything on its own. It is available on the Dictation and Consultation plans.': 'Consultation के दौरान doctor बोलते हैं। System note और prescription का draft बनाता है। Doctor जाँचते, सुधारते और पक्का करते हैं। AI खुद कुछ final नहीं करता। यह Dictation और Consultation plan में मिलता है।',
+    'How much does ScribeKare cost?': 'ScribeKare की कीमत क्या है?', 'Plans are flat yearly prices, excluding GST. Clinic plans start at {0} in the first year ({1} from year 2). Nursing Home plans start at {2} and Hospital plans at {3} in the first year. The AI scribe plans cost more because they include scribe credits. See the Plans section for every plan.': 'Plan की कीमत सालाना और तय है, GST अलग। Clinic plan पहले साल {0} से शुरू (दूसरे साल से {1})। पहले साल Nursing Home plan {2} से और Hospital plan {3} से। AI scribe वाले plan महँगे हैं क्योंकि उनमें scribe credit शामिल हैं। सारे plan कीमत वाले page पर देखें।',
+    'Do you offer a free trial?': 'क्या free trial है?', 'Yes. You can try ScribeKare free for 7 days or for your first 200 patients, whichever comes first. Book a demo and we will set it up.': 'हाँ। ScribeKare को 7 दिन या पहले 200 मरीज़ तक free आज़माएँ, जो पहले पूरा हो। Demo बुक करें, हम चालू कर देंगे।',
+    'Can we switch plans later?': 'क्या बाद में plan बदल सकते हैं?', 'Yes. Tell us and we will move your hospital to the plan you need. Features of the new plan are available once the change is made.': 'हाँ। हमें बताएँ, हम आपके hospital को ज़रूरत वाले plan पर कर देंगे। बदलाव होते ही नए plan की सुविधाएँ मिलती हैं।',
+    'Does it send WhatsApp messages automatically?': 'क्या WhatsApp message अपने आप जाते हैं?', 'Yes. ScribeKare sends appointment reminders and tokens to patients on WhatsApp.': 'हाँ। ScribeKare मरीज़ों को appointment reminder और token WhatsApp पर भेजता है।',
+    'Switch theme': 'Theme बदलें', 'बुखार 3 दिन से है, body ache भी है. Paracetamol 500 twice a day, teen din ke liye.': 'बुखार 3 दिन से है, body ache भी है. Paracetamol 500 twice a day, teen din ke liye.',
+    'Skip to content': 'सीधे मुख्य भाग पर जाएँ', 'Features': 'सुविधाएँ', 'AI Scribe': 'AI Scribe', 'Pricing': 'कीमत', "What's coming": 'आगे क्या आएगा', 'Solutions': 'किसके लिए',
+    'Clinic': 'Clinic', 'Nursing Home': 'Nursing Home', 'Hospital': 'Hospital', 'About & Contact': 'परिचय और संपर्क', 'Login': 'Login', 'Book a demo': 'Demo बुक करें',
+    'Product pages': 'प्रोडक्ट', 'Company': 'कंपनी', 'Languages': 'भाषा', 'Contact': 'संपर्क', 'Privacy Policy': 'Privacy Policy', 'Terms of Service': 'Terms of Service',
+    'Built for India': 'भारत के लिए बना', 'Why ScribeKare': 'ScribeKare क्यों', 'Patient portal': 'मरीज़ portal', 'Security': 'सुरक्षा', 'FAQ': 'सवाल-जवाब',
+    'Vande Mataram — Proudly built in Bharat, for Hospitals of Bharat': 'वंदे मातरम् — भारत के hospitals के लिए, भारत में गर्व से बना',
+    'A cloud hospital management system for Indian hospitals and nursing homes. OPD, pharmacy, lab, billing, admissions and a patient portal, in one system.': 'भारत के hospital और Nursing Home के लिए cloud पर चलने वाला management system। OPD, pharmacy, lab, billing, भर्ती और मरीज़ portal, सब एक जगह।',
+    '. All rights reserved.': '. सर्वाधिकार सुरक्षित।', 'Vikasit Bharat 2047': 'विकसित भारत 2047',
+    'ScribeKare home': 'ScribeKare होम', 'Main': 'मुख्य मेन्यू', 'Switch to dark theme': 'Dark theme चालू करें', 'Open menu': 'मेन्यू खोलें', 'Mobile': 'मोबाइल मेन्यू', 'Flag of India': 'भारत का झंडा', 'ScribeKare, back to top': 'ScribeKare, ऊपर जाएँ',
+    'AI scribe · Dictation and full-recording plans': 'AI scribe · Dictation और पूरी recording वाले plan',
+    'Your doctors talk. The note writes itself.': 'Doctor बोलें। Note अपने आप तैयार।',
+    'Doctors speak naturally in their own language, mixed or not. ScribeKare drafts the consultation note in many Indian languages. The doctor reads it, fixes what needs fixing and confirms.': 'Doctor अपनी भाषा में आराम से बोलें, मिली-जुली भी। ScribeKare कई भारतीय भाषाओं में consultation note का draft बनाता है। Doctor पढ़ें, जो सुधारना हो सुधारें और पक्का करें।',
+    'Speak': 'बोलें', 'Talk to the patient as you always do, in your own language.': 'मरीज़ से हमेशा की तरह अपनी भाषा में बात करें।',
+    'Draft': 'Draft', 'The AI turns the conversation into a structured note and a prescription draft.': 'AI बातचीत से साफ़ note और prescription का draft बनाता है।',
+    'Review': 'जाँचें', 'Every line is editable. Add, change or remove anything.': 'हर line बदली जा सकती है। कुछ भी जोड़ें, बदलें या हटाएँ।',
+    'Confirm': 'पक्का करें', "Only the doctor's confirmation finalises the note. Then the prescription goes to the pharmacy, lab and bill.": 'Doctor के पक्का करने पर ही note final होता है। फिर prescription pharmacy, lab और bill तक जाता है।',
+    'The AI drafts. The doctor decides. It does not diagnose and it does not replace the doctor.': 'AI draft बनाता है। फ़ैसला doctor का। AI बीमारी तय नहीं करता और doctor की जगह नहीं लेता।',
+    'Dr. Sharma': 'Dr. Sharma', 'General Medicine · Token 14': 'General Medicine · Token 14', 'Consulting': 'Consultation जारी', '1 · You speak': '1 · आप बोलें',
+    '2 · AI draft note': '2 · AI का draft note', 'Doctor reviews': 'Doctor जाँचते हैं', 'Complaint: fever for 3 days, body ache': 'तकलीफ़: 3 दिन से बुखार, बदन दर्द',
+    'Advice: rest, plenty of fluids': 'सलाह: आराम करें, खूब पानी पिएँ', 'Rx: Paracetamol 500 mg · 1 tab · twice daily · 3 days': 'Rx: Paracetamol 500 mg · 1 गोली · दिन में दो बार · 3 दिन',
+    '3 · Confirm note': '3 · Note पक्का करें', 'Illustration of an AI drafted consultation note, with sample data': 'AI से बने consultation note का उदाहरण, नमूना data के साथ',
+    'Security and trust': 'सुरक्षा और भरोसा', 'Patient data deserves care': 'मरीज़ का data सँभालकर रखना ज़रूरी है', 'Four things we can say plainly.': 'चार बातें, साफ़-साफ़।',
+    'Role-based access': 'Role के हिसाब से access', 'Admin, doctor, nurse, receptionist, pharmacy and lab each see only what their role needs.': 'Admin, doctor, nurse, reception, pharmacy और lab को उतना ही दिखता है जितना उनके काम के लिए चाहिए।',
+    "Each hospital's data kept separate": 'हर hospital का data अलग', "One hospital cannot see another hospital's records.": 'एक hospital दूसरे का record नहीं देख सकता।',
+    'An audit trail': 'हर काम का record', 'Important actions are recorded, so you can see who did what.': 'ज़रूरी काम दर्ज होते हैं, ताकि पता रहे किसने क्या किया।',
+    'Encrypted connections': 'Encrypted connection', 'Traffic between your devices and ScribeKare is protected with HTTPS.': 'आपके device और ScribeKare के बीच data HTTPS से सुरक्षित रहता है।',
+    'What makes ScribeKare different': 'ScribeKare में अलग क्या है', 'Not a collection of tools. One system built around how hospitals actually run.': 'अलग-अलग tools का ढेर नहीं। Hospital के असली कामकाज के हिसाब से बना एक system।',
+    'Everything connected': 'सब कुछ जुड़ा हुआ', 'OPD, pharmacy, lab, billing and the portal share one record. Nothing to re-enter.': 'OPD, pharmacy, lab, billing और portal का एक ही record। दोबारा भरने की ज़रूरत नहीं।',
+    'Plans for every size': 'हर आकार के लिए plan', 'Plans by hospital type, from a single-doctor clinic to a large hospital group. Contact us and we will recommend the right one.': 'एक doctor वाले clinic से बड़े hospital group तक के plan। संपर्क करें, हम सही plan बताएँगे।',
+    'Safety by design': 'सुरक्षा पहले से शामिल', 'Expired stock blocked, critical lab values flagged, amendments tracked.': 'Expired stock रुकता है, critical lab value पर निशान लगता है, बदलाव दर्ज होते हैं।',
+    'Built for Indian hospitals': 'भारतीय hospital के लिए बना', 'GST, Schedule H1/X, UPI and speech in Indian languages are part of the product.': 'GST, Schedule H1/X, UPI और भारतीय भाषाओं में बोलना product का हिस्सा है।',
+    'AI that assists': 'मदद करने वाला AI', 'The AI drafts the note. The doctor reviews and confirms. Nothing is finalised without them.': 'AI note का draft बनाता है। Doctor जाँचकर पक्का करते हैं। उनके बिना कुछ final नहीं होता।'
+  },
+  // Messages shown by the script (form validation and sending)
+  js: {
+    'Please fill in all required fields.': 'सभी ज़रूरी जानकारी भरें।', 'Phone number must be exactly 10 digits.': 'फ़ोन नंबर ठीक 10 अंकों का होना चाहिए।', 'Please enter a valid email address.': 'सही ईमेल पता लिखें।',
+    'Too many requests from this device. Please try again in a while.': 'इस device से बहुत requests आई हैं। कुछ देर बाद कोशिश करें।', 'Something went wrong. Please try again.': 'कुछ गड़बड़ हुई। दोबारा कोशिश करें।', 'Sending…': 'भेजा जा रहा है…', "Send. We'll reach out": 'भेजें, हम संपर्क करेंगे'
   }
 };

@@ -1,0 +1,75 @@
+<section class="section" id="plans" aria-labelledby="h-plans">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <span class="eyebrow">Plans</span>
+          <h2 id="h-plans">Simple, flat yearly pricing</h2>
+          <p>Pick the hospital type that fits you, then choose a plan.</p>
+        </div>
+        <ol class="pl-steps reveal" aria-label="How to choose a plan">
+          <li><b>1</b><span>Pick your hospital type</span></li>
+          <li><b>2</b><span>Compare the plans</span></li>
+          <li><b>3</b><span>Contact us to get started</span></li>
+        </ol>
+        <div class="plans" id="plansGrid" aria-live="polite"></div>
+        <p class="price-note" id="priceNote"></p>
+        <div class="pl-help reveal">
+          <div>
+            <p>Not sure which plan fits?</p>
+            <span>Tell us about your hospital and we will suggest one.</span>
+          </div>
+          <a class="btn btn-ghost" href="#contact">Talk to us</a>
+        </div>
+        <div class="pm-back" id="entModal" hidden>
+          <div class="pm sm" id="entBox" role="dialog" aria-modal="true" aria-labelledby="entTitle" tabindex="-1">
+            <button class="pm-x" type="button" aria-label="Close" data-ent-close>&times;</button>
+            <h3 id="entTitle">Tell us your requirements</h3>
+            <p class="pm-size">Pricing is set around your needs. Tell us about your organisation and we will get back to you.</p>
+            <form id="entForm" novalidate style="margin-top:20px">
+              <div id="entBody">
+                <p class="sub">Fields marked <i style="color:var(--bad);font-style:normal">*</i> are required.</p>
+                <div class="fg">
+                  <div class="fld"><label for="e-org">Organisation name <i>*</i></label><input id="e-org" autocomplete="organization" maxlength="150" required /></div>
+                  <div class="fld"><label for="e-name">Your name <i>*</i></label><input id="e-name" autocomplete="name" maxlength="100" required /></div>
+                  <div class="fld"><label for="e-phone">Phone number <i>*</i></label>
+                    <div class="ph"><span aria-hidden="true">+91</span><input id="e-phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile number" required style="flex:1" /></div>
+                  </div>
+                  <div class="fld"><label for="e-email">Email <i>*</i></label><input id="e-email" type="email" autocomplete="email" maxlength="150" required /></div>
+                  <div class="fld"><label for="e-state">State <i>*</i></label><input id="e-state" autocomplete="address-level1" maxlength="80" required /></div>
+                  <div class="fld"><label for="e-city">City <i>*</i></label><input id="e-city" autocomplete="address-level2" maxlength="80" required /></div>
+                  <div class="fld"><label for="e-branches">Number of hospitals or branches <span>(optional)</span></label><input id="e-branches" inputmode="numeric" maxlength="5" /></div>
+                  <div class="fld"><label for="e-doctors">Approximate number of doctors <span>(optional)</span></label><input id="e-doctors" inputmode="numeric" maxlength="5" /></div>
+                  <div class="fld full"><label for="e-lang">Most commonly used language <i>*</i></label><input id="e-lang" maxlength="40" placeholder="For example, Hindi" required /></div>
+                  <div class="fld full"><label for="e-req">Requirements <span>(optional)</span></label><textarea id="e-req" maxlength="800" placeholder="What do you need from ScribeKare?"></textarea></div>
+                </div>
+                <div class="f-err" id="entErr" role="alert" aria-live="assertive"></div>
+                <button class="btn btn-primary btn-lg btn-block" type="submit" id="entBtn">Send. We'll reach out</button>
+                <p class="f-fine">We use these details only to contact you about ScribeKare. See our <a href="privacy.html">Privacy Policy</a>.</p>
+              </div>
+              <div class="f-ok" id="entOk" role="status" tabindex="-1" hidden>
+                <div class="fi"><svg class="ic" aria-hidden="true" style="width:1.8em;height:1.8em">
+                    <use href="#i-check" />
+                  </svg></div>
+                <h3 style="padding:0">Thanks. Our team will reach out shortly.</h3>
+                <p class="sub" style="margin-top:8px">We have received your details.</p>
+                <button class="btn btn-ghost" type="button" data-ent-close style="margin-top:18px">Close</button>
+              </div>
+            </form>
+          </div>
+        </div>
+        <div class="pm-back" id="planModal" hidden>
+          <div class="pm" id="pmBox" role="dialog" aria-modal="true" aria-labelledby="pmTitle" tabindex="-1">
+            <button class="pm-x" type="button" id="pmClose" aria-label="Close">&times;</button>
+            <div class="pm-head">
+              <span class="plan-ic" id="pmIc"></span>
+              <div>
+                <h3 id="pmTitle"></h3>
+                <p class="pm-size" id="pmSize"></p>
+              </div>
+            </div>
+            <p class="pm-swipe" id="pmSwipe">Swipe sideways to compare plans</p>
+            <div class="pm-grid" id="pmGrid"></div>
+            <p class="pm-note" id="pmNote"></p>
+          </div>
+        </div>
+      </div>
+    </section>

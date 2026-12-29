@@ -27,6 +27,7 @@ class Consultation(Base):
     allergies = Column(Text, nullable=True)  # as heard; reaches the patient record only on approval
     red_flags = Column(Text, nullable=True)
     referral = Column(Text, nullable=True)
+    ai_note = Column(Text, nullable=True)  # what the AI wrote; cleared when the doctor approves
     vitals = Column(Text, nullable=True)  # JSON: {bp, temperature, pulse, weight, spo2}
     recommended_test_ids = Column(Text, nullable=True)  # JSON list of TestCatalogItem ids
     ordered_tests = Column(Text, nullable=True)  # JSON list of {test_id, test_name, price, status}
@@ -45,3 +46,16 @@ class Consultation(Base):
     created_at = Column(DateTime, default=now_ist_naive)
 
     patient = relationship("Patient", back_populates="consultations")
+
+
+class AICorrection(Base):
+    """What a doctor changed after the AI note. Deliberately no patient or visit id."""
+    __tablename__ = "ai_corrections"
+
+    id = Column(Integer, primary_key=True)
+    hospital_id = Column(Integer, ForeignKey("hospitals.id"), nullable=False, index=True)
+    mode = Column(String, nullable=False)
+    field = Column(String, nullable=False)
+    ai_value = Column(Text, nullable=True)
+    doctor_value = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=now_ist_naive)

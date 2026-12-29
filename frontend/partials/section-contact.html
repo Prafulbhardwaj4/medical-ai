@@ -1,0 +1,60 @@
+<section class="section contact" id="contact" aria-labelledby="h-contact">
+      <div class="wrap c-grid">
+        <div class="reveal">
+          <span class="eyebrow">Contact</span>
+          <h2 id="h-contact">Book a demo</h2>
+          <p class="lead" style="margin-top:18px">Tell us about your hospital. We will reach out and show you how
+            ScribeKare fits the way you work.</p>
+          <ol class="next">
+            <li><span class="n">1</span><span>Send the form. It takes about a minute.</span></li>
+            <li><span class="n">2</span><span>We contact you and walk you through the system.</span></li>
+            <li><span class="n">3</span><span>We help you pick the plan that fits your hospital.</span></li>
+          </ol>
+          <div class="c-links" id="contactLinks"></div>
+        </div>
+        <div class="reveal">
+          <form class="form" id="inqForm" novalidate>
+            <div id="inqBody">
+              <h3>Tell us about your hospital</h3>
+              <p class="sub">Fields marked <i style="color:var(--bad);font-style:normal">*</i> are required.</p>
+              <div class="fg">
+                <div class="fld"><label for="f-hospital">Hospital name <i>*</i></label><input id="f-hospital"
+                    name="hospital" autocomplete="organization" maxlength="150" required /></div>
+                <div class="fld"><label for="f-name">Your name <i>*</i></label><input id="f-name" name="name"
+                    autocomplete="name" maxlength="100" required /></div>
+                <div class="fld"><label for="f-phone">Phone number <i>*</i></label>
+                  <div class="ph"><span aria-hidden="true">+91</span><input id="f-phone" name="phone" type="tel"
+                      inputmode="numeric" autocomplete="tel-national" maxlength="10"
+                      placeholder="10-digit mobile number" required style="flex:1" /></div>
+                </div>
+                <div class="fld"><label for="f-email">Email <i>*</i></label><input id="f-email" name="email"
+                    type="email" autocomplete="email" maxlength="150" required /></div>
+                <div class="fld"><label for="f-state">State <i>*</i></label><input id="f-state" name="state"
+                    autocomplete="address-level1" maxlength="80" required /></div>
+                <div class="fld"><label for="f-city">City <i>*</i></label><input id="f-city" name="city"
+                    autocomplete="address-level2" maxlength="80" required /></div>
+                <div class="fld"><label for="f-lang">Most commonly used language <i>*</i></label><input id="f-lang"
+                    name="lang" maxlength="40" placeholder="For example, Hindi" required /></div>
+                <div class="fld"><label for="f-tier">Plan you are interested in</label><select id="f-tier" name="tier">
+                    <option value="">Not sure yet</option>
+                  </select></div>
+                <div class="fld full"><label for="f-msg">Anything else? <span>(optional)</span></label><textarea
+                    id="f-msg" name="msg" maxlength="900"
+                    placeholder="Number of doctors, consultations a month, timeline, questions"></textarea></div>
+              </div>
+              <div class="f-err" id="inqErr" role="alert" aria-live="assertive"></div>
+              <button class="btn btn-primary btn-lg btn-block" type="submit" id="inqBtn">Send. We'll reach out</button>
+              <p class="f-fine">We use these details only to contact you about ScribeKare. See our <a
+                  href="privacy.html">Privacy Policy</a>.</p>
+            </div>
+            <div class="f-ok" id="inqOk" role="status" tabindex="-1" hidden>
+              <div class="fi"><svg class="ic" aria-hidden="true" style="width:1.8em;height:1.8em">
+                  <use href="#i-check" />
+                </svg></div>
+              <h3>Thanks. Our team will reach out shortly.</h3>
+              <p class="sub" style="margin-top:8px">We have received your details.</p>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>

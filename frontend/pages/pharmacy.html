@@ -641,6 +641,7 @@
         <div style="flex:1">
           <label style="display:block;margin-bottom:6px;font-size:13px;color:var(--slate)">Schedule</label>
           <select class="form-control" id="m-schedule">
+            <option value="">Choose schedule…</option>
             <option value="otc">OTC</option>
             <option value="h">H</option>
             <option value="h1">H1</option>
@@ -794,6 +795,7 @@
           id="rx-patient"></span></p>
       <p style="font-size:14px;color:var(--slate);margin-bottom:14px"><strong>Doctor:</strong> <span
           id="rx-doctor"></span></p>
+      <div id="rx-stop" style="display:none;color:#b91c1c;font-weight:600;margin-bottom:10px"></div>
       <input class="form-control" id="rx-medicine-filter" placeholder="Filter medicines in this list…" oninput="renderMedicineOrders()" style="margin-bottom:12px" />
       <div id="rx-medicines" style="margin-bottom:16px"></div>
       <div id="rx-payment-total" style="display:none;font-weight:700;text-align:right;margin-bottom:10px;font-size:15px"></div>
@@ -1490,6 +1492,9 @@
         document.getElementById('rx-token').textContent = rx.token_number;
         document.getElementById('rx-patient').textContent = `${rx.patient_name} · ${rx.patient_age}yr · ${rx.patient_gender}`;
         document.getElementById('rx-doctor').textContent = rx.doctor_name;
+        const stopBox = document.getElementById('rx-stop');
+        stopBox.style.display = (rx.stop_medicines || []).length ? '' : 'none';
+        stopBox.textContent = 'Doctor stopped, do not dispense: ' + (rx.stop_medicines || []).join(', ');
 
         renderMedicineOrders();
         document.getElementById('rx-modal-err').textContent = '';
@@ -2325,7 +2330,7 @@
       document.getElementById('m-form').value = '';
       document.getElementById('m-strength').value = '';
       document.getElementById('m-strength').placeholder = STRENGTH_PLACEHOLDER['Tablet'];
-      document.getElementById('m-schedule').value = 'otc';
+      document.getElementById('m-schedule').value = '';
       document.getElementById('m-pack-size').value = '';
       document.getElementById('m-price-per-pack').value = '';
       document.getElementById('m-price-per-pack-single').value = '';

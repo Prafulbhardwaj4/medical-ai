@@ -67,6 +67,32 @@ def _test_heard(name: str, words: set) -> bool:
     return all(w in words or (len(w) >= 5 and difflib.get_close_matches(w, words, 1, 0.85)) for w in canon(name).split())
 
 
+def _misplaced(medicines: list, text: str, aliases: dict) -> list:
+    """A dose or duration that was spoken, but only beside another medicine."""
+    tokens = re.findall(r"[a-z]+|\d+(?:\.\d+)?", text)
+    spots = []
+    for med in medicines:
+        keys = drug_keys(med, aliases)
+        names = [med.get("name"), med.get("brand_name"), *(b for b, g in aliases.items() if g in keys)]
+        firsts = {w[0] for w in (re.findall(r"[a-z]{3,}", str(n or "").lower()) for n in names) if w}
+        spots.append([i for i, t in enumerate(tokens) if t in firsts])
+    every = sorted(i for places in spots for i in places)
+    out = []
+    for med, places in zip(medicines, spots):
+        if not places or len(every) == len(places):
+            continue  # not locatable, or the only medicine
+        near = []
+        for at in places:  # from the name up to the next medicine
+            before = max([i for i in every if i < at], default=-1)
+            after = min([i for i in every if i > at], default=len(tokens))
+            near += tokens[max(before + 1, at - 3) if before < 0 else at:after]  # later numbers belong to the earlier drug
+        heard = numbers(" ".join(near))
+        for field, label in (("dosage", "Dose"), ("duration", "Duration")):
+            if med.get(field) and not _heard_numbers(med[field], heard, " ".join(near)):
+                out.append(f"{label} for {med.get('name')} was said beside another medicine: check it")
+    return out
+
+
 def apply(note: dict, transcript: str, aliases: dict) -> list:
     """Edits the note in place and returns what the doctor must look at."""
     text = str(transcript or "").lower()
@@ -107,6 +133,8 @@ def apply(note: dict, transcript: str, aliases: dict) -> list:
             attention.append(f"Unusual dose: {name} {med['dosage']}. Check the number and unit")
         kept.append(med)
     note["medicines"] = kept
+    if checkable:
+        attention += _misplaced(kept, text, aliases)
 
     heard_words = set(canon(text).split())
     tests = [str(t) for t in note.get("tests", []) if str(t).strip()]

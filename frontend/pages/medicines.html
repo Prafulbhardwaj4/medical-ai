@@ -478,6 +478,7 @@
         <div style="flex:1">
           <label style="display:block;margin-bottom:6px;font-size:13px;color:var(--slate)">Schedule</label>
           <select class="form-control" id="m-schedule">
+            <option value="">Choose schedule…</option>
             <option value="otc">OTC</option>
             <option value="h">H</option>
             <option value="h1">H1</option>
@@ -1047,7 +1048,7 @@
       document.getElementById('m-strength-unit-custom').value = '';
       document.getElementById('m-strength-unit-custom').style.display = 'none';
       document.getElementById('m-strength-value').placeholder = STRENGTH_PLACEHOLDER['Tablet'].replace('e.g. ', '');
-      document.getElementById('m-schedule').value = 'otc';
+      document.getElementById('m-schedule').value = '';
       document.getElementById('m-pack-size').value = '';
       document.getElementById('m-price-per-pack').value = '';
       document.getElementById('m-price-per-pack-single').value = '';

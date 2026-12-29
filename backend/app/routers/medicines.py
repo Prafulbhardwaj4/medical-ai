@@ -44,7 +44,7 @@ class MedicineIn(BaseModel):
     category: Optional[str] = ""
     dosage_forms: Optional[str] = ""
     strength: Optional[str] = ""
-    schedule: Optional[str] = "otc"
+    schedule: Optional[str] = None  # must be chosen: never assume OTC
     low_stock_threshold: Optional[int] = 25
     pack_size: Optional[int] = 1
     price_per_pack: Optional[float] = None
@@ -193,9 +193,9 @@ def create_medicine(
 ):
     require_admin_or_pharmacy(current_doctor)
 
-    schedule = (payload.schedule or "otc").lower()
+    schedule = (payload.schedule or "").lower()
     if schedule not in VALID_SCHEDULES:
-        raise HTTPException(status_code=400, detail="Invalid schedule")
+        raise HTTPException(status_code=400, detail="Choose the schedule: OTC, H, H1 or X")
 
     billing_mode = (payload.billing_mode or "per_unit").lower()
     if billing_mode not in VALID_BILLING_MODES:
@@ -332,9 +332,9 @@ def update_medicine(
     if not medicine:
         raise HTTPException(status_code=404, detail="Medicine not found")
 
-    schedule = (payload.schedule or "otc").lower()
+    schedule = (payload.schedule or medicine.schedule or "").lower()
     if schedule not in VALID_SCHEDULES:
-        raise HTTPException(status_code=400, detail="Invalid schedule")
+        raise HTTPException(status_code=400, detail="Choose the schedule: OTC, H, H1 or X")
 
     billing_mode = (payload.billing_mode or "per_unit").lower()
     if billing_mode not in VALID_BILLING_MODES:

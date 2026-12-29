@@ -3,11 +3,12 @@
   "buildCommand": "node scripts/stamp-version.js && node scripts/build.js",
   "outputDirectory": ".",
   "redirects": [
+    { "source": "/pharmacy-and-lab-software", "destination": "/built-for-india", "permanent": true },
     { "source": "/terms", "destination": "/pages/terms", "permanent": false },
     { "source": "/privacy", "destination": "/pages/privacy", "permanent": false },
     { "source": "/pages/home", "destination": "/", "permanent": true },
     { "source": "/pages/hi", "destination": "/hi", "permanent": true },
-    { "source": "/pages/:slug(pricing|clinic-software|nursing-home-software|hospital-management-software|ai-medical-scribe-india|pharmacy-and-lab-software|features|about-contact)", "destination": "/:slug", "permanent": true }
+    { "source": "/pages/:slug(pricing|clinic-software|nursing-home-software|hospital-management-software|ai-medical-scribe-india|pharmacy-and-lab-software|features|about-contact|faq|security|why-scribekare|patient-portal|built-for-india|whats-coming)", "destination": "/:slug", "permanent": true }
   ],
   "rewrites": [
     {
@@ -30,7 +31,12 @@
     { "source": "/nursing-home-software", "destination": "/pages/nursing-home-software" },
     { "source": "/hospital-management-software", "destination": "/pages/hospital-management-software" },
     { "source": "/ai-medical-scribe-india", "destination": "/pages/ai-medical-scribe-india" },
-    { "source": "/pharmacy-and-lab-software", "destination": "/pages/pharmacy-and-lab-software" }
+    { "source": "/faq", "destination": "/pages/faq" },
+    { "source": "/security", "destination": "/pages/security" },
+    { "source": "/why-scribekare", "destination": "/pages/why-scribekare" },
+    { "source": "/patient-portal", "destination": "/pages/patient-portal" },
+    { "source": "/built-for-india", "destination": "/pages/built-for-india" },
+    { "source": "/whats-coming", "destination": "/pages/whats-coming" }
   ],
   "headers": [
     {
@@ -70,6 +76,10 @@
     {
       "source": "/img/(.*)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400" }]
+    },
+    {
+      "source": "/(original|partials)/(.*)",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
     },
     {
       "source": "/version.json",

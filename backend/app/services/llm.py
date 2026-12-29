@@ -15,6 +15,9 @@ PROVIDERS = {
 }
 
 
+USAGE = {"prompt_tokens": 0, "completion_tokens": 0}  # running total, for the evaluation's cost line
+
+
 class LLMError(Exception):
     """Never carries a response body: it can echo patient words."""
 
@@ -39,6 +42,8 @@ async def chat(system: str, user: str, *, max_tokens: int = 4000, timeout: float
 
     if response.status_code != 200:
         raise LLMError(f"{name} API error {response.status_code}")
+    for key in USAGE:
+        USAGE[key] += int((response.json().get("usage") or {}).get(key) or 0)
     choice = response.json()["choices"][0]
     if choice.get("finish_reason") == "length":  # a cut-off note could lose a stop instruction
         raise LLMError(f"{name} reply was cut off")
