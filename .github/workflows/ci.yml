@@ -55,7 +55,7 @@ jobs:
           python scripts/run_migrations.py
           python scripts/check_alembic_head.py
           python scripts/check_schema_drift.py
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
       - name: All checks (backend tests + frontend tests), the same command as the pre-push hook
