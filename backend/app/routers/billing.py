@@ -448,10 +448,13 @@ def list_invoices(
     invoices = (query.order_by(Invoice.generated_at.desc(), Invoice.id.desc())
                 .offset((page - 1) * per_page).limit(per_page).all())
 
+    from app.utils.batch import by_id
+    patients_by_id = by_id(db, Patient, [i.patient_id for i in invoices])
+    checkins_by_id = by_id(db, Checkin, [i.checkin_id for i in invoices])
     result = []
     for inv in invoices:
-        patient = db.query(Patient).filter(Patient.id == inv.patient_id).first()
-        checkin = db.query(Checkin).filter(Checkin.id == inv.checkin_id).first()
+        patient = patients_by_id.get(inv.patient_id)
+        checkin = checkins_by_id.get(inv.checkin_id)
         result.append({
             "id": inv.id,
             "patient_name": patient.name if patient else "Unknown",

@@ -1940,9 +1940,29 @@ def reception_pending_payments(
         Checkin.visit_date == today
     ).order_by(Checkin.created_at.asc()).all()
 
+    from app.utils.batch import by_id, group_rows
+    from app.utils.plan_gate import hospital_has_feature
+    patients_by_id = by_id(db, Patient, [c.patient_id for c in checkins])
+    doctors_by_id = by_id(db, Doctor, [c.doctor_id for c in checkins])
+    day_consults = group_rows(db.query(Consultation).filter(
+        Consultation.patient_id.in_([c.patient_id for c in checkins]),
+        Consultation.created_at >= day_start,
+        Consultation.created_at <= day_end
+    ).all(), "patient_id")
+    all_consult_ids = [cc.id for rows in day_consults.values() for cc in rows]
+    tests_by_consult = group_rows(db.query(TestOrder).filter(
+        TestOrder.consultation_id.in_(all_consult_ids), TestOrder.included == True).all(), "consultation_id")
+    meds_by_consult = group_rows(db.query(MedicineOrder).filter(
+        MedicineOrder.consultation_id.in_(all_consult_ids), MedicineOrder.included == True).all(), "consultation_id")
+    rad_by_consult = group_rows(db.query(RadiologyOrder).filter(
+        RadiologyOrder.consultation_id.in_(all_consult_ids), RadiologyOrder.included == True).all(), "consultation_id")
+    charges_by_checkin = group_rows(db.query(OpdCharge).filter(
+        OpdCharge.checkin_id.in_([c.id for c in checkins])).all(), "checkin_id")
+    has_pharmacy = hospital_has_feature(db, current_doctor.hospital_id, "pharmacy")
+
     result = []
     for c in checkins:
-        patient = db.query(Patient).filter(Patient.id == c.patient_id).first()
+        patient = patients_by_id.get(c.patient_id)
         if not patient:
             continue
 
@@ -1951,13 +1971,7 @@ def reception_pending_payments(
         # gets their own sibling checkin, and without the doctor_id filter
         # here, one doctor's line item could silently pick up another
         # doctor's tests/medicines for the same patient on the same day.
-        consultations = db.query(Consultation).filter(
-            Consultation.patient_id == c.patient_id,
-            Consultation.doctor_id == c.doctor_id,
-            Consultation.created_at >= day_start,
-            Consultation.created_at <= day_end
-        ).all()
-        consultation_ids = [cc.id for cc in consultations]
+        consultation_ids = [cc.id for cc in day_consults.get(c.patient_id, []) if cc.doctor_id == c.doctor_id]
 
         buckets = {}
 
@@ -1965,10 +1979,7 @@ def reception_pending_payments(
             buckets["consultation"] = {"status": "paid" if c.is_paid else "unpaid"}
 
         if consultation_ids:
-            test_orders = db.query(TestOrder).filter(
-                TestOrder.consultation_id.in_(consultation_ids),
-                TestOrder.included == True
-            ).all()
+            test_orders = [t for i in consultation_ids for t in tests_by_consult.get(i, [])]
             if test_orders:
                 pending = [t for t in test_orders if t.status == "payment_pending"]
                 buckets["tests"] = {
@@ -1977,12 +1988,8 @@ def reception_pending_payments(
                     "pending_total": sum(t.price for t in pending)
                 }
 
-            medicine_orders = db.query(MedicineOrder).filter(
-                MedicineOrder.consultation_id.in_(consultation_ids),
-                MedicineOrder.included == True
-            ).all()
-            from app.utils.plan_gate import hospital_has_feature
-            if medicine_orders and hospital_has_feature(db, current_doctor.hospital_id, "pharmacy"):
+            medicine_orders = [m for i in consultation_ids for m in meds_by_consult.get(i, [])]
+            if medicine_orders and has_pharmacy:
                 statuses = set(m.status for m in medicine_orders)
                 if "advised" in statuses:
                     pharm_status = "pending"
@@ -1992,10 +1999,7 @@ def reception_pending_payments(
                     pharm_status = "dispensed"
                 buckets["pharmacy"] = {"status": pharm_status}
 
-            radiology_orders = db.query(RadiologyOrder).filter(
-                RadiologyOrder.consultation_id.in_(consultation_ids),
-                RadiologyOrder.included == True
-            ).all()
+            radiology_orders = [r for i in consultation_ids for r in rad_by_consult.get(i, [])]
             if radiology_orders:
                 pending_rad = [r for r in radiology_orders if r.status == "payment_pending"]
                 buckets["radiology"] = {
@@ -2004,7 +2008,7 @@ def reception_pending_payments(
                     "pending_total": sum(r.price for r in pending_rad)
                 }
 
-        opd_charges = db.query(OpdCharge).filter(OpdCharge.checkin_id == c.id).all()
+        opd_charges = charges_by_checkin.get(c.id, [])
         if opd_charges:
             pending_charges = [ch for ch in opd_charges if ch.status == "payment_pending"]
             buckets["charges"] = {
@@ -2016,7 +2020,7 @@ def reception_pending_payments(
         if not buckets:
             continue
 
-        doctor = db.query(Doctor).filter(Doctor.id == c.doctor_id).first()
+        doctor = doctors_by_id.get(c.doctor_id)
 
         # is_finalized stays true forever once a bill's ever been generated
         # (finalize-invoice regenerates in place rather than resetting it) —

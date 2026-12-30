@@ -209,11 +209,12 @@
         };
         rl.addEventListener('click', function (e) { var t = e.target.closest('[role="tab"]'); if (t) rmSelect(rmTabs.indexOf(t)); });
         rl.addEventListener('keydown', function (e) {
-          var i = rmTabs.indexOf(document.activeElement); if (i < 0) return; var n = null;
-          if (e.key === 'ArrowDown' || e.key === 'ArrowRight') n = (i + 1) % rmTabs.length;
-          else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') n = (i - 1 + rmTabs.length) % rmTabs.length;
-          else if (e.key === 'Home') n = 0; else if (e.key === 'End') n = rmTabs.length - 1;
-          if (n !== null) { e.preventDefault(); rmSelect(n, true); }
+          var shown = rmTabs.filter(function (t) { return !t.hidden; });   // the role filter may hide some
+          var i = shown.indexOf(document.activeElement); if (i < 0) return; var n = null;
+          if (e.key === 'ArrowDown' || e.key === 'ArrowRight') n = (i + 1) % shown.length;
+          else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') n = (i - 1 + shown.length) % shown.length;
+          else if (e.key === 'Home') n = 0; else if (e.key === 'End') n = shown.length - 1;
+          if (n !== null) { e.preventDefault(); rmSelect(rmTabs.indexOf(shown[n]), true); }
         });
         $('#rmReplay').addEventListener('click', rmPlay);
         rmSelect(0);

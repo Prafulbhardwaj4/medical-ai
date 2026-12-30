@@ -1110,34 +1110,24 @@ def list_doctors(
 
     from app.models.checkin import Checkin
 
+    from sqlalchemy import case
+    ids = [d.id for d in doctors]
+
+    def counts(who, when, *extra):
+        rows = db.query(
+            who, func.count(), func.count(case((when >= today_start, 1))), func.count(case((when >= week_start, 1)))
+        ).filter(who.in_(ids), *extra).group_by(who).all()
+        return {r[0]: (r[1], r[2], r[3]) for r in rows}
+
+    vitals = counts(Checkin.vitals_recorded_by, Checkin.vitals_recorded_at)
+    registered = counts(Checkin.created_by, Checkin.created_at)
+    consulted = counts(Consultation.doctor_id, Consultation.created_at,
+                       Consultation.token_number != None, Consultation.is_voided == False)  # noqa: E711,E712
+
     result = []
     for d in doctors:
-        if d.role.value in ("nurse", "assistant"):
-            total = db.query(Checkin).filter(Checkin.vitals_recorded_by == d.id).count()
-            today = db.query(Checkin).filter(Checkin.vitals_recorded_by == d.id, Checkin.vitals_recorded_at >= today_start).count()
-            week = db.query(Checkin).filter(Checkin.vitals_recorded_by == d.id, Checkin.vitals_recorded_at >= week_start).count()
-        elif d.role.value == "receptionist":
-            total = db.query(Checkin).filter(Checkin.created_by == d.id).count()
-            today = db.query(Checkin).filter(Checkin.created_by == d.id, Checkin.created_at >= today_start).count()
-            week = db.query(Checkin).filter(Checkin.created_by == d.id, Checkin.created_at >= week_start).count()
-        else:
-            total = db.query(Consultation).filter(
-                Consultation.doctor_id == d.id,
-                Consultation.token_number != None,
-                Consultation.is_voided == False
-            ).count()
-            today = db.query(Consultation).filter(
-                Consultation.doctor_id == d.id,
-                Consultation.token_number != None,
-                Consultation.is_voided == False,
-                Consultation.created_at >= today_start
-            ).count()
-            week = db.query(Consultation).filter(
-                Consultation.doctor_id == d.id,
-                Consultation.token_number != None,
-                Consultation.is_voided == False,
-                Consultation.created_at >= week_start
-            ).count()
+        source = vitals if d.role.value in ("nurse", "assistant") else registered if d.role.value == "receptionist" else consulted
+        total, today, week = source.get(d.id, (0, 0, 0))
         result.append({
             "id": d.id,
             "name": d.name,

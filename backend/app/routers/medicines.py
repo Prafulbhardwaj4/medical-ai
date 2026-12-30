@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Request
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Request, Query, Response
 from app.utils.rate_limit import limiter
 from sqlalchemy.orm import Session
 from sqlalchemy import or_, func
@@ -157,7 +157,10 @@ def list_medicines(
     dosage_form: Optional[str] = None,
     search: Optional[str] = None,
     db: Session = Depends(get_db),
-    current_doctor: Doctor = Depends(get_current_doctor)
+    current_doctor: Doctor = Depends(get_current_doctor),
+    limit: Optional[int] = Query(None, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    response: Response = None,
 ):
     require_admin_or_pharmacy(current_doctor)
 
@@ -180,7 +183,8 @@ def list_medicines(
             HospitalMedicine.brand_name.ilike(like)
         ))
 
-    items = query.order_by(HospitalMedicine.generic_name).all()
+    from app.utils.batch import paginate
+    items = paginate(query.order_by(HospitalMedicine.generic_name, HospitalMedicine.id), limit, offset, response)
     expired_map = expired_units_by_medicine(db, hospital_id=current_doctor.hospital_id)
     return [serialize(m, expired_map.get(m.id, 0)) for m in items]
 

@@ -68,7 +68,9 @@ fs.writeFileSync(path.join(ROOT, 'js/home.js'), js);
 const sec = id => part('section-' + id);
 const icon = n => `<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const low = PR.priceText(Math.min(...PR.hospitalTypes.map(h => PR.lowestYear1(h)).filter(n => n != null)));
-const qa = sec('faq').match(/<details[\s\S]*?<\/details>/g);
+// FAQ answers take their prices from the catalog: {{y1:clinic}}, {{y2:clinic}}
+const qa = sec('faq').replace(/\{\{y([12]):(\w+)\}\}/g, (_, y, key) => PR.priceText(PR.hospitalTypes.find(h => h.key === key).tiers[0]['year' + y]))
+  .match(/<details[\s\S]*?<\/details>/g);
 const faq = list => sec('faq').replace(/(<div class="faq reveal">)[\s\S]*<\/details>/, (_, open) => open + list.join('\n'));
 const asH1 = html => html.replace(/<h2 (id="h-[^"]+")>([\s\S]*?)<\/h2>/, '<h1 $1>$2</h1>');
 const block = (title, inner, alt) => `<section class="section${alt ? ' alt' : ''}"><div class="wrap"><div class="sec-head"><h2>${title}</h2></div>${inner}</div></section>`;
@@ -80,13 +82,82 @@ const planCards = (list = PR.hospitalTypes) => list.map(h => {
 <p class="from">${ent ? '<strong>Price on demand</strong>' : `Plans from<strong>${PR.priceText(PR.lowestYear1(h))}<small> a year</small></strong>`}</p>
 <a class="btn ${ent ? 'btn-ghost' : 'btn-primary'} btn-block" href="/about-contact#contact">${ent ? 'Tell us your needs' : 'Ask about this plan'}</a></article>`;
 }).join('');
-const allPrices = (t, list = PR.hospitalTypes) => block(t.allPlans, list.filter(h => h.tiers.length).map(h => `<h3 class="tz-h">${h.label}</h3><div class="tz">${h.tiers.map(p =>
-  `<div class="card tz-c"><h4>${h.label} ${p.label}</h4><p><strong>${PR.priceText(p.year1)}</strong> ${t.year1}<br>${PR.priceText(p.year2)} ${t.year2}</p><ul>${p.includes.map(i => `<li>${i.t}${i.soon ? ` (${t.soon})` : ''}</li>`).join('')}</ul></div>`).join('')}</div>`).join('') + `<p class="price-note">${PR.PRICE_NOTE}</p>`, true);
+// Pricing page: a tab per hospital type, with plan cards and a comparison table
+const tierList = PR.hospitalTypes.flatMap(h => h.tiers.map(p => ({ h, p })));
+function featuresOf(h, p) {
+  return p.includes.flatMap(i => {
+    const m = /^Everything in (.+)$/.exec(i.t);
+    if (!m) return [i];
+    const x = tierList.find(e => e.h === h && e.p.label === m[1]) || tierList.find(e => e.h.label + ' ' + e.p.label === m[1]);
+    return x ? featuresOf(x.h, x.p) : [i];
+  });
+}
+const price = p => `<span class="sk-y1"><strong>${PR.priceText(p.year1)}</strong> <span>first year</span></span><span class="sk-y2"><strong>${PR.priceText(p.year2)}</strong> <span>second year</span></span>`;
+function priceTabs(t) {
+  const types = PR.hospitalTypes.filter(h => h.tiers.length);
+  const panel = (h, n) => {
+    const sets = h.tiers.map(p => new Map(featuresOf(h, p).map(i => [i.t, i])));
+    const rows = [...new Map(sets.flatMap(s => [...s])).values()];
+    const stack = p => /^Everything in /.test(p.includes[0].t) ? `<p class="sk-stack">${icon('layers')}<span>${p.includes[0].t}</span></p>` : '';
+    return `<div role="tabpanel" id="pp-${n}" aria-labelledby="pt-${n}" class="sk-panel-p"><h3 class="tz-h">${h.label}</h3>
+<div class="tz">${h.tiers.map(p => `<article class="card sk-tier"><h4>${h.label} ${p.label}</h4><p class="sk-muted">${p.note}</p><p>${price(p)}</p>${stack(p)}<a class="btn btn-ghost btn-block" href="/about-contact#contact">Ask about this plan</a></article>`).join('')}</div>
+<div class="sk-table" tabindex="0" role="region" aria-label="Compare the plans"><table><thead><tr><th scope="col">Feature</th>${h.tiers.map(p => `<th scope="col">${p.label}</th>`).join('')}</tr></thead>
+<tbody>${rows.map(i => `<tr><th scope="row">${i.t}${i.soon ? ` <small class="sk-soon">${t.soon}</small>` : ''}</th>${sets.map(s => s.has(i.t) ? '<td class="y"><span aria-hidden="true">✓</span><span class="sk-sr">Included</span></td>' : '<td><span aria-hidden="true">—</span><span class="sk-sr">Not included</span></td>').join('')}</tr>`).join('')}</tbody></table></div></div>`;
+  };
+  return `<section class="section alt" id="all-plans"><div class="wrap"><div class="sec-head"><h2>${t.allPlans}</h2></div>
+<div data-tabs><div class="sk-steps" role="tablist" aria-label="Pick your hospital type">${types.map((h, n) => `<button type="button" role="tab" id="pt-${n}" aria-controls="pp-${n}" aria-selected="${!n}"${n ? ' tabindex="-1"' : ''}>${icon(h.icon)}<span>${h.label}</span></button>`).join('')}</div>
+<div class="sk-years" role="group" aria-label="Price year"><button type="button" aria-pressed="true" data-year="1">Year 1</button><button type="button" aria-pressed="false" data-year="2">Year 2</button></div>
+${types.map(panel).join('')}</div><p class="price-note">${PR.PRICE_NOTE}</p></div></section>`;
+}
+
+const band = () => `<section class="section"><div class="wrap"><div class="sk-band reveal"><h2>Book a demo</h2><p>Tell us about your hospital</p><a class="btn btn-lg" href="/about-contact#contact">Book a demo</a></div></div></section>`;
+
+// AI scribe page: the two modes side by side, then credits. Wording comes from the plan features.
+function scribeModes() {
+  const inc = key => tierList.find(e => e.p.key === key).p.includes.map(i => i.t);
+  const d = inc('clinic_dictation'), c = inc('clinic_consultation');
+  const mode = (name, ic, first, lines) => `<article class="card sk-mode reveal">${icon(ic)}<h3>${name}</h3>
+<ol class="sk-flow"><li>${first}</li><li>AI drafts</li><li>Doctor confirms</li></ol><ul>${lines.map(x => `<li>${x}</li>`).join('')}</ul></article>`;
+  return `<section class="section alt"><div class="wrap"><div class="sec-head reveal"><h2>Dictation or Consultation?</h2></div>
+<div class="sk-aud">${mode('Dictation', 'mic', 'Doctor dictates', d.slice(1, 3))}${mode('Consultation', 'message', 'Doctor and patient talk', c.slice(1, 3))}</div></div></section>
+<section class="section"><div class="wrap"><div class="sec-head reveal"><h2>How scribe credits work</h2></div>
+<ul class="sk-safe reveal">${['Monthly credit pool shown on the dashboard', 'Extra credits can be added'].map(x => `<li>${icon('check')}<span>${x}</span></li>`).join('')}</ul></div></section>`;
+}
+
+// Extra sections for the shorter pages. All example rows are labelled as sample data.
+const head = title => `<div class="sec-head reveal"><h2>${title}</h2></div>`;
+const rows = list => `<ul class="sk-rows">${list.map(([a, b, bad]) => `<li${bad ? ' class="bad"' : ''}><span>${a}</span><b>${b}</b></li>`).join('')}</ul>`;
+const mock = (title, inner) => `<div class="card sk-mock"><div class="sk-mock-h"><h3>${title}</h3><span>Sample data</span></div>${inner}</div>`;
+function demoTabs(id, title, label, list) {
+  return `<section class="section alt"><div class="wrap">${head(title)}<div data-tabs>
+<div class="sk-steps" role="tablist" aria-label="${label}">${list.map(([ic, name], n) => `<button type="button" role="tab" id="${id}t${n}" aria-controls="${id}p${n}" aria-selected="${!n}"${n ? ' tabindex="-1"' : ''}>${icon(ic)}<span>${name}</span></button>`).join('')}</div>
+${list.map(([, name, body], n) => `<div role="tabpanel" id="${id}p${n}" aria-labelledby="${id}t${n}" class="sk-screen">${mock(name, body)}</div>`).join('')}</div></div></section>`;
+}
+const registers = () => demoTabs('in', 'See it on screen', 'Pick a screen', [
+  ['doc', 'Schedule H1 and X registers', rows([['Sample medicine A · Sample patient', 'H1'], ['Sample medicine B · Sample patient', 'X']]) + '<p>Recorded as you dispense.</p>'],
+  ['alert', 'Batch and expiry safety', rows([['Sample medicine · Batch 1', 'In stock'], ['Sample medicine · Batch 2', 'Expired, sale blocked', true]])],
+  ['qr', 'QR-verified report', `<div class="sk-qr">${icon('qr')}</div>` + rows([['Sample lab report', 'Verified']]) + '<p>The QR code opens a public verify page.</p>']
+]);
+const patientScreens = () => demoTabs('pt', 'What your patient sees', 'Pick a screen', [
+  ['calendar', 'Visits', rows([['Dr. Sharma · General Medicine', 'Tomorrow'], ['Dr. Sharma · General Medicine', 'Completed']])],
+  ['doc', 'Prescriptions', rows([['Sample prescription', 'QR verified']])],
+  ['rupee', 'Bills', rows([['Sample consultation bill', 'Paid']])],
+  ['clip', 'Reports', rows([['Sample lab report', 'Ready']])]
+]);
+const securityScene = () => `<section class="section"><div class="wrap">${head('What that looks like')}<div class="sk-two">
+${mock('Separate records', `<div class="sk-wall">${icon('building')}<b>Sample Hospital A</b>${icon('lock')}<b>Sample Hospital B</b>${icon('building')}</div>`)}
+${mock('Audit trail', rows([['Receptionist', 'Registered a patient'], ['Doctor', 'Confirmed a prescription'], ['Pharmacy', 'Dispensed medicines']]))}</div></div></section>`;
+const oneRecord = () => `<section class="section"><div class="wrap">${head('One record, from front desk to patient')}
+<ol class="sk-chain reveal">${[['users', 'OPD'], ['doc', 'Pharmacy'], ['pulse', 'Lab'], ['rupee', 'Billing'], ['heart', 'Patient portal']].map(([ic, n]) => `<li>${icon(ic)}<span>${n}</span></li>`).join('')}</ol></div></section>`;
 
 // Roadmap text goes into the HTML; home.js replaces it with the interactive list
 const road = { window: {}, document: { documentElement: { className: '' } } };
 vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/home-1.js'), 'utf8'), road);
 const roadmap = () => road.ROADMAP.map(r => `<div><h3>${r.title}</h3><p>${r.desc}</p><p>${r.status}</p></div>`).join('');
+// Who each roadmap item matters to; the buttons filter the list by position in ROADMAP
+const ROLES = [['All'], ['Patients', 'radiology', 'pay', 'voice', 'abha', 'mobile', 'kiosk'], ['Doctors', 'radiology', 'abha', 'mobile'], ['Front desk', 'voice', 'mobile', 'kiosk'], ['Hospital admin', 'plans', 'govt', 'mobile']];
+const roleFilter = () => `<div class="sk-filter" data-filter role="group" aria-label="Show features for">${ROLES.map(([name, ...ids], n) =>
+  `<button type="button" aria-pressed="${!n}" data-items="${(n ? ids : road.ROADMAP.map(r => r.id)).map(id => road.ROADMAP.findIndex(r => r.id === id)).join(' ')}">${name}</button>`).join('')}</div>`;
 
 // Home only: the parts of section-top after <!--home-more-->, filled from the catalog and the features partial
 const homeTop = () => sec('top')
@@ -103,15 +174,16 @@ const BODIES = {
   '': t => homeTop()[0] + sec('problem') + homeTop()[1] + homeEnd()
     + block(t.teaserTitle, `<div class="tz">${t.teasers.map(([href, h, p]) => `<a class="card tz-c" href="${href}"><h3>${h}</h3><p>${p.replace('{{from}}', low)}</p></a>`).join('')}</div>`, true)
     + faq(qa.slice(0, 4)) + sec('contact'),
-  features: () => asH1(sec('features')),
-  'ai-medical-scribe-india': () => asH1(sec('ai-scribe')),
-  'built-for-india': () => asH1(sec('india')),
-  'why-scribekare': () => asH1(sec('why')),
-  'patient-portal': () => asH1(sec('patients')),
-  security: () => asH1(sec('security')),
-  'whats-coming': () => asH1(sec('coming-soon')).replace(/(id="rmList"[^>]*>)/, m => m + roadmap()),
+  features: () => asH1(sec('features')) + band(),
+  'ai-medical-scribe-india': () => asH1(sec('ai-scribe')) + scribeModes() + band(),
+  'built-for-india': () => asH1(sec('india')) + registers() + band(),
+  'why-scribekare': () => asH1(sec('why')) + oneRecord() + band(),
+  'patient-portal': () => asH1(sec('patients')) + patientScreens() + band(),
+  security: () => asH1(sec('security')) + securityScene() + band(),
+  'whats-coming': () => asH1(sec('coming-soon')).replace(/(id="rmList"[^>]*>)/, m => m + roadmap())
+    .replace('<div class="rm reveal">', m => roleFilter() + m),
   pricing: t => asH1(sec('plans')).replace('id="plansGrid" aria-live="polite">', m => m + planCards())
-    + allPrices(t) + faq(qa.filter(q => /<summary>[^<]*(cost|plan|trial)/i.test(q)))
+    + priceTabs(t) + faq(qa.filter(q => /<summary>[^<]*(cost|plan|trial)/i.test(q)))
 };
 
 // Type pages, About and FAQ (type and About copy is reused from i18n/old-en.js)
@@ -172,7 +244,8 @@ ${items(flow.html).map((x, i) => `<div class="card sk-step" role="tabpanel" id="
 }
 for (const slug of Object.keys(SOL)) BODIES[slug] = () => solution(old[slug], slug, x => x, '');
 BODIES['about-contact'] = () => intro(old['about-contact']) + sec('contact');
-BODIES.faq = () => asH1(faq(qa.filter(q => !q.includes('<summary>How do we start?</summary>'))));
+BODIES.faq = () => asH1(faq(qa.filter(q => !q.includes('<summary>How do we start?</summary>'))))
+  .replace('<div class="faq reveal">', m => `<div class="sk-search" data-faq><label for="faqQ">Search the questions</label><input id="faqQ" type="search" autocomplete="off" placeholder="Type a word, for example plan"><p class="sk-none" role="status"><span hidden>No matching questions. Try another word.</span></p></div>` + m);
 
 const c0 = LANGS[0], t = require('../i18n/en');
 for (const s of ['clinic-software', 'nursing-home-software', 'hospital-management-software', 'about-contact']) t.pages[s] = [old[s].title, fill(old[s].desc)];
@@ -282,7 +355,7 @@ for (const [d, [title, desc]] of Object.entries(legalHi)) {
   const enFile = path.join(ROOT, 'pages', d + '.html'), source = fs.readFileSync(enFile, 'utf8');
   const en = SITE + '/pages/' + d, url = SITE + '/hi/' + d;
   const alternates = `<link rel="alternate" hreflang="en-IN" href="${en}"><link rel="alternate" hreflang="hi-IN" href="${url}"><link rel="alternate" hreflang="x-default" href="${en}">`;
-  const out = source.replace(/<header class="hdr"[\s\S]*?<\/header>/, words).replace(/<footer class="ftr">[\s\S]*?<\/footer>/, words)
+  const out = source.replace(/<a class="lg-skip"[\s\S]*?<\/a>/, words).replace(/<header class="hdr"[\s\S]*?<\/header>/, words).replace(/<footer class="ftr">[\s\S]*?<\/footer>/, words)
     .replace(/<html lang="[^"]*"/, '<html lang="hi"')
     .replace(/<title>[\s\S]*?<\/title>/, `<title>${title}</title>`)
     .replace(/(name="description"\s+content=)"[^"]*"/, (_, a) => `${a}"${desc}"`)

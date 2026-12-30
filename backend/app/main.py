@@ -354,6 +354,8 @@ app.add_middleware(DefaultRateLimitMiddleware, limit=settings.DEFAULT_RATE_LIMIT
 app.add_middleware(BodyLimitMiddleware, max_bytes=settings.MAX_BODY_BYTES)
 app.add_middleware(ActAsDoctorMiddleware)
 app.add_middleware(SecurityHeadersMiddleware, hsts=_is_production(settings))
+from starlette.middleware.gzip import GZipMiddleware
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 app.add_middleware(
     CORSMiddleware,
@@ -362,6 +364,7 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Total-Count"],
 )
 
 @app.middleware("http")

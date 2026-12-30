@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Request
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Request, Query, Response
 from app.utils.rate_limit import limiter
 
 from sqlalchemy.orm import Session
@@ -75,9 +75,9 @@ def serialize_parameter(p: TestCatalogParameter):
     }
 
 
-def serialize(t: TestCatalogItem, db: Session = None):
-    parameters = []
-    if t.is_panel and db is not None:
+def serialize(t: TestCatalogItem, db: Session = None, preloaded: list = None):
+    parameters = [serialize_parameter(p) for p in (preloaded or [])] if t.is_panel else []
+    if t.is_panel and db is not None and preloaded is None:
         rows = db.query(TestCatalogParameter).filter(
             TestCatalogParameter.test_catalog_item_id == t.id,
             TestCatalogParameter.is_active == True
@@ -167,7 +167,10 @@ def list_tests(
     search: Optional[str] = None,
     include_inactive: bool = False,
     db: Session = Depends(get_db),
-    current_doctor: Doctor = Depends(get_current_doctor)
+    current_doctor: Doctor = Depends(get_current_doctor),
+    limit: Optional[int] = Query(None, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    response: Response = None,
 ):
     require_admin(current_doctor)
 
@@ -182,8 +185,13 @@ def list_tests(
     if search:
         query = query.filter(TestCatalogItem.name.ilike(f"%{search}%"))
 
-    items = query.order_by(TestCatalogItem.name).all()
-    return [serialize(t, db) for t in items]
+    from app.utils.batch import paginate, group_rows
+    items = paginate(query.order_by(TestCatalogItem.name, TestCatalogItem.id), limit, offset, response)
+    params = group_rows(db.query(TestCatalogParameter).filter(
+        TestCatalogParameter.test_catalog_item_id.in_([t.id for t in items if t.is_panel]),
+        TestCatalogParameter.is_active == True  # noqa: E712
+    ).order_by(TestCatalogParameter.display_order).all(), "test_catalog_item_id")
+    return [serialize(t, preloaded=params.get(t.id, [])) for t in items]
 
 
 @router.post("", status_code=201)

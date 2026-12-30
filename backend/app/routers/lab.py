@@ -492,16 +492,22 @@ def get_lab_queue(
 
     from app.models.admission import Admission
 
+    from app.utils.batch import by_id
+    patients_by_id = by_id(db, Patient, [o.patient_id for o in orders])
+    consults_by_id = by_id(db, Consultation, [o.consultation_id for o in orders])
+    tests_by_id = by_id(db, TestCatalogItem, [o.test_id for o in orders])
+    admissions_by_id = by_id(db, Admission, [o.admission_id for o in orders])
+
     result = []
     for o in orders:
-        patient = db.query(Patient).filter(Patient.id == o.patient_id).first()
-        consultation = db.query(Consultation).filter(Consultation.id == o.consultation_id).first()
-        catalog_test = db.query(TestCatalogItem).filter(TestCatalogItem.id == o.test_id).first() if o.test_id else None
+        patient = patients_by_id.get(o.patient_id)
+        consultation = consults_by_id.get(o.consultation_id)
+        catalog_test = tests_by_id.get(o.test_id)
 
         admission_ward = None
         admission_bed = None
         if o.admission_id:
-            admission = db.query(Admission).filter(Admission.id == o.admission_id).first()
+            admission = admissions_by_id.get(o.admission_id)
             if admission:
                 admission_ward = admission.ward
                 admission_bed = admission.bed_number
@@ -549,16 +555,22 @@ def _serialize_lab_orders(db: Session, orders: list) -> list:
     """Shared row-shaping for lab queue listings — factored out of
     get_lab_queue so get_admission_lab_queue doesn't duplicate it."""
     from app.models.admission import Admission
+    from app.utils.batch import by_id
+    patients_by_id = by_id(db, Patient, [o.patient_id for o in orders])
+    consults_by_id = by_id(db, Consultation, [o.consultation_id for o in orders])
+    tests_by_id = by_id(db, TestCatalogItem, [o.test_id for o in orders])
+    admissions_by_id = by_id(db, Admission, [o.admission_id for o in orders])
+
     result = []
     for o in orders:
-        patient = db.query(Patient).filter(Patient.id == o.patient_id).first()
-        consultation = db.query(Consultation).filter(Consultation.id == o.consultation_id).first()
-        catalog_test = db.query(TestCatalogItem).filter(TestCatalogItem.id == o.test_id).first() if o.test_id else None
+        patient = patients_by_id.get(o.patient_id)
+        consultation = consults_by_id.get(o.consultation_id)
+        catalog_test = tests_by_id.get(o.test_id)
 
         admission_ward = None
         admission_bed = None
         if o.admission_id:
-            admission = db.query(Admission).filter(Admission.id == o.admission_id).first()
+            admission = admissions_by_id.get(o.admission_id)
             if admission:
                 admission_ward = admission.ward
                 admission_bed = admission.bed_number

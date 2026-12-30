@@ -191,6 +191,44 @@
     update();
   }
 
+  // ---- FAQ page: filter the questions as you type (works in Hindi too)
+  function faqSearch() {
+    var box = $("[data-faq]");
+    if (!box) return;
+    var input = $("input", box), none = $(".sk-none span", box), items = $$(".faq details");
+    input.addEventListener("input", function () {
+      var q = input.value.trim().toLowerCase(), found = 0;
+      items.forEach(function (d) {
+        var on = d.textContent.toLowerCase().indexOf(q) > -1;
+        d.hidden = !on;
+        if (on) found++;
+      });
+      none.hidden = found > 0;
+    });
+  }
+
+  // ---- What's coming: filter by role; on narrow screens bring the opened demo into view
+  function roadmapFilter() {
+    var box = $("[data-filter]"), list = $("#rmList"), stage = $("#rmStage");
+    if (!box || !list || !stage) return;
+    var buttons = $$("button", box);
+    box.addEventListener("click", function (e) {
+      var b = e.target.closest("button");
+      if (!b) return;
+      var show = b.getAttribute("data-items").split(" ");
+      var items = $$(".rm-item", list);
+      buttons.forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+      items.forEach(function (t, i) { t.hidden = show.indexOf(String(i)) < 0; });
+      var open = items.filter(function (t) { return t.getAttribute("aria-selected") === "true"; })[0];
+      if (open && open.hidden) items.filter(function (t) { return !t.hidden; })[0].click();
+    });
+    list.addEventListener("click", function (e) {
+      if (!e.isTrusted || !e.target.closest(".rm-item")) return;
+      if (stage.getBoundingClientRect().top > list.getBoundingClientRect().bottom - 1)
+        stage.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    });
+  }
+
   function ready() {
     paint();
     if (document.getElementById("main") && document.getElementById("contact")) arrive();
@@ -206,6 +244,8 @@
     $$("[data-tabs]").forEach(tabs);
     yearToggle();
     planFinder();
+    faqSearch();
+    roadmapFilter();
     // the floating button steps aside while the demo form is on screen
     var float = $(".sk-float"), form = document.getElementById("contact");
     if (float && form && window.IntersectionObserver)

@@ -1158,16 +1158,19 @@ def list_active_admissions(search: str = "", ward_type_id: int = None, current_d
     if ward_type_id:
         query = query.filter(Admission.ward_type_id == ward_type_id)
     admissions = query.order_by(Admission.admission_date.desc()).all()
+    from app.utils.batch import by_id
+    patients_by_id = by_id(db, Patient, [a.patient_id for a in admissions])
+    ward_types = by_id(db, AdmissionWardType, [a.ward_type_id for a in admissions])
 
     out = []
     for a in admissions:
-        p = db.query(Patient).filter(Patient.id == a.patient_id).first()
+        p = patients_by_id.get(a.patient_id)
         if search:
             q = search.lower()
             haystack = " ".join(filter(None, [p.name if p else "", p.phone if p else "", p.patient_uid if p else "", a.diagnosis or ""])).lower()
             if q not in haystack:
                 continue
-        ward_type = db.query(AdmissionWardType).filter(AdmissionWardType.id == a.ward_type_id).first() if a.ward_type_id else None
+        ward_type = ward_types.get(a.ward_type_id)
         out.append({
             "id": a.public_token, "patient_id": a.patient_id, "patient_name": p.name if p else "Unknown",
             "patient_uid": p.patient_uid if p else None, "phone": p.phone if p else None,

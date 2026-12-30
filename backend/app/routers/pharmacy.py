@@ -130,11 +130,16 @@ def get_pharmacy_admission_queue(
         .all()
     )
 
+    from app.utils.batch import by_id
+    patients_by_id = by_id(db, Patient, [a.patient_id for _, a in orders])
+    medicines_by_id = by_id(db, HospitalMedicine, [o.medicine_id for o, _ in orders])
+    prescribers = by_id(db, Doctor, [o.prescribed_by for o, _ in orders])
+
     result = []
     for o, a in orders:
-        patient = db.query(Patient).filter(Patient.id == a.patient_id).first()
-        medicine = db.query(HospitalMedicine).filter(HospitalMedicine.id == o.medicine_id).first() if o.medicine_id else None
-        prescriber = db.query(Doctor).filter(Doctor.id == o.prescribed_by).first() if o.prescribed_by else None
+        patient = patients_by_id.get(a.patient_id)
+        medicine = medicines_by_id.get(o.medicine_id)
+        prescriber = prescribers.get(o.prescribed_by)
         result.append({
             "id": o.id,
             "admission_id": a.id,
