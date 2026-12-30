@@ -13,6 +13,9 @@ module.exports = {
     'why-scribekare': ['ScribeKare क्यों चुनें', 'एक जुड़ा हुआ system और AI scribe, clinic और hospital के लिए।']
   },
   s: {
+    'Keep holding…': 'दबाए रखें…', 'Prescription with QR created': 'QR वाला prescription बन गया',
+    'Sent to pharmacy': 'Pharmacy को भेज दिया', 'Added to patient record': 'Patient record में जुड़ गया', 'Try again': 'फिर से करें',
+    'Previous': 'पिछला', 'Next': 'अगला', 'Play tour': 'Tour चलाएँ', 'Pause tour': 'Tour रोकें', 'Preview, not live yet': 'Preview, अभी live नहीं',
     'hospital types': 'तरह के hospital', 'website languages': 'website भाषाएँ',
     'बुखार 3 दिन से है, body ache भी है. Paracetamol 500 twice a day, teen din ke liye. Rest करें और fluids ज़्यादा लें.': 'बुखार 3 दिन से है, body ache भी है. Paracetamol 500 twice a day, teen din ke liye. Rest करें और fluids ज़्यादा लें.',
     'Dictation': 'Dictation', 'Enterprise': 'Enterprise',

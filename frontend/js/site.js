@@ -273,14 +273,18 @@
     }
     $$(".sk-hold").forEach(function (btn) {
       var timer;
-      var stop = function () { clearTimeout(timer); btn.classList.remove("holding"); };
+      var stop = function () {
+        clearTimeout(timer); btn.classList.remove("holding");
+        if (!btn.classList.contains("done")) $("span", btn).textContent = "Confirm note";
+      };
       var start = function () {
         if (btn.classList.contains("done")) return;
-        stop(); btn.classList.add("holding");
+        stop(); btn.classList.add("holding"); $("span", btn).textContent = "Keep holding…";
         timer = setTimeout(function () {
           stop(); btn.classList.add("done"); btn.setAttribute("aria-disabled", "true");
           $("span", btn).textContent = "Confirmed by doctor";
           btn.nextElementSibling.hidden = true;
+          nextSteps(btn);
           var note = btn.closest(".sk-note");
           if (note) $$("[contenteditable]", note).forEach(function (p) { p.removeAttribute("contenteditable"); });
         }, 800);
@@ -323,7 +327,7 @@
   // ---- "Book a demo" leans toward a mouse pointer, never on touch
   function magnet() {
     if (reduce || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
-    $$(".sk-hero .hero-ctas .btn-primary, .hdr .sk-demo").forEach(function (b) {
+    $$(".sk-hero .hero-ctas .btn-primary, .hdr .sk-demo, .sk-hold").forEach(function (b) {
       b.addEventListener("pointermove", function (e) {
         var r = b.getBoundingClientRect();
         var x = (e.clientX - r.left - r.width / 2) / r.width, y = (e.clientY - r.top - r.height / 2) / r.height;
@@ -453,6 +457,93 @@
     }, { passive: true });
   }
 
+  // ---- what happens after "Confirm note" (sample only)
+  function nextSteps(btn) {
+    var box = document.createElement("div");
+    box.className = "sk-after"; box.setAttribute("role", "status");
+    box.innerHTML = "<ol><li>Prescription with QR created</li><li>Sent to pharmacy</li><li>Added to patient record</li></ol><button type='button'>Try again</button>";
+    btn.nextElementSibling.after(box);
+    $("button", box).addEventListener("click", function () {
+      btn.classList.remove("done"); btn.removeAttribute("aria-disabled");
+      $("span", btn).textContent = "Confirm note";
+      btn.nextElementSibling.hidden = false;
+      if (btn.closest("#sampleNote")) $$("#sampleNote p").slice(0, 3).forEach(function (p) { p.contentEditable = "true"; });
+      box.remove(); btn.focus();
+    });
+  }
+
+  // ---- header menu: one pill glides to the item under the pointer or focus
+  function navPill() {
+    var nav = $(".sk-nav");
+    if (!nav) return;
+    var p = document.createElement("i"), last = null;
+    p.className = "sk-navpill"; p.setAttribute("aria-hidden", "true");
+    nav.appendChild(p);
+    var current = function () { return $('.sk-link[aria-current="page"], .sk-link.on', nav); };
+    function at(x, w) { return "translateX(" + x + "px) scaleX(" + w / 100 + ")"; }
+    function move(el) {
+      if (!el || !el.offsetWidth) { p.style.opacity = 0; last = null; return; }
+      var r = el.getBoundingClientRect(), x = r.left - nav.getBoundingClientRect().left, w = r.width;
+      p.style.opacity = 1; p.style.transform = at(x, w);
+      if (last && last[0] !== x && !reduce && p.animate) {
+        var left = Math.min(last[0], x);
+        p.animate([{ transform: at(last[0], last[1]) }, { transform: at(left, Math.max(last[0] + last[1], x + w) - left), offset: .45 }, { transform: at(x, w) }], { duration: 300, easing: "ease-out" });
+      }
+      last = [x, w];
+    }
+    function follow(e) { var el = e.target.closest(".sk-nav > .sk-link, .sk-dd > .sk-link"); if (el) move(el); }
+    nav.addEventListener("pointerover", follow);
+    nav.addEventListener("focusin", follow);
+    nav.addEventListener("pointerleave", function () { move(current()); });
+    nav.addEventListener("focusout", function (e) { if (!nav.contains(e.relatedTarget)) move(current()); });
+    window.addEventListener("resize", function () { last = null; move(current()); });
+    if (document.fonts) document.fonts.ready.then(function () { last = null; move(current()); });
+    move(current());
+  }
+
+  // ---- What's coming: tour controls around the preview
+  function showcase() {
+    var stage = $("#rmStage"), list = $("#rmList");
+    if (!stage || !list) return;
+    var bar = document.createElement("div"), anim = null, playing = false;
+    bar.className = "sk-tour";
+    bar.innerHTML = "<span class='sk-tour-tag'>Preview, not live yet</span><b></b><button type='button'>Previous</button><button type='button'>Play tour</button><button type='button'>Next</button><i></i>";
+    stage.prepend(bar);
+    var btns = $$("button", bar), count = $("b", bar), line = $("i", bar);
+    function items() { return $$(".rm-item", list).filter(function (x) { return !x.hidden; }); }
+    function index() { return items().findIndex(function (x) { return x.getAttribute("aria-selected") === "true"; }); }
+    function show() { count.textContent = (index() + 1) + " / " + items().length; }
+    function step(d) {
+      var all = items();
+      all[(index() + d + all.length) % all.length].click();
+      if (playing) run();
+    }
+    function run() {
+      if (anim) { anim.onfinish = null; anim.cancel(); }
+      anim = line.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: 8000 });
+      anim.onfinish = function () { step(1); };
+    }
+    function play(on) {
+      playing = on;
+      btns[1].textContent = on ? "Pause tour" : "Play tour";
+      if (on) run(); else if (anim) { anim.onfinish = null; anim.cancel(); }
+    }
+    if (reduce || !line.animate) btns[1].hidden = true;
+    btns[0].addEventListener("click", function () { step(-1); });
+    btns[1].addEventListener("click", function () { play(!playing); });
+    btns[2].addEventListener("click", function () { step(1); });
+    stage.addEventListener("pointerdown", function (e) { if (playing && !bar.contains(e.target)) play(false); });
+    stage.addEventListener("focusin", function (e) { if (playing && !bar.contains(e.target)) play(false); });
+    bar.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowRight") step(1);
+      if (e.key === "ArrowLeft") step(-1);
+    });
+    if (window.IntersectionObserver)
+      new IntersectionObserver(function (es) { if (anim && playing) anim[es[0].isIntersecting ? "play" : "pause"](); }).observe(stage);
+    new MutationObserver(show).observe(list, { subtree: true, attributes: true, attributeFilter: ["aria-selected", "hidden"] });
+    show();
+  }
+
   // ---- header search
   function search() {
     var btn = $(".sk-findbtn"), box = $("#skFind"), data = $("#skIdx");
@@ -521,6 +612,8 @@
     dots();
     solutionFx();
     extras();
+    navPill();
+    showcase();
     try {
       var lang = $('[aria-controls="ddLang"]');
       if (lang && !reduce && lang.animate && !localStorage.getItem("sk_pulse")) {
