@@ -10,6 +10,9 @@
       {{nav2}}
     </nav>
     <div class="sk-cta">
+      <button class="sk-findbtn" type="button" aria-label="Search" aria-expanded="false" aria-controls="skFind">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+      </button>
       <div class="sk-dd sk-wide" data-dd>
         <button type="button" class="sk-link" aria-expanded="false" aria-controls="ddLang"><span class="sk-sr">Languages</span><span data-cur-lang>{{curLang}}</span><i class="sk-caret" aria-hidden="true"></i></button>
         <div class="sk-pop sk-pop-r" id="ddLang" hidden>{{langs}}</div>
@@ -23,6 +26,11 @@
       <button class="sk-burger" id="menuBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mnav"><i aria-hidden="true"></i></button>
     </div>
   </div>
+  <div class="sk-find" id="skFind" hidden>
+    <input type="search" aria-label="Search this site" placeholder="Search pages and questions" aria-controls="skHits" autocomplete="off">
+    <p class="sk-count" role="status" hidden><b></b> <span>results</span></p>
+    <ul id="skHits"></ul>
+  </div>
   <div class="sk-mnav" id="mnav" hidden>
     <div class="sk-scrim" data-close></div>
     <div class="sk-panel" role="dialog" aria-modal="true" aria-label="Mobile">
@@ -30,7 +38,7 @@
       <nav aria-label="Mobile">{{mobile}}<a href="/login">Login</a></nav>
       <h4>Languages</h4>
       <div class="sk-row">{{langs}}</div>
-      <button class="sk-theme sk-theme-row" type="button" data-theme-toggle aria-pressed="false">Dark theme<i class="sk-switch" aria-hidden="true"></i></button>
+      <button class="sk-theme sk-theme-row" type="button" data-theme-toggle role="switch" aria-checked="false">Dark theme<i class="sk-switch" aria-hidden="true"></i></button>
       <a class="btn btn-primary btn-block" href="#contact">Book a demo</a>
     </div>
   </div>

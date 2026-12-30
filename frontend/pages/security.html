@@ -35,7 +35,7 @@
   <link rel="stylesheet" href="/css/site.css"><link rel="stylesheet" href="/css/chrome.css">
   <script src="/js/site.js"></script>
   
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"><script src="/js/lang.js" defer></script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,500&family=Noto+Serif+Devanagari:wght@600;700&display=swap"><script src="/js/lang.js" defer></script>
 <link rel="alternate" hreflang="en-IN" href="https://www.scribekare.com/security"><link rel="alternate" hreflang="hi-IN" href="https://www.scribekare.com/hi/security"><link rel="alternate" hreflang="x-default" href="https://www.scribekare.com/security">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.scribekare.com/"},{"@type":"ListItem","position":2,"name":"Patient data deserves care","item":"https://www.scribekare.com/security"}]}]}</script>
 </head>
@@ -229,6 +229,9 @@
       <a href="/pricing" class="sk-link">Pricing</a><a href="/whats-coming" class="sk-link">What's coming</a><a href="/about-contact" class="sk-link">About & Contact</a>
     </nav>
     <div class="sk-cta">
+      <button class="sk-findbtn" type="button" aria-label="Search" aria-expanded="false" aria-controls="skFind">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+      </button>
       <div class="sk-dd sk-wide" data-dd>
         <button type="button" class="sk-link" aria-expanded="false" aria-controls="ddLang"><span class="sk-sr">Languages</span><span data-cur-lang>English</span><i class="sk-caret" aria-hidden="true"></i></button>
         <div class="sk-pop sk-pop-r" id="ddLang" hidden><a href="/security" hreflang="en-IN" lang="en-IN" data-lang="en" aria-current="true">English</a><a href="/hi/security" hreflang="hi" lang="hi" data-lang="hi">हिन्दी</a></div>
@@ -242,6 +245,11 @@
       <button class="sk-burger" id="menuBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mnav"><i aria-hidden="true"></i></button>
     </div>
   </div>
+  <div class="sk-find" id="skFind" hidden>
+    <input type="search" aria-label="Search this site" placeholder="Search pages and questions" aria-controls="skHits" autocomplete="off">
+    <p class="sk-count" role="status" hidden><b></b> <span>results</span></p>
+    <ul id="skHits"></ul>
+  </div>
   <div class="sk-mnav" id="mnav" hidden>
     <div class="sk-scrim" data-close></div>
     <div class="sk-panel" role="dialog" aria-modal="true" aria-label="Mobile">
@@ -249,7 +257,7 @@
       <nav aria-label="Mobile"><a href="/">Home</a><a href="/features">Features</a><a href="/ai-medical-scribe-india">AI Scribe</a><h4>Solutions</h4><a href="/clinic-software">Clinic</a><a href="/nursing-home-software">Nursing Home</a><a href="/hospital-management-software">Hospital</a><a href="/pricing">Pricing</a><a href="/whats-coming">What's coming</a><a href="/about-contact">About & Contact</a><a href="/login">Login</a></nav>
       <h4>Languages</h4>
       <div class="sk-row"><a href="/security" hreflang="en-IN" lang="en-IN" data-lang="en" aria-current="true">English</a><a href="/hi/security" hreflang="hi" lang="hi" data-lang="hi">हिन्दी</a></div>
-      <button class="sk-theme sk-theme-row" type="button" data-theme-toggle aria-pressed="false">Dark theme<i class="sk-switch" aria-hidden="true"></i></button>
+      <button class="sk-theme sk-theme-row" type="button" data-theme-toggle role="switch" aria-checked="false">Dark theme<i class="sk-switch" aria-hidden="true"></i></button>
       <a class="btn btn-primary btn-block" href="/about-contact#contact">Book a demo</a>
     </div>
   </div>
@@ -336,6 +344,7 @@
   <script src="/js/pricing-catalog.js"></script>
   <script src="/js/update-check.js"></script>
   <script src="/js/home.js"></script>
+<script type="application/json" id="skIdx">[["ScribeKare Pricing: Clinic and Hospital Plans","/pricing"],["What's Coming Next in ScribeKare","/whats-coming"],["ScribeKare Features for Every Hospital Role","/features"],["ScribeKare: Hospital & Clinic Software with AI Scribe","/"],["Patient Portal for Hospitals | ScribeKare","/patient-portal"],["Hospital Software Built for India | ScribeKare","/built-for-india"],["ScribeKare FAQ: Plans, Setup and Data Safety","/faq"],["How do we get started?","/faq"],["Is our data safe?","/faq"],["Which plan should we choose?","/faq"],["Which languages does it support?","/faq"],["How does the AI scribe work?","/faq"],["How much does ScribeKare cost?","/faq"],["Do you offer a free trial?","/faq"],["Can we switch plans later?","/faq"],["Does it send WhatsApp messages automatically?","/faq"],["AI Medical Scribe for Indian Doctors | ScribeKare","/ai-medical-scribe-india"],["Patient Data Security | ScribeKare","/security"],["Why ScribeKare: What Makes It Different","/why-scribekare"],["Clinic Management Software in India | ScribeKare","/clinic-software"],["Nursing Home Software with IPD | ScribeKare","/nursing-home-software"],["Hospital Management Software India | ScribeKare","/hospital-management-software"],["About ScribeKare and Contact","/about-contact"],["Privacy Policy — ScribeKare","/pages/privacy"],["Terms of Service — ScribeKare","/pages/terms"]]</script>
 </body>
 
 </html>

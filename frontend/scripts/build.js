@@ -49,7 +49,7 @@ function chrome(lang, slug) {
 }
 
 // Fonts (display=swap; the CSS falls back to system fonts)
-const FONTS = '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">';
+const FONTS = '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,500&family=Noto+Serif+Devanagari:wght@600;700&display=swap">';
 
 const vm = require('vm');
 const window = {};
@@ -166,12 +166,23 @@ const homeTop = () => sec('top')
     return `<a class="card sk-aud-c reveal" href="/${slug}">${icon(h.icon)}<h3>${h.label}</h3><p>${h.tagline}</p><ul>${h.facts.map(f => `<li>${f}</li>`).join('')}</ul></a>`;
   }).join(''))
   .replace('{{roles}}', () => sec('features'))
+  .replace('{{from3}}', () => PR.hospitalTypes.filter(h => h.tiers.length).map(h => `<a class="card" href="/pricing"><span>${h.label} from</span><strong>${PR.priceText(PR.lowestYear1(h))}</strong></a>`).join(''))
   .split('<!--home-more-->');
 const homeEnd = () => `<section class="section alt" aria-labelledby="h-price"><div class="wrap sk-price reveal"><h2 id="h-price">From ${low} a year</h2><p>${PR.PRICE_NOTE}</p><a class="btn btn-primary btn-lg" href="#plans">See plans</a></div></section>
 <section class="section" aria-labelledby="h-safe"><div class="wrap"><div class="sec-head reveal"><h2 id="h-safe">Patient data deserves care</h2></div><ul class="sk-safe reveal">${[...sec('security').matchAll(/<h3>([\s\S]*?)<\/h3>/g)].map(m => `<li>${icon('shield')}<a href="/security">${m[1]}</a></li>`).join('')}</ul></div></section>`;
 
+const homeFinder = () => {
+  const own = { clinic: 'clinic-software', nursing_home: 'nursing-home-software', hospital: 'hospital-management-software' };
+  const results = PR.hospitalTypes.flatMap(h => h.tiers.map(t => `<div data-r="${h.key}:${t.label}" hidden><h3>${h.label} ${t.label}</h3><p><strong>${PR.priceText(t.year1)}</strong> <span>first year</span></p><a class="btn btn-primary" href="/${own[h.key]}#plan-${t.key}">See this plan</a></div>`)).join('');
+  return `<section class="section" id="finder"><div class="wrap"><div class="sec-head reveal"><h2>Plan finder</h2></div><div class="card sk-finder" data-finder>
+<form><label>Number of doctors<input type="number" name="doctors" min="1" max="500" value="1" inputmode="numeric"></label>
+<label>Number of beds<input type="number" name="beds" min="0" max="5000" value="0" inputmode="numeric"></label>
+<label>AI scribe<select name="ai"><option value="Basic">Not needed</option><option value="Dictation">Dictation</option><option value="Consultation">Consultation</option></select></label></form>
+<div class="sk-result" aria-live="polite">${results}<div data-r="enterprise" hidden><h3>Enterprise</h3><p>Pricing is set around your needs.</p><a class="btn btn-primary" href="#contact">Tell us your needs</a></div></div></div></div></section>`;
+};
+
 const BODIES = {
-  '': t => homeTop()[0] + sec('problem') + homeTop()[1] + homeEnd()
+  '': t => homeTop()[0] + sec('problem') + homeTop()[1] + homeFinder() + homeEnd()
     + block(t.teaserTitle, `<div class="tz">${t.teasers.map(([href, h, p]) => `<a class="card tz-c" href="${href}"><h3>${h}</h3><p>${p.replace('{{from}}', low)}</p></a>`).join('')}</div>`, true)
     + faq(qa.slice(0, 4)) + sec('contact'),
   features: () => asH1(sec('features')) + band(),
@@ -439,5 +450,18 @@ for (const prefix of ['', 'hi/']) for (const d of ['privacy', 'terms']) {
   const crumbs = [[prefix ? 'होम' : 'Home', SITE + (prefix ? '/hi' : '/')], [d === 'privacy' ? 'Privacy Policy' : 'Terms of Service', url]];
   const ld = { '@context': 'https://schema.org', '@graph': [{ '@type': 'BreadcrumbList', itemListElement: crumbs.map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) }] };
   fs.writeFileSync(f, html.replace('</head>', () => `${tags}<script type="application/ld+json">${JSON.stringify(ld)}</script>\n</head>`));
+}
+// Header search: page titles and FAQ questions, placed inside each page
+for (const prefix of ['', 'hi/']) {
+  const files = [...done, 'privacy', 'terms'].map(s => [path.join(ROOT, 'pages', prefix, (s || 'home') + '.html'), s]);
+  const idx = [];
+  for (const [f, s] of files) {
+    const h = fs.readFileSync(f, 'utf8');
+    const url = prefix ? '/hi' + (s ? '/' + s : '') : (s === 'privacy' || s === 'terms' ? '/pages/' : '/') + s;
+    idx.push([text(h.match(/<title>([\s\S]*?)<\/title>/)[1]), url]);
+    if (s === 'faq') for (const m of h.matchAll(/<summary>([\s\S]*?)<\/summary>/g)) idx.push([text(m[1]), url]);
+  }
+  const data = `<script type="application/json" id="skIdx">${JSON.stringify(idx).replace(/</g, '\\u003c')}</script>\n</body>`;
+  for (const [f] of files) fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('</body>', () => data));
 }
 console.log(`SEO done: ${urls.length} URLs`);

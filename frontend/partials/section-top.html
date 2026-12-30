@@ -1,6 +1,7 @@
 <section class="hero" id="top" aria-labelledby="h-hero">
-      <div class="wrap hero-grid">
+      <div class="wrap sk-hero">
         <div>
+          <p class="sk-kicker">Made for Indian clinics, nursing homes and hospitals</p>
           <h1 id="h-hero">Run your whole hospital on <span class="grad">one connected system.</span></h1>
           <p class="lead">OPD, pharmacy, pathology lab, billing, admissions and a patient portal, working together.
             Built for Indian hospitals and nursing homes.</p>
@@ -23,6 +24,31 @@
           </p>
         </div>
 
+        <div class="sk-live">
+          <div class="card sk-mock" data-tilt>
+            <div class="sk-mock-h"><h3>Doctor queue</h3><span>Sample</span></div>
+            <ul class="sk-rows" id="skQueue">
+              <li><span>Demo patient A</span><b>In consultation</b></li>
+              <li><span>Demo patient C</span><b>Waiting</b></li>
+              <li><span>Demo patient D</span><b>Waiting</b></li>
+            </ul>
+          </div>
+          <div class="card sk-mock" data-tilt>
+            <div class="sk-mock-h"><h3>AI note draft</h3><span>Sample</span></div>
+            <p lang="hi">“तीन दिन से बुखार है। वायरल फ़ीवर लगता है। पैरासिटामोल 500, सुबह-शाम, तीन दिन।”</p>
+            <p>Diagnosis<br><strong>Viral fever</strong></p>
+            <p>Medicine<br><strong>Paracetamol 500 mg · 1-0-1 · 3 days</strong></p>
+            <button type="button" class="btn btn-primary sk-hold" aria-describedby="skHint"><span>Confirm note</span></button>
+            <p id="skHint">Hold to confirm</p>
+          </div>
+        </div>
+        <div class="sk-3">
+          <div class="card"><h3>OPD and tokens</h3><p>Reception to doctor in one queue</p></div>
+          <div class="card"><h3>AI scribe</h3><p>Hindi, English or mixed</p></div>
+          <div class="card"><h3>Pharmacy and lab</h3><p>Batch, expiry, H1/X, QR reports</p></div>
+        </div>
+        <p class="sk-facts"><span><b data-count>3</b> <span>hospital types</span></span> <span><b data-count>2</b> <span>website languages</span></span></p>
+        <div class="sk-3">{{from3}}</div>
         <div class="mock reveal">
           <div class="mock-tabs" role="tablist" aria-label="Product preview">
             <button type="button" role="tab" id="mt-1" aria-selected="true" aria-controls="mp-1">Doctor queue</button>
@@ -78,7 +104,7 @@
                           <th>Token</th>
                           <th>Patient</th>
                           <th>Vitals status</th>
-                          <th>Action</th>
+                          <th>Next step</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -232,7 +258,7 @@
     <div>
       <span class="eyebrow">AI scribe</span>
       <h2 id="h-try">Your doctors talk. The note writes itself.</h2>
-      <p class="sk-quote">बुखार 3 दिन से है, body ache भी है. Paracetamol 500 twice a day, teen din ke liye.</p>
+      <p class="sk-quote">बुखार 3 दिन से है, body ache भी है. Paracetamol 500 twice a day, teen din ke liye. Rest करें और fluids ज़्यादा लें.</p>
       <div class="hero-ctas">
         <button type="button" class="btn btn-primary" id="playSample">Play sample</button>
         <a class="btn btn-ghost" href="/ai-medical-scribe-india">See how it works</a>
@@ -244,6 +270,8 @@
       <p>Complaint: fever for 3 days, body ache</p>
       <p>Advice: rest, plenty of fluids</p>
       <p>Rx: Paracetamol 500 mg · 1 tab · twice daily · 3 days</p>
+      <button type="button" class="btn btn-primary sk-hold"><span>Confirm note</span></button>
+      <small>Hold to confirm</small>
       <p><strong>The AI drafts. The doctor decides.</strong></p>
     </div>
   </div>

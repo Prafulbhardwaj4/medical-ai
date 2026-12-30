@@ -35,7 +35,7 @@
   <link rel="stylesheet" href="/css/site.css"><link rel="stylesheet" href="/css/chrome.css">
   <script src="/js/site.js"></script>
   
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"><script src="/js/lang.js" defer></script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,500&family=Noto+Serif+Devanagari:wght@600;700&display=swap"><script src="/js/lang.js" defer></script>
 <link rel="alternate" hreflang="en-IN" href="https://www.scribekare.com/faq"><link rel="alternate" hreflang="hi-IN" href="https://www.scribekare.com/hi/faq"><link rel="alternate" hreflang="x-default" href="https://www.scribekare.com/faq">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.scribekare.com/"},{"@type":"ListItem","position":2,"name":"Questions hospital owners ask","item":"https://www.scribekare.com/faq"}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"How do we get started?","acceptedAnswer":{"@type":"Answer","text":"Your hospital admin creates staff accounts for each role. You then load your tests and medicines from ready-made master lists: tick what you offer and type your prices, or upload a small Excel file. Setup by our team is included in the Hospital plans, and for Enterprise we plan it around your needs."}},{"@type":"Question","name":"Is our data safe?","acceptedAnswer":{"@type":"Answer","text":"Access is role-based, so each person sees only what their job needs. Each hospital's data is kept separate from every other hospital. Important actions are recorded in an audit trail, and connections are encrypted with HTTPS."}},{"@type":"Question","name":"Which plan should we choose?","acceptedAnswer":{"@type":"Answer","text":"Clinic is for one doctor, and a second doctor can be added. Nursing Home includes 3 doctors (a 4th can be added) and adds admissions, wards and staff chat. Hospital includes 6 doctors (a 7th can be added). Enterprise is for hospital groups and large organisations, priced on demand. Every type has a Basic plan, plus Dictation and Consultation plans with the AI scribe, and clinics also have Plus, which adds lab and pharmacy. Tell us about your hospital in the contact form and we will suggest one."}},{"@type":"Question","name":"Which languages does it support?","acceptedAnswer":{"@type":"Answer","text":"The AI scribe understands Indian languages, even when a doctor mixes them in the same sentence. Hindi and English are supported today, and more Indian languages are planned."}},{"@type":"Question","name":"How does the AI scribe work?","acceptedAnswer":{"@type":"Answer","text":"The doctor speaks during the consultation. The system drafts the note and a prescription. The doctor reviews, edits and confirms. The AI never finalises anything on its own. It is available on the Dictation and Consultation plans."}},{"@type":"Question","name":"How much does ScribeKare cost?","acceptedAnswer":{"@type":"Answer","text":"Plans are flat yearly prices, excluding GST. Clinic plans start at ₹18,999 in the first year (₹16,999 from year 2). Nursing Home plans start at ₹64,999 and Hospital plans at ₹1,84,999 in the first year. The AI scribe plans cost more because they include scribe credits. See the Plans section for every plan."}},{"@type":"Question","name":"Do you offer a free trial?","acceptedAnswer":{"@type":"Answer","text":"Yes. You can try ScribeKare free for 7 days or for your first 200 patients, whichever comes first. Book a demo and we will set it up."}},{"@type":"Question","name":"Can we switch plans later?","acceptedAnswer":{"@type":"Answer","text":"Yes. Tell us and we will move your hospital to the plan you need. Features of the new plan are available once the change is made."}},{"@type":"Question","name":"Does it send WhatsApp messages automatically?","acceptedAnswer":{"@type":"Answer","text":"Yes. ScribeKare sends appointment reminders and tokens to patients on WhatsApp."}}]}]}</script>
 </head>
@@ -229,6 +229,9 @@
       <a href="/pricing" class="sk-link">Pricing</a><a href="/whats-coming" class="sk-link">What's coming</a><a href="/about-contact" class="sk-link">About & Contact</a>
     </nav>
     <div class="sk-cta">
+      <button class="sk-findbtn" type="button" aria-label="Search" aria-expanded="false" aria-controls="skFind">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+      </button>
       <div class="sk-dd sk-wide" data-dd>
         <button type="button" class="sk-link" aria-expanded="false" aria-controls="ddLang"><span class="sk-sr">Languages</span><span data-cur-lang>English</span><i class="sk-caret" aria-hidden="true"></i></button>
         <div class="sk-pop sk-pop-r" id="ddLang" hidden><a href="/faq" hreflang="en-IN" lang="en-IN" data-lang="en" aria-current="true">English</a><a href="/hi/faq" hreflang="hi" lang="hi" data-lang="hi">हिन्दी</a></div>
@@ -242,6 +245,11 @@
       <button class="sk-burger" id="menuBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mnav"><i aria-hidden="true"></i></button>
     </div>
   </div>
+  <div class="sk-find" id="skFind" hidden>
+    <input type="search" aria-label="Search this site" placeholder="Search pages and questions" aria-controls="skHits" autocomplete="off">
+    <p class="sk-count" role="status" hidden><b></b> <span>results</span></p>
+    <ul id="skHits"></ul>
+  </div>
   <div class="sk-mnav" id="mnav" hidden>
     <div class="sk-scrim" data-close></div>
     <div class="sk-panel" role="dialog" aria-modal="true" aria-label="Mobile">
@@ -249,7 +257,7 @@
       <nav aria-label="Mobile"><a href="/">Home</a><a href="/features">Features</a><a href="/ai-medical-scribe-india">AI Scribe</a><h4>Solutions</h4><a href="/clinic-software">Clinic</a><a href="/nursing-home-software">Nursing Home</a><a href="/hospital-management-software">Hospital</a><a href="/pricing">Pricing</a><a href="/whats-coming">What's coming</a><a href="/about-contact">About & Contact</a><a href="/login">Login</a></nav>
       <h4>Languages</h4>
       <div class="sk-row"><a href="/faq" hreflang="en-IN" lang="en-IN" data-lang="en" aria-current="true">English</a><a href="/hi/faq" hreflang="hi" lang="hi" data-lang="hi">हिन्दी</a></div>
-      <button class="sk-theme sk-theme-row" type="button" data-theme-toggle aria-pressed="false">Dark theme<i class="sk-switch" aria-hidden="true"></i></button>
+      <button class="sk-theme sk-theme-row" type="button" data-theme-toggle role="switch" aria-checked="false">Dark theme<i class="sk-switch" aria-hidden="true"></i></button>
       <a class="btn btn-primary btn-block" href="/about-contact#contact">Book a demo</a>
     </div>
   </div>
@@ -352,6 +360,7 @@
   <script src="/js/pricing-catalog.js"></script>
   <script src="/js/update-check.js"></script>
   <script src="/js/home.js"></script>
+<script type="application/json" id="skIdx">[["ScribeKare Pricing: Clinic and Hospital Plans","/pricing"],["What's Coming Next in ScribeKare","/whats-coming"],["ScribeKare Features for Every Hospital Role","/features"],["ScribeKare: Hospital & Clinic Software with AI Scribe","/"],["Patient Portal for Hospitals | ScribeKare","/patient-portal"],["Hospital Software Built for India | ScribeKare","/built-for-india"],["ScribeKare FAQ: Plans, Setup and Data Safety","/faq"],["How do we get started?","/faq"],["Is our data safe?","/faq"],["Which plan should we choose?","/faq"],["Which languages does it support?","/faq"],["How does the AI scribe work?","/faq"],["How much does ScribeKare cost?","/faq"],["Do you offer a free trial?","/faq"],["Can we switch plans later?","/faq"],["Does it send WhatsApp messages automatically?","/faq"],["AI Medical Scribe for Indian Doctors | ScribeKare","/ai-medical-scribe-india"],["Patient Data Security | ScribeKare","/security"],["Why ScribeKare: What Makes It Different","/why-scribekare"],["Clinic Management Software in India | ScribeKare","/clinic-software"],["Nursing Home Software with IPD | ScribeKare","/nursing-home-software"],["Hospital Management Software India | ScribeKare","/hospital-management-software"],["About ScribeKare and Contact","/about-contact"],["Privacy Policy — ScribeKare","/pages/privacy"],["Terms of Service — ScribeKare","/pages/terms"]]</script>
 </body>
 
 </html>
