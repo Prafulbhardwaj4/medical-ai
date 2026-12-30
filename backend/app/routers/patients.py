@@ -3012,9 +3012,13 @@ def add_patient_allergy(patient_id: int, body: PatientAllergyIn, current_doctor:
 def retract_patient_allergy(patient_id: int, allergy_id: int, current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
     if current_doctor.role.value not in ["doctor", "nurse", "admin"]:
         raise HTTPException(status_code=403, detail="Not authorized")
-    allergy = db.query(PatientAllergy).filter(PatientAllergy.id == allergy_id, PatientAllergy.patient_id == patient_id).first()
+    allergy = db.query(PatientAllergy).filter(
+        PatientAllergy.id == allergy_id, PatientAllergy.patient_id == patient_id,
+        PatientAllergy.hospital_id == current_doctor.hospital_id,
+    ).first()
     if not allergy:
         raise HTTPException(status_code=404, detail="Allergy record not found")
     allergy.is_active = False
     db.commit()
+    log_action(db, current_doctor, action="allergy_retracted", target_type="patient", target_id=patient_id)
     return {"message": "Allergy retracted"}

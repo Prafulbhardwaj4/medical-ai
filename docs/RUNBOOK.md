@@ -32,6 +32,8 @@ Typical start command (check the one set in Render): `uvicorn app.main:app --hos
 
 **Data damage:** restore from a backup into a scratch database (section 6), compare, and copy back only what is needed. Never restore over the live database without a second person looking.
 
+**Migration 0009 (indexes only):** safe to leave in place when rolling the code back. It briefly blocks writes to each table while indexing, so deploy outside OPD hours.
+
 ## 4. Migrations as a release step
 
 Today every start runs the migrations (`RUN_MIGRATIONS_ON_BOOT=true`). To run them once, before the new code starts:
@@ -70,6 +72,8 @@ bash scripts/restore_test.sh file.gpg   # or a file you downloaded
 It restores into a scratch database, checks the table count, the migration version and row counts (hospitals and doctors must not be empty), prints PASS or FAIL and removes the scratch database. A FAIL means do not trust that backup.
 
 **Restore for real:** download the newest backup, decrypt with `gpg --decrypt`, restore into a NEW database with `pg_restore --no-owner --no-privileges -d <new database> file.dump`, check it, then point `DATABASE_URL` at it. Keep the old database until everything is verified.
+
+**Monthly checklist:** (1) last night's backup workflow is green, (2) `restore_test.sh` prints PASS, (3) the passphrase copy outside GitHub still opens a backup, (4) note the date and result.
 
 ## 7. Key rotation
 
@@ -141,6 +145,16 @@ Default is the server's disk, which Render wipes on every deploy for free instan
 | `python scripts/list_duplicate_day_end_closes.py` | Duplicate day-end rows (read only). |
 
 Database for these comes from `--database-url`, else `DATABASE_URL`.
+
+### Uptime monitoring (UptimeRobot, free, 5-minute checks)
+
+1. Sign up at uptimerobot.com and add your email (and phone app) as an alert contact.
+2. Add HTTP(s) monitors:
+   - `https://medical-ai-mvv1.onrender.com/health` (API and database)
+   - `https://scribekare.com` (website)
+   - `https://scribekare.com/login` (app entry)
+3. Alert after 2 failed checks. Use `/ready` for the host's or load balancer's health check, not for alerts.
+4. Once, stop a staging API and confirm the alert arrives.
 
 ## 13. Environment variables
 

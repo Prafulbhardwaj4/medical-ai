@@ -875,6 +875,14 @@ def update_hospital_details(
                 raise HTTPException(status_code=400, detail="Logo must be a PNG or JPEG image")
             if len(logo) > 700_000:
                 raise HTTPException(status_code=400, detail="Logo image is too large (max ~500KB)")
+            if logo != hospital.logo_base64:
+                import base64
+                try:
+                    raw = base64.b64decode(logo.split(",", 1)[1], validate=True)
+                except ValueError:
+                    raw = b""
+                if not raw.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff")):
+                    raise HTTPException(status_code=400, detail="Logo must be a PNG or JPEG image")
             hospital.logo_base64 = logo
     if payload.consultation_gst_percent is not None:
         hospital.consultation_gst_percent = payload.consultation_gst_percent or None

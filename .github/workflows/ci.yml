@@ -42,6 +42,12 @@ jobs:
             backend/requirements-dev.txt
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
+      - name: Lint (syntax errors and undefined names)
+        run: |
+          pip install ruff==0.14.0
+          ruff check --select E9,F63,F7,F82 app scripts evaluation tests
+      - name: Golden-set scorecard
+        run: python -m evaluation.run
       - name: Migrations apply to an empty PostgreSQL database
         env:
           DATABASE_URL: postgresql+psycopg2://med:med@localhost:5432/medtest

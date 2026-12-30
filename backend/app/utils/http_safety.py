@@ -25,11 +25,14 @@ class SecurityHeadersMiddleware:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
 
+        logged_in = any(k == b"authorization" for k, _ in scope.get("headers", []))
+
         async def _send(message):
             if message["type"] == "http.response.start":
                 headers = list(message.get("headers", []))
                 present = {k.lower() for k, _ in headers}
-                for k, v in _SECURITY_HEADERS + ((_HSTS,) if self.hsts else ()):
+                no_store = ((b"cache-control", b"no-store"),) if logged_in else ()
+                for k, v in _SECURITY_HEADERS + no_store + ((_HSTS,) if self.hsts else ()):
                     if k not in present:
                         headers.append((k, v))
                 message = {**message, "headers": headers}

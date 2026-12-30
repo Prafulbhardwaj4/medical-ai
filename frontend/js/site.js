@@ -17,13 +17,28 @@
     $$("[data-theme-toggle]").forEach(function (b) { b.setAttribute(b.getAttribute("role") === "switch" ? "aria-checked" : "aria-pressed", String(on)); });
   }
   function apply(t) { root.setAttribute("data-theme", t); paint(); }
+  var fadeTimer;
+  function swap(t) {
+    if (reduce) { apply(t); return; }
+    if (document.startViewTransition) {
+      root.classList.add("sk-vt");
+      var done = function () { root.classList.remove("sk-vt"); };
+      document.startViewTransition(function () { apply(t); }).finished.then(done, done);
+      return;
+    }
+    root.classList.add("sk-fade");
+    void root.offsetWidth;
+    apply(t);
+    clearTimeout(fadeTimer);
+    fadeTimer = setTimeout(function () { root.classList.remove("sk-fade"); }, 350);
+  }
   apply(current());
   if (mq && mq.addEventListener) mq.addEventListener("change", function () { if (!stored()) apply(current()); });
   document.addEventListener("click", function (e) {
     if (!(e.target.closest && e.target.closest("[data-theme-toggle]"))) return;
     var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
     try { localStorage.setItem(KEY, next); } catch (err) { /* blocked storage: lasts for this page */ }
-    apply(next);
+    swap(next);
   });
 
   // ---- clean in-page links
@@ -119,28 +134,41 @@
 
   // ---- home: the hero preview moves through its tabs; the scribe sample plays on click
   function homeScene() {
-    var mock = $(".hero .mock"), pause = $("#mockPause"), play = $("#playSample");
-    if (play) play.addEventListener("click", function () {
-      var note = $("#sampleNote");
-      note.classList.remove("play"); void note.offsetWidth; note.classList.add("play");
-    });
+    var mock = $(".hero .mock"), pause = $("#mockPause");
     if (!mock || !pause) return;
-    if (reduce) { pause.hidden = true; return; }
-    var tabs = $$('.mock-tabs [role="tab"]', mock), stopped = false, held = false;
-    function stop(on) { stopped = on; pause.setAttribute("aria-pressed", String(on)); }
-    mock.addEventListener("pointerenter", function () { held = true; });
-    mock.addEventListener("pointerleave", function () { held = false; });
+    var tabs = $$('.mock-tabs [role="tab"]', mock), bar = $(".sk-prog i", mock);
+    var stopped = false, hover = false, seen = false, last = 0, done = 0, shown = 0;
+    function reset(p) {
+      $$("[data-before]", p).forEach(function (x) { x.hidden = false; });
+      $$("[data-after]", p).forEach(function (x) { x.hidden = true; });
+      $$("[data-demo]", p).forEach(function (x) { x.disabled = false; });
+    }
     mock.addEventListener("click", function (e) {
-      if (!e.isTrusted) return;              // ignore the automatic tab changes
-      if (e.target.closest("#mockPause")) stop(!stopped);
-      else stop(true);
+      var b = e.target.closest("[data-demo]");
+      if (b) {
+        var p = b.closest(".app-panel");
+        $$("[data-before]", p).forEach(function (x) { x.hidden = true; });
+        $$("[data-after]", p).forEach(function (x) { x.hidden = false; });
+        b.disabled = true;
+      }
+      if (!e.isTrusted) return;
+      last = Date.now(); done = 0;
+      if (e.target.closest("#mockPause")) { stopped = !stopped; pause.setAttribute("aria-pressed", String(stopped)); last = 0; }
     });
-    mock.addEventListener("keydown", function () { stop(true); });
+    ["keydown", "pointerdown"].forEach(function (t) { mock.addEventListener(t, function () { last = Date.now(); done = 0; }); });
+    mock.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") hover = true; });
+    mock.addEventListener("pointerleave", function () { hover = false; });
+    if (reduce || !window.IntersectionObserver) { $(".sk-auto", mock).hidden = true; }
+    else new IntersectionObserver(function (es) { seen = es[0].isIntersecting; }, { threshold: 0.3 }).observe(mock);
     setInterval(function () {
-      if (stopped || held || document.hidden || window.scrollY > window.innerHeight) return;
       var i = tabs.findIndex(function (t) { return t.getAttribute("aria-selected") === "true"; });
-      tabs[(i + 1) % tabs.length].click();
-    }, 4500);
+      if (i !== shown) { shown = i; done = 0; reset(document.getElementById(tabs[i].getAttribute("aria-controls"))); }
+      if (!reduce && seen && !stopped && !hover && !document.hidden && Date.now() - last > 5000) {
+        done += 100;
+        if (done >= 6000) { done = 0; tabs[(i + 1) % tabs.length].click(); }
+      }
+      bar.style.width = done / 60 + "%";
+    }, 100);
   }
 
   // ---- solution pages: journey tabs, Year 1 / Year 2, plan finder
@@ -185,7 +213,15 @@
       })[0];
       var key = type ? type.key + ":" + form.ai.value : "enterprise";
       $$("[data-r]", box).forEach(function (r) { r.hidden = r.getAttribute("data-r") !== key; });
+      var kind = type ? type.key : "enterprise";
+      $$("[data-who]", box).forEach(function (w) { w.hidden = w.getAttribute("data-who") !== kind; });
+      $$("[data-pick]", box).forEach(function (c) { c.setAttribute("aria-pressed", String(c.getAttribute("data-pick") === kind)); });
     }
+    $$("[data-pick]", box).forEach(function (c) {
+      c.addEventListener("click", function () {
+        form.doctors.value = c.getAttribute("data-d"); form.beds.value = c.getAttribute("data-b"); update();
+      });
+    });
     form.addEventListener("input", update);
     form.addEventListener("submit", function (e) { e.preventDefault(); });
     update();
@@ -285,8 +321,6 @@
           $("span", btn).textContent = "Confirmed by doctor";
           btn.nextElementSibling.hidden = true;
           nextSteps(btn);
-          var note = btn.closest(".sk-note");
-          if (note) $$("[contenteditable]", note).forEach(function (p) { p.removeAttribute("contenteditable"); });
         }, 800);
       };
       var isKey = function (e) { return e.key === " " || e.key === "Enter"; };
@@ -295,6 +329,15 @@
       btn.addEventListener("keydown", function (e) { if (isKey(e)) { e.preventDefault(); if (!e.repeat) start(); } });
       btn.addEventListener("keyup", function (e) { if (isKey(e)) stop(); });
       btn.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+    });
+    var play = $("#playSample");
+    if (play) play.addEventListener("click", function () {
+      var card = play.closest(".sk-ai"), again = $(".sk-after button", card), ok = $(".sk-hold", card);
+      if (again) { again.click(); play.focus(); }
+      card.classList.remove("play"); void card.offsetWidth; card.classList.add("play");
+      if (reduce) return;
+      ok.disabled = true;
+      clearTimeout(play.t); play.t = setTimeout(function () { ok.disabled = false; }, 3800);
     });
     if (reduce) return;
     $$("[data-tilt]").forEach(function (c) {
@@ -327,7 +370,7 @@
   // ---- "Book a demo" leans toward a mouse pointer, never on touch
   function magnet() {
     if (reduce || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
-    $$(".sk-hero .hero-ctas .btn-primary, .hdr .sk-demo, .sk-hold").forEach(function (b) {
+    $$(".sk-hero .hero-ctas .btn-primary, .sk-float").forEach(function (b) {
       b.addEventListener("pointermove", function (e) {
         var r = b.getBoundingClientRect();
         var x = (e.clientX - r.left - r.width / 2) / r.width, y = (e.clientY - r.top - r.height / 2) / r.height;
@@ -430,21 +473,11 @@
           if (!e.isIntersecting) return;
           var el = e.target;
           io.unobserve(el);
-          if (el.hasAttribute("data-count")) {
-            var end = Number(el.textContent), start = null;
-            requestAnimationFrame(function step(now) {
-              if (start === null) start = now;
-              var k = Math.min(1, (now - start) / 350);
-              el.textContent = Math.round(end * k);
-              if (k < 1) requestAnimationFrame(step);
-            });
-          } else {
-            el.classList.add("skel");
-            setTimeout(function () { el.classList.remove("skel"); }, 600);
-          }
+          el.classList.add("skel");
+          setTimeout(function () { el.classList.remove("skel"); }, 600);
         });
       }, { threshold: .2 });
-      $$(".plan, .sk-tier, [data-count]").forEach(function (el) { io.observe(el); });
+      $$(".plan, .sk-tier").forEach(function (el) { io.observe(el); });
     }
 
     document.addEventListener("pointermove", function (e) {
@@ -467,12 +500,11 @@
       btn.classList.remove("done"); btn.removeAttribute("aria-disabled");
       $("span", btn).textContent = "Confirm note";
       btn.nextElementSibling.hidden = false;
-      if (btn.closest("#sampleNote")) $$("#sampleNote p").slice(0, 3).forEach(function (p) { p.contentEditable = "true"; });
       box.remove(); btn.focus();
     });
   }
 
-  // ---- header menu: one pill glides to the item under the pointer or focus
+  // ---- header menu: one pill glides to the item that is clicked, tapped or keyboard-activated
   function navPill() {
     var nav = $(".sk-nav");
     if (!nav) return;
@@ -491,11 +523,14 @@
       }
       last = [x, w];
     }
-    function follow(e) { var el = e.target.closest(".sk-nav > .sk-link, .sk-dd > .sk-link"); if (el) move(el); }
-    nav.addEventListener("pointerover", follow);
-    nav.addEventListener("focusin", follow);
-    nav.addEventListener("pointerleave", function () { move(current()); });
-    nav.addEventListener("focusout", function (e) { if (!nav.contains(e.relatedTarget)) move(current()); });
+    nav.addEventListener("click", function (e) {
+      var el = e.target.closest(".sk-nav > .sk-link, .sk-dd > .sk-link");
+      if (el) move(el);
+    });
+    var sol = $(".sk-dd > .sk-link", nav);
+    if (sol) new MutationObserver(function () { if (sol.getAttribute("aria-expanded") === "false") move(current()); })
+      .observe(sol, { attributes: true, attributeFilter: ["aria-expanded"] });
+    window.addEventListener("pageshow", function (e) { if (e.persisted) move(current()); });
     window.addEventListener("resize", function () { last = null; move(current()); });
     if (document.fonts) document.fonts.ready.then(function () { last = null; move(current()); });
     move(current());
@@ -544,32 +579,6 @@
     show();
   }
 
-  // ---- header search
-  function search() {
-    var btn = $(".sk-findbtn"), box = $("#skFind"), data = $("#skIdx");
-    if (!btn || !box || !data) return;
-    var input = $("input", box), list = $("ul", box), count = $(".sk-count", box), index = JSON.parse(data.textContent);
-    function set(open) { box.hidden = !open; btn.setAttribute("aria-expanded", String(open)); if (open) input.focus(); }
-    btn.addEventListener("click", function () { set(box.hidden); });
-    document.addEventListener("click", function (e) { if (!box.contains(e.target) && !btn.contains(e.target)) set(false); });
-    box.addEventListener("keydown", function (e) { if (e.key === "Escape") { set(false); btn.focus(); } });
-    input.addEventListener("input", function () {
-      var q = input.value.trim().toLowerCase(), n = 0;
-      list.textContent = "";
-      if (q) index.forEach(function (x) {
-        var i = x[0].toLowerCase().indexOf(q);
-        if (i < 0) return;
-        var li = document.createElement("li"), a = document.createElement("a"), m = document.createElement("mark");
-        a.href = x[1];
-        m.textContent = x[0].slice(i, i + q.length);
-        a.append(x[0].slice(0, i), m, x[0].slice(i + q.length));
-        li.append(a); list.append(li); n++;
-      });
-      count.hidden = !q;
-      $("b", count).textContent = n;
-    });
-  }
-
   // ---- one pill slides behind the active tab; the front edge moves first
   function pill(box) {
     var p = document.createElement("i"), last;
@@ -605,10 +614,8 @@
       onScroll();
     }
     $$("[data-dd]").forEach(dropdown);
-    search();
     hero();
     magnet();
-    $$("#sampleNote p").slice(0, 3).forEach(function (p) { p.contentEditable = "true"; p.spellcheck = false; });
     dots();
     solutionFx();
     extras();

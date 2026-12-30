@@ -13,7 +13,8 @@ router = APIRouter(prefix="/plan-inquiries", tags=["plan-inquiries"])
 
 
 class PlanInquiryIn(SafeTextModel):
-    facility_type: str            # clinic | nursing_home | hospital | enterprise
+    facility_type: Optional[str] = None   # clinic | nursing_home | hospital | enterprise
+    requested_tier: Optional[str] = None  # what the website form sends, e.g. "clinic_basic"
     plan_code: Optional[str] = None
     hospital_name: str
     contact_name: str
@@ -29,14 +30,22 @@ class PlanInquiryIn(SafeTextModel):
 @limiter.limit("5/hour")
 def submit_plan_inquiry(request: Request, body: PlanInquiryIn, db: Session = Depends(get_db)):
     """Fully public: no login. The inquiry buttons on the home page (Enterprise and the three hospital types) post here."""
+    facility, wanted = body.facility_type, body.plan_code
+    if facility is None:
+        tier = (body.requested_tier or "").strip().lower()
+        facility = next((t for t in ("nursing_home", "hospital", "enterprise", "clinic")
+                         if tier == t or tier.startswith(t + "_")), "clinic")
+        wanted = tier[len(facility) + 1:]
     code = None
-    if body.facility_type != "enterprise":
-        code = body.plan_code or None
-        q = db.query(Plan.id).filter(Plan.facility_type == body.facility_type, Plan.is_active == True)  # noqa: E712
+    if facility != "enterprise":
+        code = wanted or None
+        q = db.query(Plan.id).filter(Plan.facility_type == facility, Plan.is_active == True)  # noqa: E712
         if code:
             q = q.filter(Plan.code == code)
         if not q.first():
-            raise HTTPException(status_code=400, detail="Invalid plan")
+            if body.facility_type is not None:
+                raise HTTPException(status_code=400, detail="Invalid plan")
+            code = None  # never lose a website lead over a plan name
     for _v, _max in ((body.hospital_name, 150), (body.contact_name, 100), (body.contact_phone, 20),
                      (body.contact_email, 150), (body.state, 80), (body.city, 80),
                      (body.preferred_language, 40), (body.message or "", 1000)):
@@ -51,7 +60,7 @@ def submit_plan_inquiry(request: Request, body: PlanInquiryIn, db: Session = Dep
     if not body.hospital_name.strip() or not body.contact_name.strip() or not body.contact_phone.strip():
         raise HTTPException(status_code=400, detail="Hospital, contact name and phone are required")
     db.add(PlanInquiry(
-        requested_facility_type=body.facility_type,
+        requested_facility_type=facility,
         requested_plan_code=code,
         hospital_name=body.hospital_name.strip(),
         contact_name=body.contact_name.strip(),

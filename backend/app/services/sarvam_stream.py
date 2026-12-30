@@ -4,6 +4,7 @@ import json
 import websockets
 from urllib.parse import urlencode
 from app.config import settings
+from app.utils.breaker import SARVAM
 
 SARVAM_STT_BASE = "wss://api.sarvam.ai/speech-to-text/ws"
 SARVAM_TRANSLATE_BASE = "wss://api.sarvam.ai/speech-to-text-translate/ws"
@@ -48,14 +49,20 @@ async def stream_transcribe(
     url = f"{base_url}?{urlencode(params)}"
     headers = {"api-subscription-key": settings.SARVAM_API_KEY}
 
+    connected = False
     try:
+        if SARVAM.is_open():
+            raise RuntimeError("The speech service is temporarily unavailable. Please try again in a minute.")
         async with websockets.connect(
             url,
+            open_timeout=10,
             additional_headers=headers,
             ping_interval=None,
             close_timeout=10,
             max_size=10 * 1024 * 1024
         ) as ws:
+            connected = True
+            SARVAM.success()
             state = {"last": 0.0, "done": False}
 
             async def send_audio():
@@ -113,6 +120,8 @@ async def stream_transcribe(
     except websockets.exceptions.ConnectionClosedError as e:
         await transcript_queue.put({"type": "error", "message": f"Connection closed: code={e.code} reason={e.reason}"})
     except Exception as e:
+        if not connected and not SARVAM.is_open():
+            SARVAM.failure()
         await transcript_queue.put({"type": "error", "message": str(e)})
     finally:
         await transcript_queue.put({"type": "end"})

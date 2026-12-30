@@ -13,11 +13,15 @@ module.exports = {
   },
   teaserTitle: 'Explore ScribeKare',
   teasers: [
-    ['/features', 'Features by role', 'Screens for admin, reception, doctor, nurse, pharmacy, lab and patient.'],
-    ['/ai-medical-scribe-india', 'AI scribe', 'Speak in Hindi or English. The doctor reviews and confirms.'],
-    ['/pricing', 'Pricing', 'Plans from {{from}} a year, plus GST.'],
-    ['/security', 'Security', 'Role-based access, separate hospital data and an audit trail.'],
-    ['/whats-coming', "What's coming", 'Preview the features we are planning. They are not live yet.']
+    ['/features', 'Features', 'Screens for admin, reception, doctor, nurse, pharmacy, lab and patient.', 'layers', 'tiles'],
+    ['/ai-medical-scribe-india', 'AI scribe', 'Speak in Hindi or English. The doctor reviews and confirms.', 'mic', 'wave'],
+    ['/hospital-management-software', 'Solutions', 'Software for clinics, nursing homes and hospitals.', 'building', 'towers'],
+    ['/pricing', 'Pricing', 'Plans from {{from}} a year, plus GST.', 'rupee', 'rows'],
+    ['/whats-coming', "What's coming", 'Preview the features we are planning. They are not live yet.', 'clock', 'road'],
+    ['/security', 'Security', 'Role-based access, separate hospital data and an audit trail.', 'shield', 'lock'],
+    ['/patient-portal', 'Patient portal', 'Patients see their records and appointments.', 'phone', 'device'],
+    ['/built-for-india', 'Built for India', 'Indian languages, GST billing and medicine registers.', 'globe', 'glyphs', ['अ', 'A', '₹']],
+    ['/faq', 'FAQ', 'Answers to common questions.', 'message', 'glyphs', ['?', '?', '?']]
   ],
   allPlans: 'Every plan and price', year1: 'first year', year2: 'second year', soon: 'coming soon',
   chrome: {

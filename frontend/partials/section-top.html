@@ -33,11 +33,14 @@
               <li><span>Demo patient D</span><b>Waiting</b></li>
             </ul>
           </div>
-          <div class="card sk-mock" data-tilt>
-            <div class="sk-mock-h"><h3>AI note draft</h3><span>Sample</span></div>
-            <p lang="hi">“तीन दिन से बुखार है। वायरल फ़ीवर लगता है। पैरासिटामोल 500, सुबह-शाम, तीन दिन।”</p>
-            <p>Diagnosis<br><strong>Viral fever</strong></p>
-            <p>Medicine<br><strong>Paracetamol 500 mg · 1-0-1 · 3 days</strong></p>
+          <div class="card sk-mock sk-ai" data-tilt>
+            <div class="sk-mock-h"><h3>AI scribe</h3><span>Sample</span></div>
+            <button type="button" class="btn btn-ghost" id="playSample">Play sample</button>
+            <div class="sk-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <p lang="hi">“तीन दिन से fever है। Viral fever लगता है। Paracetamol 500, सुबह-शाम, तीन दिन। Rest करें और fluids ज़्यादा लें।”</p>
+            <p class="sk-f">Diagnosis<br><strong>Viral fever</strong></p>
+            <p class="sk-f">Medicine<br><strong>Paracetamol 500 mg · 1-0-1 · 3 days</strong></p>
+            <p class="sk-f">Advice<br><strong>Rest and plenty of fluids</strong></p>
             <button type="button" class="btn btn-primary sk-hold" aria-describedby="skHint"><span>Confirm note</span></button>
             <p id="skHint">Hold to confirm</p>
           </div>
@@ -47,25 +50,39 @@
           <div class="card"><h3>AI scribe</h3><p>Hindi, English or mixed</p></div>
           <div class="card"><h3>Pharmacy and lab</h3><p>Batch, expiry, H1/X, QR reports</p></div>
         </div>
-        <p class="sk-facts"><span><b data-count>3</b> <span>hospital types</span></span> <span><b data-count>2</b> <span>website languages</span></span></p>
-        <div class="sk-3">{{from3}}</div>
         <div class="mock reveal">
-          <div class="mock-tabs" role="tablist" aria-label="Product preview">
-            <button type="button" role="tab" id="mt-1" aria-selected="true" aria-controls="mp-1">Doctor queue</button>
-            <button type="button" role="tab" id="mt-2" aria-selected="false" aria-controls="mp-2"
-              tabindex="-1">Consultation</button>
-            <button type="button" role="tab" id="mt-3" aria-selected="false" aria-controls="mp-3" tabindex="-1">Patient
-              portal</button>
+          <div class="mock-tabs" role="tablist" aria-label="Product preview" aria-orientation="vertical">
+            <button type="button" role="tab" id="mt-0" aria-selected="true" aria-controls="mp-0"><b>1</b><span><strong>Receptionist</strong><small>Register, give a token, hand over vitals</small></span></button>
+            <button type="button" role="tab" id="mt-1" aria-selected="false" aria-controls="mp-1" tabindex="-1"><b>2</b><span><strong>Doctor queue</strong><small>See who is next and call them in</small></span></button>
+            <button type="button" role="tab" id="mt-2" aria-selected="false" aria-controls="mp-2" tabindex="-1"><b>3</b><span><strong>Consultation</strong><small>The AI scribe drafts, the doctor confirms</small></span></button>
+            <button type="button" role="tab" id="mt-3" aria-selected="false" aria-controls="mp-3" tabindex="-1"><b>4</b><span><strong>Patient portal</strong><small>The patient sees records and appointments</small></span></button>
           </div>
-          <button type="button" class="sk-pause" id="mockPause" aria-pressed="false" aria-label="Pause preview"></button>
+          <div class="sk-auto"><button type="button" class="sk-pause" id="mockPause" aria-pressed="false" aria-label="Pause preview"></button><span class="sk-prog" aria-hidden="true"><i></i></span></div>
           <div class="app" role="group" aria-label="Illustration of the ScribeKare screens, with sample data">
             <div class="app-top">
               <div class="app-brand">Scribe<span>Kare</span></div>
               <div class="app-user"><span>Demo hospital</span><span class="badge b-teal">Sample data</span></div>
             </div>
             <div class="app-panels">
+              <div class="app-panel" id="mp-0" role="tabpanel" aria-labelledby="mt-0">
+                <div class="app-side"><div class="a-label">Navigation</div><div class="a-nav on">Home</div><div class="a-nav">Patients</div></div>
+                <div class="app-main">
+                  <div class="a-h">Reception desk</div>
+                  <div class="a-card soft">
+                    <div class="a-row"><strong>Demo patient F</strong><button type="button" class="a-btn" data-demo>Register sample patient</button></div>
+                    <div class="a-tiny" style="margin-top:8px">Vitals handover</div>
+                    <div class="a-sub">BP 120/80 · Pulse 82</div>
+                  </div>
+                  <div class="a-card">
+                    <h4>Today's queue</h4>
+                    <div class="a-row"><span>Token 15 · Demo patient D</span></div>
+                    <div class="a-row"><span>Token 16 · Demo patient E</span></div>
+                    <div class="a-row sk-new" data-after hidden><strong>Token 17 · Demo patient F</strong><span class="badge b-green">Vitals sent to doctor</span></div>
+                  </div>
+                </div>
+              </div>
               <!-- Panel 1: doctor queue -->
-              <div class="app-panel" id="mp-1" role="tabpanel" aria-labelledby="mt-1">
+              <div class="app-panel off" id="mp-1" role="tabpanel" aria-labelledby="mt-1" inert>
                 <div class="app-side">
                   <div class="a-label">Dr. Sharma</div>
                   <div class="a-label">Navigation</div>
@@ -89,10 +106,13 @@
                   <div class="a-sub">General Medicine · Room 2</div>
                   <div class="a-card soft">
                     <div class="a-tiny">Up next</div>
-                    <div class="a-row" style="margin-top:4px"><strong>Token 14 · Demo patient A</strong><span
-                        class="a-sub">BP 120/80 · Pulse 82</span></div>
-                    <div class="a-row" style="margin-top:6px"><span class="a-sub">Fever and body ache for 3
-                        days</span><span class="a-btn">Consult</span></div>
+                    <div data-before>
+                      <div class="a-row" style="margin-top:4px"><strong>Token 14 · Demo patient A</strong><span class="a-sub">BP 120/80 · Pulse 82</span></div>
+                      <div class="a-row" style="margin-top:6px"><span class="a-sub">Fever and body ache for 3 days</span><button type="button" class="a-btn" data-demo>Call next patient</button></div>
+                    </div>
+                    <div class="sk-new" data-after hidden>
+                      <div class="a-row" style="margin-top:4px"><strong>Token 15 · Demo patient D</strong><span class="badge b-teal">Called in</span></div>
+                    </div>
                   </div>
                   <div class="a-card">
                     <div class="a-ch">
@@ -175,11 +195,10 @@
                       <h4>Review &amp; Edit Prescription</h4><span class="badge b-teal">AI Structured</span>
                     </div>
                     <div class="a-tiny">Chief complaint</div>
-                    <div style="margin:2px 0 8px">Fever for 3 days, body ache</div>
+                    <div class="sk-type" style="margin:2px 0 8px">Fever for 3 days, body ache</div>
                     <div class="a-tiny">Medicines</div>
-                    <div class="a-box" style="margin:3px 0 8px">Paracetamol 500 mg · 1 tab · twice daily · 3 days</div>
-                    <div class="a-row"><span class="a-sub">Doctor reviews every line</span><span class="a-btn">Confirm
-                        note</span></div>
+                    <div class="a-box sk-type" style="margin:3px 0 8px">Paracetamol 500 mg · 1 tab · twice daily · 3 days</div>
+                    <div class="a-row"><span class="a-sub">Doctor reviews every line</span><button type="button" class="a-btn" data-demo data-before>Confirm note</button><span class="badge b-green" data-after hidden>Confirmed by doctor</span></div>
                   </div>
                 </div>
               </div>
@@ -203,6 +222,7 @@
                     <div class="a-stat"><b>4</b><span>Total Hospital Visits</span></div>
                     <div class="a-stat n"><b>1</b><span>Visits (Last 30 Days)</span></div>
                   </div>
+                  <div class="a-row" style="margin:8px 0"><button type="button" class="a-btn" data-demo data-before>Book sample appointment</button><span class="sk-new" data-after hidden><strong>Appointment booked</strong> <span class="a-sub">Dr. Sharma · Token 18</span></span></div>
                   <div class="a-sec">Admitted</div>
                   <div class="a-empty">You're not currently admitted at any hospital.</div>
                   <div class="a-card">
@@ -245,34 +265,3 @@
         </div>
       </div>
     </section>
-<!--home-more-->
-<section class="section alt" aria-labelledby="h-aud">
-  <div class="wrap">
-    <div class="sec-head reveal"><h2 id="h-aud">Who it is for</h2></div>
-    <div class="sk-aud">{{audience}}</div>
-  </div>
-</section>
-{{roles}}
-<section class="section" aria-labelledby="h-try">
-  <div class="wrap sk-strip reveal">
-    <div>
-      <span class="eyebrow">AI scribe</span>
-      <h2 id="h-try">Your doctors talk. The note writes itself.</h2>
-      <p class="sk-quote">बुखार 3 दिन से है, body ache भी है. Paracetamol 500 twice a day, teen din ke liye. Rest करें और fluids ज़्यादा लें.</p>
-      <div class="hero-ctas">
-        <button type="button" class="btn btn-primary" id="playSample">Play sample</button>
-        <a class="btn btn-ghost" href="/ai-medical-scribe-india">See how it works</a>
-      </div>
-    </div>
-    <div class="sk-note card" id="sampleNote">
-      <span class="badge b-teal">Sample data</span>
-      <div class="sk-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <p>Complaint: fever for 3 days, body ache</p>
-      <p>Advice: rest, plenty of fluids</p>
-      <p>Rx: Paracetamol 500 mg · 1 tab · twice daily · 3 days</p>
-      <button type="button" class="btn btn-primary sk-hold"><span>Confirm note</span></button>
-      <small>Hold to confirm</small>
-      <p><strong>The AI drafts. The doctor decides.</strong></p>
-    </div>
-  </div>
-</section>

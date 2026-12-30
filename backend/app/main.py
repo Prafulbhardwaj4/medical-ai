@@ -272,7 +272,11 @@ security = HTTPBearer()
 from app.utils.rate_limit import limiter
 log_proxy_settings()
 
+from fastapi import Depends
+from app.utils.input_limits import enforce_input_limits
+
 app = FastAPI(
+    dependencies=[Depends(enforce_input_limits)],
     title=f"{settings.BRAND_NAME} API",
     version="0.1.0",
     swagger_ui_parameters={"persistAuthorization": True},
@@ -350,6 +354,8 @@ class ActAsDoctorMiddleware:
 
 
 # Added BEFORE the CORS middleware so they sit inside it: their 413 / 429 answers still carry the CORS headers.
+from app.utils.double_submit import DoubleSubmitMiddleware
+app.add_middleware(DoubleSubmitMiddleware)  # added first, so it sits closest to the routes
 app.add_middleware(DefaultRateLimitMiddleware, limit=settings.DEFAULT_RATE_LIMIT, storage_uri=settings.REDIS_URL or "memory://")
 app.add_middleware(BodyLimitMiddleware, max_bytes=settings.MAX_BODY_BYTES)
 app.add_middleware(ActAsDoctorMiddleware)
@@ -375,7 +381,7 @@ async def log_requests(request: Request, call_next):
     try:
         response = await call_next(request)
     except Exception:
-        logger.error("ERR %s %s\n%s", request.method, _safe_path, traceback.format_exc())
+        logger.error("ERR %s %s", request.method, _safe_path, exc_info=True)
         raise
     elapsed_ms = int((time.perf_counter() - start) * 1000)
     logger.info("RES %s %s status=%s duration_ms=%s", request.method, _safe_path, response.status_code, elapsed_ms)
@@ -394,9 +400,22 @@ async def no_store_authenticated_get(request: Request, call_next):
     return response
 
 
+from app.utils.request_id import RequestIdMiddleware
+app.add_middleware(RequestIdMiddleware)  # added last, so every log line inside has the id
+
+_STATE = {"shutting_down": False}
+
+
+@app.on_event("shutdown")
+async def _shutdown():
+    _STATE["shutting_down"] = True
+    logger.info("Shutting down: closing database connections")
+    engine.dispose()
+
+
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception):
-    logger.error("UNHANDLED %s %s\n%s", request.method, redact_path(request.url.path), traceback.format_exc())
+    logger.error("UNHANDLED %s %s", request.method, redact_path(request.url.path), exc_info=exc)
     record_server_error(exc)  # counter + Sentry (scrubbed)
     # Full detail stays in the server log above; the client only ever gets a
     # generic message (exception text can include SQL and patient data).
@@ -483,6 +502,15 @@ def health_live():
 from concurrent.futures import ThreadPoolExecutor  # noqa: E402
 # Own small thread pool: /health must still be able to run its probe while the request threads are busy.
 _HEALTH_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="health")
+
+
+@app.get("/ready")
+async def ready():
+    """Should this instance get traffic? 503 while shutting down or when the database cannot answer."""
+    if _STATE["shutting_down"]:
+        return JSONResponse(status_code=503, content={"status": "shutting_down"})
+    result = await health()
+    return result if isinstance(result, JSONResponse) else {"status": "ready"}
 
 
 @app.get("/health")

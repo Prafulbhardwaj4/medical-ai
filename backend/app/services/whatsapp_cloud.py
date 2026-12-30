@@ -77,13 +77,18 @@ def build_payload(to: str, template: str, params: list) -> dict:
     }
 
 
+from app.utils.breaker import WHATSAPP
+
+
 def send_template(to: str, template: str, params: list) -> SendResult:
     url = f"https://graph.facebook.com/{settings.WHATSAPP_API_VERSION}/{settings.WHATSAPP_PHONE_NUMBER_ID}/messages"
     headers = {"Authorization": f"Bearer {settings.WHATSAPP_ACCESS_TOKEN}"}
     try:
         resp = httpx.post(url, json=build_payload(to, template, params), headers=headers, timeout=15)
     except httpx.HTTPError as e:
+        WHATSAPP.failure()
         return SendResult(False, error=f"network: {type(e).__name__}", transient=True)
+    WHATSAPP.failure() if resp.status_code >= 500 else WHATSAPP.success()
     try:
         data = resp.json()
     except ValueError:
@@ -117,6 +122,8 @@ def dispatch_due(db: Session, limit: int = 25) -> dict:
         return {"disabled": True}
     sent = failed = 0
     for _ in range(limit):
+        if WHATSAPP.is_open():  # leave messages due, without using up their attempts
+            break
         now = now_ist_naive()
         row = (db.query(WhatsappMessage)
                .filter(WhatsappMessage.status.in_(("due", "pending")), WhatsappMessage.is_sample == False,  # noqa: E712

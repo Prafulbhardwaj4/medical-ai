@@ -2259,7 +2259,8 @@ def collect_topup_request(admission_id: str, request_id: int, body: CollectTopup
     if current_doctor.role.value not in ["receptionist", "admin"]:
         raise HTTPException(status_code=403, detail="Not authorized to collect payment")
     a = _get_admission_or_404(db, admission_id, current_doctor.hospital_id)
-    req = db.query(AdmissionDepositTopupRequest).filter(AdmissionDepositTopupRequest.id == request_id, AdmissionDepositTopupRequest.admission_id == a.id).first()
+    # Row lock: two collects at the same moment must not record two deposits.
+    req = db.query(AdmissionDepositTopupRequest).filter(AdmissionDepositTopupRequest.id == request_id, AdmissionDepositTopupRequest.admission_id == a.id).with_for_update().first()
     if not req:
         raise HTTPException(status_code=404, detail="Top-up request not found")
     if req.status != "pending":

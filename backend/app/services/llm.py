@@ -1,5 +1,6 @@
 """One chat call, two providers. Switch with LLM_PROVIDER=groq or sarvam; no code change."""
 import asyncio
+import random
 import re
 
 import httpx
@@ -34,11 +35,22 @@ async def chat(system: str, user: str, *, max_tokens: int = 4000, timeout: float
 
     async with httpx.AsyncClient(timeout=timeout) as client:
         for attempt in range(3):
-            response = await client.post(provider["url"], headers=headers, json=payload)
-            if response.status_code != 429 or attempt == 2:
+            backoff = 2 ** attempt + random.random()
+            try:
+                response = await client.post(provider["url"], headers=headers, json=payload)
+            except (httpx.ConnectError, httpx.ConnectTimeout) as e:  # nothing reached the provider
+                if attempt == 2:
+                    raise LLMError(f"{name} is unreachable ({type(e).__name__})") from None
+                await asyncio.sleep(backoff)
+                continue
+            except httpx.HTTPError as e:  # a read timeout is not retried: the doctor is waiting
+                raise LLMError(f"{name} request failed ({type(e).__name__})") from None
+            if response.status_code not in (429, 502, 503, 504) or attempt == 2:
                 break
-            wait = re.search(r"try again in ([\d.]+)s", response.text)
-            await asyncio.sleep(min(float(wait.group(1)) + 1 if wait else 10, 20))
+            if response.status_code == 429:
+                wait = re.search(r"try again in ([\d.]+)s", response.text)
+                backoff = min(float(wait.group(1)) + 1 if wait else 10, 20) + random.random()
+            await asyncio.sleep(backoff)
 
     if response.status_code != 200:
         raise LLMError(f"{name} API error {response.status_code}")
