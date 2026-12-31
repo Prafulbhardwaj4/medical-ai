@@ -53,6 +53,25 @@
         });
       }
       initTabs($('#roleTabs'), function (p, on) { p.hidden = !on; });
+      var rt = document.getElementById('roleTabs');
+      if (rt && window.ResizeObserver) {
+        var last = 0;
+        var slide = function () {
+          var tabs = $$('[role="tab"]', rt), t = rt.querySelector('[aria-selected="true"]'), i = tabs.indexOf(t), ind = rt.querySelector('.rx-ind');
+          ind.style.width = t.offsetWidth + 'px';
+          ind.style.transform = 'translateX(' + t.offsetLeft + 'px)';
+          if (i !== last) {
+            rt.parentNode.setAttribute('data-dir', i > last ? 'next' : 'prev');
+            rt.scrollTo({ left: t.offsetLeft - (rt.clientWidth - t.offsetWidth) / 2 });
+            last = i;
+          }
+          rt.classList.add('on');
+        };
+        new MutationObserver(slide).observe(rt, { subtree: true, attributeFilter: ['aria-selected'] });
+        var ro = new ResizeObserver(slide);
+        ro.observe(rt);
+        $$('[role="tab"]', rt).forEach(function (t) { ro.observe(t); });
+      }
       initTabs($('.mock-tabs'), function (p, on) { p.classList.toggle('off', !on); if (on) p.removeAttribute('inert'); else p.setAttribute('inert', ''); });
 
       // Plans: hospital-type cards + plan modal, rendered from pricing-catalog.js (marketing pricing only)

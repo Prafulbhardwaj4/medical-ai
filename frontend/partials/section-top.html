@@ -27,16 +27,18 @@
         <div class="sk-live">
           <div class="card sk-mock" data-tilt>
             <div class="sk-mock-h"><h3>Doctor queue</h3><span>Sample</span></div>
-            <ul class="sk-rows" id="skQueue">
-              <li><span>Demo patient A</span><b>In consultation</b></li>
-              <li><span>Demo patient C</span><b>Waiting</b></li>
-              <li><span>Demo patient D</span><b>Waiting</b></li>
+            <ul class="sk-q" id="skQueue">
+              <li><em>#13</em><span><strong>Demo patient C</strong><small>4 min</small></span><b>Done</b></li>
+              <li class="now"><em>#14</em><span><strong>Demo patient A</strong><small>6 min</small></span><b>In consultation</b></li>
+              <li><em>#15</em><span><strong>Demo patient D</strong><small>9 min</small></span><b>Waiting</b></li>
+              <li><em>#16</em><span><strong>Demo patient E</strong><small>12 min</small></span><b>Waiting</b></li>
             </ul>
+            <dl class="sk-sum"><div><dt>Waiting</dt><dd data-wait>2</dd></div><div><dt>Seen</dt><dd data-seen>13</dd></div><div><dt>Avg wait</dt><dd>9 min</dd></div></dl>
           </div>
           <div class="card sk-mock sk-ai" data-tilt>
             <div class="sk-mock-h"><h3>AI scribe</h3><span>Sample</span></div>
             <button type="button" class="btn btn-ghost" id="playSample">Play sample</button>
-            <div class="sk-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="sk-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
             <p lang="hi">“तीन दिन से fever है। Viral fever लगता है। Paracetamol 500, सुबह-शाम, तीन दिन। Rest करें और fluids ज़्यादा लें।”</p>
             <p class="sk-f">Diagnosis<br><strong>Viral fever</strong></p>
             <p class="sk-f">Medicine<br><strong>Paracetamol 500 mg · 1-0-1 · 3 days</strong></p>
@@ -50,218 +52,32 @@
           <div class="card"><h3>AI scribe</h3><p>Hindi, English or mixed</p></div>
           <div class="card"><h3>Pharmacy and lab</h3><p>Batch, expiry, H1/X, QR reports</p></div>
         </div>
-        <div class="mock reveal">
-          <div class="mock-tabs" role="tablist" aria-label="Product preview" aria-orientation="vertical">
-            <button type="button" role="tab" id="mt-0" aria-selected="true" aria-controls="mp-0"><b>1</b><span><strong>Receptionist</strong><small>Register, give a token, hand over vitals</small></span></button>
-            <button type="button" role="tab" id="mt-1" aria-selected="false" aria-controls="mp-1" tabindex="-1"><b>2</b><span><strong>Doctor queue</strong><small>See who is next and call them in</small></span></button>
-            <button type="button" role="tab" id="mt-2" aria-selected="false" aria-controls="mp-2" tabindex="-1"><b>3</b><span><strong>Consultation</strong><small>The AI scribe drafts, the doctor confirms</small></span></button>
-            <button type="button" role="tab" id="mt-3" aria-selected="false" aria-controls="mp-3" tabindex="-1"><b>4</b><span><strong>Patient portal</strong><small>The patient sees records and appointments</small></span></button>
-          </div>
-          <div class="sk-auto"><button type="button" class="sk-pause" id="mockPause" aria-pressed="false" aria-label="Pause preview"></button><span class="sk-prog" aria-hidden="true"><i></i></span></div>
-          <div class="app" role="group" aria-label="Illustration of the ScribeKare screens, with sample data">
-            <div class="app-top">
-              <div class="app-brand">Scribe<span>Kare</span></div>
-              <div class="app-user"><span>Demo hospital</span><span class="badge b-teal">Sample data</span></div>
+        <ol class="sk-tl" aria-label="Illustration of the ScribeKare screens, with sample data">
+          <li class="reveal">
+            <span class="sk-node">1</span>
+            <div class="card sk-st"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><h3>Receptionist</h3><p>Register, give a token, hand over vitals</p>
+              <div class="sk-peek"><strong>Demo patient F</strong><small>Vitals handover</small><span>BP 120/80 · Pulse 82</span><em class="sk-chip">Vitals sent to doctor</em></div>
             </div>
-            <div class="app-panels">
-              <div class="app-panel" id="mp-0" role="tabpanel" aria-labelledby="mt-0">
-                <div class="app-side"><div class="a-label">Navigation</div><div class="a-nav on">Home</div><div class="a-nav">Patients</div></div>
-                <div class="app-main">
-                  <div class="a-h">Reception desk</div>
-                  <div class="a-card soft">
-                    <div class="a-row"><strong>Demo patient F</strong><button type="button" class="a-btn" data-demo>Register sample patient</button></div>
-                    <div class="a-tiny" style="margin-top:8px">Vitals handover</div>
-                    <div class="a-sub">BP 120/80 · Pulse 82</div>
-                  </div>
-                  <div class="a-card">
-                    <h4>Today's queue</h4>
-                    <div class="a-row"><span>Token 15 · Demo patient D</span></div>
-                    <div class="a-row"><span>Token 16 · Demo patient E</span></div>
-                    <div class="a-row sk-new" data-after hidden><strong>Token 17 · Demo patient F</strong><span class="badge b-green">Vitals sent to doctor</span></div>
-                  </div>
-                </div>
-              </div>
-              <!-- Panel 1: doctor queue -->
-              <div class="app-panel off" id="mp-1" role="tabpanel" aria-labelledby="mt-1" inert>
-                <div class="app-side">
-                  <div class="a-label">Dr. Sharma</div>
-                  <div class="a-label">Navigation</div>
-                  <div class="a-nav on"><svg class="ic" aria-hidden="true">
-                      <use href="#i-home" />
-                    </svg>Home</div>
-                  <div class="a-nav"><svg class="ic" aria-hidden="true">
-                      <use href="#i-users" />
-                    </svg>Patients</div>
-                  <div class="a-nav"><svg class="ic" aria-hidden="true">
-                      <use href="#i-bed" />
-                    </svg>Admissions</div>
-                  <div class="a-div"></div>
-                  <div class="a-label">Quick actions</div>
-                  <div class="a-nav"><svg class="ic" aria-hidden="true">
-                      <use href="#i-calendar" />
-                    </svg>Availability</div>
-                </div>
-                <div class="app-main">
-                  <div class="a-h">Today's queue</div>
-                  <div class="a-sub">General Medicine · Room 2</div>
-                  <div class="a-card soft">
-                    <div class="a-tiny">Up next</div>
-                    <div data-before>
-                      <div class="a-row" style="margin-top:4px"><strong>Token 14 · Demo patient A</strong><span class="a-sub">BP 120/80 · Pulse 82</span></div>
-                      <div class="a-row" style="margin-top:6px"><span class="a-sub">Fever and body ache for 3 days</span><button type="button" class="a-btn" data-demo>Call next patient</button></div>
-                    </div>
-                    <div class="sk-new" data-after hidden>
-                      <div class="a-row" style="margin-top:4px"><strong>Token 15 · Demo patient D</strong><span class="badge b-teal">Called in</span></div>
-                    </div>
-                  </div>
-                  <div class="a-card">
-                    <div class="a-ch">
-                      <h4>Walk-ins</h4><span class="a-sub">3 waiting</span>
-                    </div>
-                    <table class="a-table">
-                      <thead>
-                        <tr>
-                          <th>Token</th>
-                          <th>Patient</th>
-                          <th>Vitals status</th>
-                          <th>Next step</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr>
-                          <td><strong>13</strong></td>
-                          <td>Demo patient C</td>
-                          <td><span class="badge b-green">Done</span></td>
-                          <td><span class="badge b-grey">Consulted</span></td>
-                        </tr>
-                        <tr>
-                          <td><strong>14</strong></td>
-                          <td>Demo patient A</td>
-                          <td><span class="badge b-green">Done</span></td>
-                          <td><span class="a-btn">Consult</span></td>
-                        </tr>
-                        <tr>
-                          <td><strong>15</strong></td>
-                          <td>Demo patient D <span class="badge b-navy">Booked online</span></td>
-                          <td><span class="badge b-green">Done</span></td>
-                          <td><span class="a-btn">Consult</span></td>
-                        </tr>
-                        <tr>
-                          <td><strong>16</strong></td>
-                          <td>Demo patient E</td>
-                          <td><span class="badge b-amber">Pending</span></td>
-                          <td><span class="a-btn">Consult</span></td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-              <!-- Panel 2: consultation -->
-              <div class="app-panel off" id="mp-2" role="tabpanel" aria-labelledby="mt-2" inert>
-                <div class="app-side">
-                  <div class="a-label">Navigation</div>
-                  <div class="a-nav"><svg class="ic" aria-hidden="true">
-                      <use href="#i-home" />
-                    </svg>Dashboard</div>
-                  <div class="a-nav"><svg class="ic" aria-hidden="true">
-                      <use href="#i-users" />
-                    </svg>Patient portal</div>
-                  <div class="a-nav on"><svg class="ic" aria-hidden="true">
-                      <use href="#i-mic" />
-                    </svg>New consultation</div>
-                </div>
-                <div class="app-main">
-                  <div class="a-card" style="margin-top:0">
-                    <div class="a-ch">
-                      <h4>Record Consultation</h4><span class="badge b-teal">Indian languages</span>
-                    </div>
-                    <div class="a-row" style="justify-content:flex-start;gap:12px">
-                      <span class="rec" aria-hidden="true"><svg class="ic" style="width:18px;height:18px">
-                          <use href="#i-mic" />
-                        </svg></span>
-                      <div>
-                        <div style="font-weight:600">Recording… click to stop</div>
-                        <div class="wave" aria-hidden="true">
-                          <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-                        </div>
-                      </div>
-                    </div>
-                    <div class="a-box" style="margin-top:10px;font-size:12px">बुखार 3 दिन से है, body ache भी है.
-                      Paracetamol 500 twice a day, teen din ke liye.</div>
-                  </div>
-                  <div class="a-card">
-                    <div class="a-ch">
-                      <h4>Review &amp; Edit Prescription</h4><span class="badge b-teal">AI Structured</span>
-                    </div>
-                    <div class="a-tiny">Chief complaint</div>
-                    <div class="sk-type" style="margin:2px 0 8px">Fever for 3 days, body ache</div>
-                    <div class="a-tiny">Medicines</div>
-                    <div class="a-box sk-type" style="margin:3px 0 8px">Paracetamol 500 mg · 1 tab · twice daily · 3 days</div>
-                    <div class="a-row"><span class="a-sub">Doctor reviews every line</span><button type="button" class="a-btn" data-demo data-before>Confirm note</button><span class="badge b-green" data-after hidden>Confirmed by doctor</span></div>
-                  </div>
-                </div>
-              </div>
-              <!-- Panel 3: patient portal -->
-              <div class="app-panel off" id="mp-3" role="tabpanel" aria-labelledby="mt-3" inert>
-                <div class="app-side">
-                  <div class="a-label">Navigation</div>
-                  <div class="a-nav on"><svg class="ic" aria-hidden="true">
-                      <use href="#i-home" />
-                    </svg>Home</div>
-                  <div class="a-nav"><svg class="ic" aria-hidden="true">
-                      <use href="#i-calendar" />
-                    </svg>Appointments</div>
-                </div>
-                <div class="app-main">
-                  <div class="a-h">Welcome, Ram Kumar</div>
-                  <div class="a-sub">All your prescriptions, reports, and appointments — in one place.</div>
-                  <div class="a-stats plain">
-                    <div class="a-stat"><b>1</b><span>Linked Profiles</span></div>
-                    <div class="a-stat n"><b>6</b><span>Consultations</span></div>
-                    <div class="a-stat"><b>4</b><span>Total Hospital Visits</span></div>
-                    <div class="a-stat n"><b>1</b><span>Visits (Last 30 Days)</span></div>
-                  </div>
-                  <div class="a-row" style="margin:8px 0"><button type="button" class="a-btn" data-demo data-before>Book sample appointment</button><span class="sk-new" data-after hidden><strong>Appointment booked</strong> <span class="a-sub">Dr. Sharma · Token 18</span></span></div>
-                  <div class="a-sec">Admitted</div>
-                  <div class="a-empty">You're not currently admitted at any hospital.</div>
-                  <div class="a-card">
-                    <div class="a-ch">
-                      <h4>Health Records</h4><span class="a-sub">Sample data</span>
-                    </div>
-                    <div class="a-fil">
-                      <div>
-                        <div class="a-lab">Search</div>
-                        <div class="a-in">Search by hospital, doctor, token…</div>
-                      </div>
-                      <div>
-                        <div class="a-lab">Hospital</div>
-                        <div class="a-in">All hospitals</div>
-                      </div>
-                      <div>
-                        <div class="a-lab">Patient</div>
-                        <div class="a-in">All profiles</div>
-                      </div>
-                    </div>
-                    <div class="a-row" style="padding:5px 0"><span><strong>Demo Hospital A</strong><br><span
-                          class="a-sub">Dr. Sharma · Token 14</span></span><span class="a-chips"><span
-                          class="badge b-teal">Prescription</span><span class="badge b-navy">Lab report</span></span>
-                    </div>
-                    <div class="a-row" style="padding:5px 0;border-top:1px solid var(--a-border)"><span><strong>Demo
-                          Hospital B</strong><br><span class="a-sub">Dr. Rao · Token 6</span></span><span
-                        class="a-chips"><span class="badge b-teal">Prescription</span><span
-                          class="badge b-grey">Bill</span></span></div>
-                  </div>
-                </div>
-              </div>
+          </li>
+          <li class="reveal">
+            <span class="sk-node">2</span>
+            <div class="card sk-st"><svg class="ic" aria-hidden="true"><use href="#i-pulse"/></svg><h3>Doctor queue</h3><p>See who is next and call them in</p>
+              <div class="sk-peek"><strong>Token 14 · Demo patient A</strong><span>Fever and body ache for 3 days</span><em class="sk-chip">3 waiting</em></div>
             </div>
-          </div>
-          <div class="chip-f a" aria-hidden="true"><svg class="ic">
-              <use href="#i-check" />
-            </svg>Doctor confirmed</div>
-          <div class="chip-f b" aria-hidden="true"><svg class="ic">
-              <use href="#i-qr" />
-            </svg>Prescription verified</div>
-        </div>
+          </li>
+          <li class="reveal">
+            <span class="sk-node">3</span>
+            <div class="card sk-st"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg><h3>Consultation</h3><p>The AI scribe drafts, the doctor confirms</p>
+              <div class="sk-peek"><small>Chief complaint</small><span>Fever for 3 days, body ache</span><small>Medicines</small><span>Paracetamol 500 mg · 1 tab · twice daily · 3 days</span><em class="sk-chip">Confirmed by doctor</em></div>
+            </div>
+            <div class="sk-rx"><svg class="ic" aria-hidden="true"><use href="#i-qr"/></svg><strong>Prescription verified</strong></div>
+          </li>
+          <li class="reveal">
+            <span class="sk-node">4</span>
+            <div class="card sk-st"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg><h3>Patient portal</h3><p>The patient sees records and appointments</p>
+              <div class="sk-peek"><strong>Demo Hospital A</strong><span>Dr. Sharma · Token 14</span><em class="sk-chip">Prescription</em> <em class="sk-chip">Lab report</em></div>
+            </div>
+          </li>
+        </ol>
       </div>
     </section>

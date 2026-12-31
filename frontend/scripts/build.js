@@ -110,8 +110,6 @@ function priceTabs(t) {
 ${types.map(panel).join('')}</div><p class="price-note">${PR.PRICE_NOTE}</p></div></section>`;
 }
 
-const band = () => `<section class="section"><div class="wrap"><div class="sk-band reveal"><h2>Book a demo</h2><p>Tell us about your hospital</p><a class="btn btn-lg" href="/about-contact#contact">Book a demo</a></div></div></section>`;
-
 // AI scribe page: the two modes side by side, then credits. Wording comes from the plan features.
 function scribeModes() {
   const inc = key => tierList.find(e => e.p.key === key).p.includes.map(i => i.t);
@@ -163,34 +161,34 @@ const homeFinder = () => {
   const own = { clinic: 'clinic-software', nursing_home: 'nursing-home-software', hospital: 'hospital-management-software' };
   const start = { clinic: [1, 0], nursing_home: [3, 10], hospital: [6, 30] };
   const types = PR.hospitalTypes.filter(h => own[h.key]);
-  const list = a => `<ul>${a.map(x => `<li>${x}</li>`).join('')}</ul>`;
+  const list = a => `<ul>${a.map(x => `<li>${icon('check')}<span>${x}</span></li>`).join('')}</ul>`;
   const picks = types.map(h => `<button type="button" class="card" data-pick="${h.key}" data-d="${start[h.key][0]}" data-b="${start[h.key][1]}" aria-pressed="false">${icon(h.icon)}<strong>${h.label}</strong><span>${h.tagline}</span></button>`).join('');
-  const who = types.map(h => `<div data-who="${h.key}" hidden><h3>${h.label}</h3><p>${h.size}</p>${list(h.facts)}</div>`).join('');
+  const who = types.map(h => `<div data-who="${h.key}" hidden>${icon(h.icon)}<h3>${h.label}</h3><p>${h.size}</p>${list(h.facts)}</div>`).join('');
+  const tag = '<span class="sk-tag">Recommended for you</span>';
   const results = types.flatMap(h => h.tiers.map(t => {
     const credit = t.includes.filter(x => /credit/i.test(x.t)).map(x => x.t);
-    return `<div data-r="${h.key}:${t.label}" hidden><h3>${h.label} ${t.label}</h3><p><strong>${PR.priceText(t.year1)}</strong> <span>first year</span></p><p><strong>${PR.priceText(t.year2)}</strong> <span>second year</span></p>${list(t.includes.filter(x => !/credit/i.test(x.t)).slice(0, 3).map(x => x.t))}${credit.length ? `<div class="sk-credit">${list(credit)}</div>` : ''}<div class="hero-ctas"><a class="btn btn-primary" href="/${own[h.key]}#plan-${t.key}">See this plan</a><a class="btn btn-ghost" href="#contact">Book a demo</a></div></div>`;
+    return `<div data-r="${h.key}:${t.label}" hidden>${tag}<h3>${h.label} ${t.label}</h3><p class="sk-big"><strong>${PR.priceText(t.year1)}</strong> <span>first year</span></p><p><strong>${PR.priceText(t.year2)}</strong> <span>second year</span></p>${list(t.includes.filter(x => !/credit/i.test(x.t)).slice(0, 3).map(x => x.t))}${credit.length ? `<div class="sk-credit">${list(credit)}</div>` : ''}<div class="hero-ctas"><a class="btn btn-primary" href="/${own[h.key]}#plan-${t.key}">See this plan</a><a class="btn btn-ghost" href="#contact">Book a demo</a></div></div>`;
   })).join('');
+  const num = (name, label, min, max, val, less, more) => `<div class="sk-num"><label for="f-${name}">${label}</label><div><button type="button" data-step="-1" aria-label="${less}">−</button><input id="f-${name}" type="number" name="${name}" min="${min}" max="${max}" value="${val}" inputmode="numeric"><button type="button" data-step="1" aria-label="${more}">+</button></div></div>`;
+  const ai = [['Basic', 'Not needed'], ['Dictation', 'Dictation'], ['Consultation', 'Consultation']].map(([v, l], i) => `<label><input type="radio" name="ai" value="${v}"${i ? '' : ' checked'}><span>${l}</span></label>`).join('');
   return `<section class="section" id="finder"><div class="wrap"><div class="sec-head reveal"><h2>Plan finder</h2></div><div data-finder>
-<div class="sk-pick">${picks}</div><div class="card sk-finder">
-<form><label>Number of doctors<input type="number" name="doctors" min="1" max="500" value="1" inputmode="numeric"></label>
-<label>Number of beds<input type="number" name="beds" min="0" max="5000" value="0" inputmode="numeric"></label>
-<label>AI scribe<select name="ai"><option value="Basic">Not needed</option><option value="Dictation">Dictation</option><option value="Consultation">Consultation</option></select></label></form>
-<div class="sk-who">${who}<div data-who="enterprise" hidden><h3>Enterprise</h3>${list(['Hospital groups', 'Large organisations'])}</div></div>
-<div class="sk-result" aria-live="polite">${results}<div data-r="enterprise" hidden><h3>Enterprise</h3><p>Pricing is set around your needs.</p><a class="btn btn-primary" href="#contact">Tell us your needs</a></div></div></div></div></div></section>`;
+<div class="sk-pick">${picks}</div><div class="card sk-fx">
+<form>${num('doctors', 'Number of doctors', 1, 500, 1, 'Fewer doctors', 'More doctors')}${num('beds', 'Number of beds', 0, 5000, 0, 'Fewer beds', 'More beds')}<fieldset><legend>AI scribe</legend><div class="sk-seg">${ai}</div></fieldset></form>
+<div class="sk-who">${who}<div data-who="enterprise" hidden>${icon('building')}<h3>Enterprise</h3>${list(['Hospital groups', 'Large organisations'])}</div></div>
+<div class="sk-result" aria-live="polite">${results}<div data-r="enterprise" hidden>${tag}<h3>Enterprise</h3><p>Pricing is set around your needs.</p><a class="btn btn-primary" href="#contact">Tell us your needs</a></div></div></div></div></div></section>`;
 };
 
 const BODIES = {
   '': t => sec('top') + sec('problem') + homeFinder()
     + block(t.teaserTitle, `<div class="tz sk-explore">${t.teasers.map(([href, h, p, ic, art, chars = ['', '', '']], i) => `<a class="card tz-c reveal" href="${href}" style="--i:${i}"><span class="sk-art a-${art}" aria-hidden="true">${chars.map(c => `<i>${c}</i>`).join('')}</span><h3>${icon(ic)}${h}</h3><p>${p.replace('{{from}}', low)}</p>${icon('arrow')}</a>`).join('')}</div>`, true)
     + faq(qa.slice(0, 4)) + sec('contact'),
-  features: () => asH1(sec('features')) + band(),
-  'ai-medical-scribe-india': () => asH1(sec('ai-scribe')) + scribeModes() + band(),
-  'built-for-india': () => asH1(sec('india')) + registers() + band(),
-  'why-scribekare': () => asH1(sec('why')) + oneRecord() + band(),
-  'patient-portal': () => asH1(sec('patients')) + patientScreens() + band(),
-  security: () => asH1(sec('security')) + securityScene() + band(),
-  'whats-coming': () => asH1(sec('coming-soon')).replace(/(id="rmList"[^>]*>)/, m => m + roadmap())
-    .replace('<div class="rm reveal">', m => roleFilter() + m),
+  features: () => asH1(sec('features')).replace(/<div class="roles reveal">[\s\S]*(?=<\/div>\s*<\/section>)/, () => require('./roles')(icon)),
+  'ai-medical-scribe-india': () => require('./scribe')(icon, sec('ai-scribe'), scribeModes()),
+  'built-for-india': () => asH1(sec('india')) + registers(),
+  'why-scribekare': () => asH1(sec('why')) + oneRecord(),
+  'patient-portal': () => asH1(sec('patients')) + patientScreens(),
+  security: () => asH1(sec('security')) + securityScene(),
+  'whats-coming': () => require('./road')(icon, sec('coming-soon'), road.ROADMAP, roleFilter()),
   pricing: t => asH1(sec('plans')).replace('id="plansGrid" aria-live="polite">', m => m + planCards())
     + priceTabs(t) + faq(qa.filter(q => /<summary>[^<]*(cost|plan|trial)/i.test(q)))
 };
@@ -249,12 +247,12 @@ ${items(flow.html).map((x, i) => `<div class="card sk-step" role="tabpanel" id="
 <div class="tz">${type.tiers.map(t => card(t, type)).join('')}</div><p class="price-note">${L(PR.PRICE_NOTE)}</p></div></section>
 <section class="section"><div class="wrap prose reveal"><h2>${ready.h}</h2>${ready.html}</div></section>
 <section class="section alt" id="faq"><div class="wrap"><div class="sec-head"><span class="eyebrow">${L('FAQ')}</span><h2>${L('Questions hospital owners ask')}</h2></div><div class="faq">${p.faq.map(([q, a]) => `<details><summary>${q}</summary><div class="ans">${fill(a)}</div></details>`).join('\n')}</div></div></section>
-<section class="section"><div class="wrap"><div class="sk-band reveal"><h2>${L('Book a demo')}</h2><p>${L('Tell us about your hospital')}</p><a class="btn btn-lg" href="${demo}">${L('Book a demo')}</a></div></div></section><!--/SOL-->`;
+<!--/SOL-->`;
 }
 for (const slug of Object.keys(SOL)) BODIES[slug] = () => solution(old[slug], slug, x => x, '');
 BODIES['about-contact'] = () => intro(old['about-contact']) + sec('contact');
 BODIES.faq = () => asH1(faq(qa.filter(q => !q.includes('<summary>How do we start?</summary>'))))
-  .replace('<div class="faq reveal">', m => `<div class="sk-search" data-faq><label for="faqQ">Search the questions</label><input id="faqQ" type="search" autocomplete="off" placeholder="Type a word, for example plan"><p class="sk-none" role="status"><span hidden>No matching questions. Try another word.</span></p></div>` + m);
+  .replace('<div class="faq reveal">', m => `<div class="sk-search" data-faq><label for="faqQ">Search the questions</label><div class="sk-q"><input id="faqQ" type="search" autocomplete="off" spellcheck="false" placeholder="Type a word, for example plan"><button type="button" class="sk-clear" aria-label="Clear search" hidden>×</button></div><p class="sk-none" role="status"><span hidden>No matching questions. Try another word.</span></p></div>` + m);
 
 const c0 = LANGS[0], t = require('../i18n/en');
 for (const s of ['clinic-software', 'nursing-home-software', 'hospital-management-software', 'about-contact']) t.pages[s] = [old[s].title, fill(old[s].desc)];
@@ -349,6 +347,7 @@ for (const slug of done) {
     .replace(/href="\/([a-z-]+)"(?![^>]*data-lang)/g, (m, s) => done.includes(s) ? `href="/hi/${s}"` : m)
     .replace(/href="\/"(?![^>]*data-lang)/g, done.includes('') ? 'href="/hi"' : 'href="/"')
     .replace('src="/js/home.js"', 'src="/js/home.hi.js"')
+    .replace(/href="\/ai-medical-scribe-india#credits"/g, 'href="/hi/ai-medical-scribe-india#credits"')
     .replace(/href="\/about-contact#contact"/g, 'href="/hi/about-contact#contact"')
     .replace(/(<span data-cur-lang>)[^<]*/g, '$1' + LANGS[1].label)
     .replace('</body>', '<script src="/js/hi-dom.js"></script>\n</body>')

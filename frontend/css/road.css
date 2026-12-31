@@ -1,0 +1,32 @@
+.rv-wrap{max-width:880px}
+.rv-phase{position:relative;padding-left:56px}
+.rv-phase::before{content:"";position:absolute;left:19px;top:0;bottom:0;width:2px;background:var(--brand)}
+.rv-1::before{background:var(--line-strong)}
+.rv-2::before{background:repeating-linear-gradient(var(--line-strong) 0 6px,transparent 6px 12px)}
+.rv-phase h2{position:relative;padding:var(--s5) 0 var(--s4);font:italic 500 var(--fs3)/1.3 var(--display);color:var(--brand)}
+.rv-phase h2::before{content:"";position:absolute;left:-44px;bottom:calc(var(--s4) + 12px);width:16px;height:16px;border:3px solid var(--brand);border-radius:50%;background:var(--bg)}
+.rv-0 h2::before{background:var(--btn)}
+.rv-item{position:relative;margin-bottom:var(--s5)}
+.rv-item[hidden],.rv-phase[hidden]{display:none}
+.rv-ic{position:absolute;left:-56px;top:var(--s4);display:grid;place-content:center;width:40px;height:40px;border:1px solid var(--line-strong);border-radius:var(--r1);background:var(--surface);color:var(--brand)}
+.rv-ic .ic{width:22px;height:22px}
+.rv-card{min-width:0;padding:var(--s5);background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);box-shadow:var(--shadow-1);transition:border-color .25s}
+.rv-card:hover,.rv-card:focus-within{border-color:var(--brand)}
+.rv-0 .rv-card{border-left:4px solid var(--brand)}
+.rv-st{display:inline-block;padding:0 10px;border-radius:var(--r1);background:var(--brand-soft);color:var(--brand-ink);font-size:var(--fs-1);font-weight:700}
+.rv-card h3{margin:8px 0 4px;font:600 var(--fs2)/1.4 var(--display)}
+.rv-card>p{color:var(--muted)}
+.rv summary{min-height:44px;margin-top:8px;display:flex;align-items:center;gap:8px;list-style:none;cursor:pointer;color:var(--brand);font-weight:700}
+.rv summary::-webkit-details-marker{display:none}
+.rv summary::after{content:"+";font-size:1.3rem}
+.rv[open] summary::after{content:"−"}
+.rv summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.rv .rm-scene{display:block;min-height:0;padding-top:var(--s3);border-top:1px solid var(--line)}
+.rv .rm-s{opacity:1;transform:none;filter:none}
+@media (max-width:480px){.rv-phase{padding-left:36px}.rv-phase::before{left:9px}.rv-phase h2::before{left:-34px}.rv-ic{display:none}.rv-card{padding:var(--s4)}}
+@media (prefers-reduced-motion:no-preference){
+  .rv[open] .rm-scene{animation:rv-in .35s ease}
+  .rv-0 h2::before{animation:rv-pulse 2s ease-out infinite}
+}
+@keyframes rv-in{from{opacity:0;transform:translateY(-8px)}}
+@keyframes rv-pulse{0%{box-shadow:0 0 0 0 var(--brand)}100%{box-shadow:0 0 0 10px transparent}}

@@ -206,6 +206,13 @@
     var box = $("[data-finder]"), PR = window.PRICING;
     if (!box || !PR) return;
     var form = $("form", box);
+    box.addEventListener("click", function (ev) {
+      var s = ev.target.closest("[data-step]");
+      if (!s) return;
+      var f = s.parentNode.querySelector("input");
+      f.value = Math.min(+f.max, Math.max(+f.min, (Number(f.value) || 0) + Number(s.getAttribute("data-step"))));
+      update();
+    });
     function update() {
       var doctors = Math.max(1, Number(form.doctors.value) || 1), beds = Math.max(0, Number(form.beds.value) || 0);
       var type = PR.hospitalTypes.filter(function (h) {
@@ -231,32 +238,52 @@
   function faqSearch() {
     var box = $("[data-faq]");
     if (!box) return;
-    var input = $("input", box), none = $(".sk-none span", box), items = $$(".faq details");
-    input.addEventListener("input", function () {
-      var q = input.value.trim().toLowerCase(), found = 0;
+    var input = $("input", box), clear = $(".sk-clear", box), none = $(".sk-none span", box), items = $$(".faq details");
+    function fold(x) { return x.normalize("NFC").toLowerCase(); }
+    function run() {
+      var q = fold(input.value.trim()), found = 0;
       items.forEach(function (d) {
-        var on = d.textContent.toLowerCase().indexOf(q) > -1;
+        var s = d.querySelector("summary"), t = s.textContent.normalize("NFC");
+        var at = q ? fold(t).indexOf(q) : -1, on = fold(d.textContent).indexOf(q) > -1;
+        var line = document.createElement("span");
         d.hidden = !on;
-        var s = d.querySelector("summary");
-        if (!s.firstElementChild || s.firstElementChild.tagName === "MARK") {
-          var t = s.textContent, at = q ? t.toLowerCase().indexOf(q) : -1;
-          s.textContent = t;
-          if (at > -1) {
-            var m = document.createElement("mark");
-            m.textContent = t.slice(at, at + q.length);
-            s.textContent = "";
-            s.append(t.slice(0, at), m, t.slice(at + q.length));
-          }
-        }
         if (on) found++;
+        if (at > -1) {
+          var end = at + q.length;
+          // keep Hindi vowel signs with their letter
+          while (/[\u0900-\u0903\u093A-\u094F\u0951-\u0957\u0962\u0963]/.test(t.charAt(end))) end++;
+          var m = document.createElement("mark");
+          m.textContent = t.slice(at, end);
+          line.append(t.slice(0, at), m, t.slice(end));
+        } else line.textContent = t;
+        // one child only: summary is a flex row, so loose text nodes would be spread apart
+        s.textContent = "";
+        s.append(line);
       });
       none.hidden = found > 0;
-    });
+      clear.hidden = !input.value;
+    }
+    input.addEventListener("input", run);
+    clear.addEventListener("click", function () { input.value = ""; run(); input.focus(); });
   }
 
   // ---- What's coming: filter by role; on narrow screens bring the opened demo into view
   function roadmapFilter() {
     var box = $("[data-filter]"), list = $("#rmList"), stage = $("#rmStage");
+    if (box && !list) {
+      box.addEventListener("click", function (e) {
+        var b = e.target.closest("button");
+        if (!b) return;
+        var show = b.getAttribute("data-items").split(" ");
+        $$("button", box).forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+        $$(".rv-item").forEach(function (n) {
+          n.hidden = show.indexOf(n.getAttribute("data-i")) < 0;
+          n.classList.add("in");
+        });
+        $$(".rv-phase").forEach(function (p) { p.hidden = !$(".rv-item:not([hidden])", p); });
+      });
+      return;
+    }
     if (!box || !list || !stage) return;
     var buttons = $$("button", box);
     box.addEventListener("click", function (e) {
@@ -299,12 +326,17 @@
   function hero() {
     var q = $("#skQueue"), btn = $(".sk-hold");
     if (q && !reduce && window.IntersectionObserver) {
-      var words = ["Waiting", "In consultation", "Done"], steps = [[1, 0, 0], [2, 1, 0], [2, 2, 1], [2, 2, 2]], n = 0, seen = false;
+      var rows = $$("li", q), box = q.parentNode, n = 1, seen = false;
       new IntersectionObserver(function (es) { seen = es[0].isIntersecting; }).observe(q);
       setInterval(function () {
         if (!seen || document.hidden) return;
-        n = (n + 1) % steps.length;
-        $$("b", q).forEach(function (b, i) { b.textContent = words[steps[n][i]]; });
+        n = (n + 1) % rows.length;
+        rows.forEach(function (li, i) {
+          li.classList.toggle("now", i === n);
+          $("b", li).textContent = i < n ? "Done" : i === n ? "In consultation" : "Waiting";
+        });
+        $("[data-wait]", box).textContent = rows.length - n - 1;
+        $("[data-seen]", box).textContent = 12 + n;
       }, 3500);
     }
     $$(".sk-hold").forEach(function (btn) {
@@ -370,7 +402,7 @@
   // ---- "Book a demo" leans toward a mouse pointer, never on touch
   function magnet() {
     if (reduce || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
-    $$(".sk-hero .hero-ctas .btn-primary, .sk-float").forEach(function (b) {
+    $$(".sk-hero .hero-ctas .btn-primary").forEach(function (b) {
       b.addEventListener("pointermove", function (e) {
         var r = b.getBoundingClientRect();
         var x = (e.clientX - r.left - r.width / 2) / r.width, y = (e.clientY - r.top - r.height / 2) / r.height;
@@ -524,16 +556,18 @@
       last = [x, w];
     }
     nav.addEventListener("click", function (e) {
-      var el = e.target.closest(".sk-nav > .sk-link, .sk-dd > .sk-link");
-      if (el) move(el);
+      var el = e.target.closest(".sk-nav > .sk-link, .sk-dd > .sk-link"), from = current();
+      if (!el) return;
+      if (!last && from) last = [from.getBoundingClientRect().left - nav.getBoundingClientRect().left, from.offsetWidth];
+      move(el);
     });
+    var hide = function () { p.style.opacity = 0; last = null; };
     var sol = $(".sk-dd > .sk-link", nav);
-    if (sol) new MutationObserver(function () { if (sol.getAttribute("aria-expanded") === "false") move(current()); })
-      .observe(sol, { attributes: true, attributeFilter: ["aria-expanded"] });
-    window.addEventListener("pageshow", function (e) { if (e.persisted) move(current()); });
-    window.addEventListener("resize", function () { last = null; move(current()); });
-    if (document.fonts) document.fonts.ready.then(function () { last = null; move(current()); });
-    move(current());
+    // hide only when the Solutions menu really closes, not when it is re-marked closed
+    if (sol) new MutationObserver(function (m) { if (m[0].oldValue === "true" && sol.getAttribute("aria-expanded") === "false") hide(); })
+      .observe(sol, { attributes: true, attributeFilter: ["aria-expanded"], attributeOldValue: true });
+    window.addEventListener("pageshow", function (e) { if (e.persisted) hide(); });
+    window.addEventListener("resize", hide);
   }
 
   // ---- What's coming: tour controls around the preview
@@ -604,6 +638,26 @@
     move();
   }
 
+  // ---- the floating button stays out of the way of the hero buttons, the form and the footer
+  function floatButton() {
+    var float = $(".sk-float");
+    if (!float) return;
+    if (!window.IntersectionObserver) { float.classList.remove("off"); return; }
+    var seen = new Set(), low = new Set();
+    var watch = function (set, list, options) {
+      var io = new IntersectionObserver(function (es) {
+        es.forEach(function (e) { if (e.isIntersecting) set.add(e.target); else set.delete(e.target); });
+        float.classList.toggle("off", seen.size + low.size > 0);
+      }, options);
+      list.forEach(function (el) { io.observe(el); });
+      if (!list.length) float.classList.toggle("off", seen.size + low.size > 0);
+    };
+    watch(seen, $$(".sk-hero .hero-ctas, .sk-sol .hero-ctas, #contact, .ftr"));
+    // phones: also step aside when a button or field passes under it
+    if (window.matchMedia("(max-width: 600px)").matches)
+      watch(low, $$("main .btn, main input, main select"), { rootMargin: "-85% 0px 0px 0px" });
+  }
+
   function ready() {
     paint();
     if (document.getElementById("main") && document.getElementById("contact")) arrive();
@@ -645,10 +699,7 @@
     planFinder();
     faqSearch();
     roadmapFilter();
-    // the floating button steps aside while the demo form is on screen
-    var float = $(".sk-float"), form = document.getElementById("contact");
-    if (float && form && window.IntersectionObserver)
-      new IntersectionObserver(function (es) { float.classList.toggle("off", es[0].isIntersecting); }).observe(form);
+    floatButton();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ready); else ready();
 })();
