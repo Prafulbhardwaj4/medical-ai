@@ -120,6 +120,18 @@
       });
       var entOpt = el('option', '', 'Enterprise (on demand)'); entOpt.value = 'enterprise'; tierSel.appendChild(entOpt);
 
+      // One plan pre-select for every entry point: any [data-plan] link or button
+      var pickPlan = function () {
+        var s = document.getElementById('f-tier'); if (!s) return;
+        try { var k = sessionStorage.getItem('sk-plan'); if (k) { s.value = k; sessionStorage.removeItem('sk-plan'); } } catch (e) {}
+      };
+      document.addEventListener('click', function (e) {
+        var a = e.target.closest('[data-plan]'); if (!a) return;
+        try { sessionStorage.setItem('sk-plan', a.getAttribute('data-plan')); } catch (err) {}
+        pickPlan();
+      });
+      pickPlan();
+
       var pmBack = $('#planModal'), pmBox = $('#pmBox'), entBack = $('#entModal'), entBox = $('#entBox'), mActive = null, pmOpener = null, pmPrevOverflow = '';
       function goContact() {
         var c = $('#contact'); c.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
@@ -172,7 +184,10 @@
       pmBack.addEventListener('click', function (e) {
         if (e.target === pmBack || e.target.closest('#pmClose')) { pmClose(); return; }
         var b = e.target.closest('[data-tier]'); if (!b) return;
-        tierSel.value = b.getAttribute('data-tier'); pmClose(true); goContact();
+        var key = b.getAttribute('data-tier'); pmClose(true);
+        if (document.getElementById('f-tier')) { tierSel.value = key; goContact(); return; }
+        try { sessionStorage.setItem('sk-plan', key); } catch (err) {}
+        location.href = (document.documentElement.lang === 'hi' ? '/hi' : '') + '/about-contact#contact';
       });
       document.addEventListener('keydown', function (e) {
         if (!mActive) return;
@@ -268,9 +283,9 @@
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
         }).then(function (res) {
           if (res.ok) return;
-          if (res.status === 429) throw new Error('Too many requests from this device. Please try again in a while.');
           return res.json().catch(function () { return {}; }).then(function (d) {
-            throw new Error(typeof d.detail === 'string' ? d.detail : 'Something went wrong. Please try again.');
+            if (typeof d.detail === 'string') throw new Error(d.detail);
+            throw new Error(res.status === 429 ? 'Too many requests from this device. Please try again in a while.' : 'Something went wrong. Please try again.');
           });
         });
       }

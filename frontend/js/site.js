@@ -270,20 +270,6 @@
   // ---- What's coming: filter by role; on narrow screens bring the opened demo into view
   function roadmapFilter() {
     var box = $("[data-filter]"), list = $("#rmList"), stage = $("#rmStage");
-    if (box && !list) {
-      box.addEventListener("click", function (e) {
-        var b = e.target.closest("button");
-        if (!b) return;
-        var show = b.getAttribute("data-items").split(" ");
-        $$("button", box).forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
-        $$(".rv-item").forEach(function (n) {
-          n.hidden = show.indexOf(n.getAttribute("data-i")) < 0;
-          n.classList.add("in");
-        });
-        $$(".rv-phase").forEach(function (p) { p.hidden = !$(".rv-item:not([hidden])", p); });
-      });
-      return;
-    }
     if (!box || !list || !stage) return;
     var buttons = $$("button", box);
     box.addEventListener("click", function (e) {
@@ -456,29 +442,9 @@
   // ---- switches, language highlight, plan shimmer, count-up, card glow
   function extras() {
     document.addEventListener("click", function (e) {
-      var t = e.target.closest("[data-theme-toggle], .sk-mode-switch");
+      var t = e.target.closest("[data-theme-toggle]");
       if (t) t.classList.add("sk-moved");
     });
-
-    // Dictation / Consultation switch: highlights one of the two cards already on the page
-    var modes = $$(".sk-mode");
-    if (modes.length === 2) {
-      var sw = document.createElement("button");
-      sw.type = "button"; sw.className = "sk-mode-switch";
-      sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", "false");
-      sw.setAttribute("aria-label", "Consultation");
-      sw.innerHTML = '<span>Dictation</span><i class="sk-switch" aria-hidden="true"></i><span>Consultation</span>';
-      var pick = function () {
-        var on = sw.getAttribute("aria-checked") === "true";
-        modes.forEach(function (m, i) { m.classList.toggle("dim", i !== (on ? 1 : 0)); });
-      };
-      sw.addEventListener("click", function () {
-        sw.setAttribute("aria-checked", String(sw.getAttribute("aria-checked") !== "true"));
-        pick();
-      });
-      modes[0].parentNode.before(sw);
-      pick();
-    }
 
     var pop = $("#ddLang");
     if (pop) {
@@ -652,7 +618,7 @@
       list.forEach(function (el) { io.observe(el); });
       if (!list.length) float.classList.toggle("off", seen.size + low.size > 0);
     };
-    watch(seen, $$(".sk-hero .hero-ctas, .sk-sol .hero-ctas, #contact, .ftr"));
+    watch(seen, $$(".sk-hero .hero-ctas, .sk-sol .hero-ctas, #contact"));
     // phones: also step aside when a button or field passes under it
     if (window.matchMedia("(max-width: 600px)").matches)
       watch(low, $$("main .btn, main input, main select"), { rootMargin: "-85% 0px 0px 0px" });

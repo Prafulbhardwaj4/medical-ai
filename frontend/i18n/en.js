@@ -1,5 +1,6 @@
 module.exports = {
   pages: {
+    'plan-finder': ['ScribeKare Plan Finder: Which Plan Fits You', 'Enter your doctors and beds to see the ScribeKare plan for your clinic, nursing home or hospital.'],
     faq: ['ScribeKare FAQ: Plans, Setup and Data Safety', 'Answers on setup, data safety, plans, languages, pricing and the free trial for ScribeKare.'],
     'built-for-india': ['Hospital Software Built for India | ScribeKare', 'How ScribeKare fits the way Indian clinics, nursing homes and hospitals work. From {{from}} a year.'],
     'why-scribekare': ['Why ScribeKare: What Makes It Different', 'Why clinics and hospitals choose one connected system with an AI scribe. From {{from}} a year, plus GST.'],
@@ -27,7 +28,7 @@ module.exports = {
   chrome: {
     home: 'Home', login: 'Login',
     features: 'Features', scribe: 'AI Scribe', pricing: 'Pricing', coming: "What's coming", solutions: 'Solutions',
-    clinic: 'Clinic', nursing: 'Nursing Home', hospital: 'Hospital', about: 'About & Contact', demo: 'Book a demo',
+    clinic: 'Clinic', nursing: 'Nursing Home', hospital: 'Hospital', about: 'About & Contact', demo: 'Book a demo', finder: 'Plan finder',
     product: 'Product', company: 'Company', languages: 'Languages', privacy: 'Privacy Policy', terms: 'Terms of Service',
     india: 'Built for India', why: 'Why ScribeKare', portal: 'Patient portal', security: 'Security', faq: 'FAQ'
   }

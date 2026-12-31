@@ -47,6 +47,14 @@
 .sd-gauge{height:24px;margin-bottom:8px;padding:3px;border:1px solid var(--line-strong);border-radius:var(--r2)}
 .sd-gauge i{display:block;height:100%;width:var(--left,80%);border-radius:var(--r1);background:var(--btn)}
 .sd-how{max-width:760px}
+/* the four steps were coloured for a dark panel; these use the theme tokens */
+.sd-how .steps li{padding:var(--s4);background:var(--surface);border:1px solid var(--line);border-radius:6px;box-shadow:6px 6px 0 var(--shade);color:var(--text)}
+.sd-how .steps li::before{background:var(--btn);border-color:var(--btn);color:var(--btn-fg)}
+.sd-how .steps b{color:var(--text)}
+.sd-how .steps span{color:var(--muted)}
+.sd-how .ai-note{background:var(--brand-soft);border-color:var(--tint-line);border-radius:6px;color:var(--text)}
+.sd-how .ai-note .ic{flex:none;color:var(--brand)}
+.sd-how .ai-note span{color:var(--text)}
 @media (prefers-reduced-motion:no-preference){
   .sd-gauge i{transition:width .3s}
   .sd.js .sd-note dl>div.in dd,.sd[data-state="ok"] .sd-rx{animation:sd-in .35s ease}

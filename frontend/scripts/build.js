@@ -28,7 +28,7 @@ function chrome(lang, slug) {
   const a = (s, label, cls) => `<a href="${url(lang, s)}"${cls ? ` class="${cls}"` : ''}${s === slug ? ' aria-current="page"' : ''}>${label}</a>`;
   const TYPES = [['clinic-software', t.clinic], ['nursing-home-software', t.nursing], ['hospital-management-software', t.hospital]];
   const START = [['', t.home], ['features', t.features], ['ai-medical-scribe-india', t.scribe]];
-  const END = [['pricing', t.pricing], ['whats-coming', t.coming], ['about-contact', t.about]];
+  const END = [['pricing', t.pricing], ['plan-finder', t.finder], ['whats-coming', t.coming], ['about-contact', t.about]];
   const links = (list, cls) => list.map(x => a(x[0], x[1], cls)).join('');
   const langs = LANGS.map(l => `<a href="${url(l, slug)}" hreflang="${l.htmlLang}" lang="${l.htmlLang}" data-lang="${l.code}"${l === lang ? ' aria-current="true"' : ''}>${l.label}</a>`).join('');
   const fill = (html, v) => html.replace(/\{\{(\w+)\}\}/g, (_, k) => v[k]);
@@ -41,7 +41,7 @@ function chrome(lang, slug) {
   });
 
   const col = (title, list) => `<nav aria-label="${title}"><h4>${title}</h4><ul>${list.map(x => `<li>${x}</li>`).join('')}</ul></nav>`;
-  const columns = col(t.product, [a('features', t.features), a('ai-medical-scribe-india', t.scribe), a('pricing', t.pricing), a('whats-coming', t.coming), a('patient-portal', t.portal), a('security', t.security)])
+  const columns = col(t.product, [a('features', t.features), a('ai-medical-scribe-india', t.scribe), a('pricing', t.pricing), a('plan-finder', t.finder), a('whats-coming', t.coming), a('patient-portal', t.portal), a('security', t.security)])
     + col(t.solutions, [...TYPES.map(x => a(...x)), a('built-for-india', t.india), a('why-scribekare', t.why)])
     + col(t.company, [a('about-contact', t.about), a('faq', t.faq), `<a href="#contact">${t.demo}</a>`, `<a href="/login">${t.login}</a>`, `<a href="/pages/privacy">${t.privacy}</a>`, `<a href="/pages/terms">${t.terms}</a>`])
     + col(t.languages, LANGS.map(l => `<a href="${url(l, slug)}" lang="${l.htmlLang}" data-lang="${l.code}">${l.label}</a>`));
@@ -80,7 +80,7 @@ const planCards = (list = PR.hospitalTypes) => list.map(h => {
   return `<article class="plan${ent ? ' plan-ent' : ''}"><div class="plan-top"><span class="plan-ic">${icon(h.icon)}</span><div class="plan-hd"><h3>${h.label}</h3><p class="ptag">${h.tagline}</p></div></div>
 <ul class="plan-facts">${h.facts.map(f => `<li>${icon('check')}<span>${f}</span></li>`).join('')}</ul>
 <p class="from">${ent ? '<strong>Price on demand</strong>' : `Plans from<strong>${PR.priceText(PR.lowestYear1(h))}<small> a year</small></strong>`}</p>
-<a class="btn ${ent ? 'btn-ghost' : 'btn-primary'} btn-block" href="/about-contact#contact">${ent ? 'Tell us your needs' : 'Ask about this plan'}</a></article>`;
+<a class="btn ${ent ? 'btn-ghost' : 'btn-primary'} btn-block" href="/about-contact#contact" data-plan="${ent ? 'enterprise' : h.tiers[0].key}">${ent ? 'Tell us your needs' : 'Ask about this plan'}</a></article>`;
 }).join('');
 // Pricing page: a tab per hospital type, with plan cards and a comparison table
 const tierList = PR.hospitalTypes.flatMap(h => h.tiers.map(p => ({ h, p })));
@@ -100,7 +100,7 @@ function priceTabs(t) {
     const rows = [...new Map(sets.flatMap(s => [...s])).values()];
     const stack = p => /^Everything in /.test(p.includes[0].t) ? `<p class="sk-stack">${icon('layers')}<span>${p.includes[0].t}</span></p>` : '';
     return `<div role="tabpanel" id="pp-${n}" aria-labelledby="pt-${n}" class="sk-panel-p"><h3 class="tz-h">${h.label}</h3>
-<div class="tz">${h.tiers.map(p => `<article class="card sk-tier"><h4>${h.label} ${p.label}</h4><p class="sk-muted">${p.note}</p><p>${price(p)}</p>${stack(p)}<a class="btn btn-ghost btn-block" href="/about-contact#contact">Ask about this plan</a></article>`).join('')}</div>
+<div class="tz">${h.tiers.map(p => `<article class="card sk-tier"><h4>${h.label} ${p.label}</h4><p class="sk-muted">${p.note}</p><p>${price(p)}</p>${stack(p)}<a class="btn btn-ghost btn-block" href="/about-contact#contact" data-plan="${p.key}">Ask about this plan</a></article>`).join('')}</div>
 <div class="sk-table" tabindex="0" role="region" aria-label="Compare the plans"><table><thead><tr><th scope="col">Feature</th>${h.tiers.map(p => `<th scope="col">${p.label}</th>`).join('')}</tr></thead>
 <tbody>${rows.map(i => `<tr><th scope="row">${i.t}${i.soon ? ` <small class="sk-soon">${t.soon}</small>` : ''}</th>${sets.map(s => s.has(i.t) ? '<td class="y"><span aria-hidden="true">✓</span><span class="sk-sr">Included</span></td>' : '<td><span aria-hidden="true">—</span><span class="sk-sr">Not included</span></td>').join('')}</tr>`).join('')}</tbody></table></div></div>`;
   };
@@ -152,12 +152,10 @@ const oneRecord = () => `<section class="section"><div class="wrap">${head('One 
 const road = { window: {}, document: { documentElement: { className: '' } } };
 vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/home-1.js'), 'utf8'), road);
 const roadmap = () => road.ROADMAP.map(r => `<div><h3>${r.title}</h3><p>${r.desc}</p><p>${r.status}</p></div>`).join('');
-// Who each roadmap item matters to; the buttons filter the list by position in ROADMAP
-const ROLES = [['All'], ['Patients', 'radiology', 'pay', 'voice', 'abha', 'mobile', 'kiosk'], ['Doctors', 'radiology', 'abha', 'mobile'], ['Front desk', 'voice', 'mobile', 'kiosk'], ['Hospital admin', 'plans', 'govt', 'mobile']];
-const roleFilter = () => `<div class="sk-filter" data-filter role="group" aria-label="Show features for">${ROLES.map(([name, ...ids], n) =>
-  `<button type="button" aria-pressed="${!n}" data-items="${(n ? ids : road.ROADMAP.map(r => r.id)).map(id => road.ROADMAP.findIndex(r => r.id === id)).join(' ')}">${name}</button>`).join('')}</div>`;
 
-const homeFinder = () => {
+
+// Plan finder: one source for Home and /plan-finder (which needs it as the h1)
+const homeFinder = (tag1 = 'h2') => {
   const own = { clinic: 'clinic-software', nursing_home: 'nursing-home-software', hospital: 'hospital-management-software' };
   const start = { clinic: [1, 0], nursing_home: [3, 10], hospital: [6, 30] };
   const types = PR.hospitalTypes.filter(h => own[h.key]);
@@ -167,15 +165,15 @@ const homeFinder = () => {
   const tag = '<span class="sk-tag">Recommended for you</span>';
   const results = types.flatMap(h => h.tiers.map(t => {
     const credit = t.includes.filter(x => /credit/i.test(x.t)).map(x => x.t);
-    return `<div data-r="${h.key}:${t.label}" hidden>${tag}<h3>${h.label} ${t.label}</h3><p class="sk-big"><strong>${PR.priceText(t.year1)}</strong> <span>first year</span></p><p><strong>${PR.priceText(t.year2)}</strong> <span>second year</span></p>${list(t.includes.filter(x => !/credit/i.test(x.t)).slice(0, 3).map(x => x.t))}${credit.length ? `<div class="sk-credit">${list(credit)}</div>` : ''}<div class="hero-ctas"><a class="btn btn-primary" href="/${own[h.key]}#plan-${t.key}">See this plan</a><a class="btn btn-ghost" href="#contact">Book a demo</a></div></div>`;
+    return `<div data-r="${h.key}:${t.label}" hidden>${tag}<h3>${h.label} ${t.label}</h3><p class="sk-big"><strong>${PR.priceText(t.year1)}</strong> <span>first year</span></p><p><strong>${PR.priceText(t.year2)}</strong> <span>second year</span></p>${list(t.includes.filter(x => !/credit/i.test(x.t)).slice(0, 3).map(x => x.t))}${credit.length ? `<div class="sk-credit">${list(credit)}</div>` : ''}<div class="hero-ctas"><a class="btn btn-primary" href="/${own[h.key]}#plan-${t.key}">See this plan</a><a class="btn btn-ghost" href="#contact" data-plan="${t.key}">Book a demo</a></div></div>`;
   })).join('');
   const num = (name, label, min, max, val, less, more) => `<div class="sk-num"><label for="f-${name}">${label}</label><div><button type="button" data-step="-1" aria-label="${less}">−</button><input id="f-${name}" type="number" name="${name}" min="${min}" max="${max}" value="${val}" inputmode="numeric"><button type="button" data-step="1" aria-label="${more}">+</button></div></div>`;
   const ai = [['Basic', 'Not needed'], ['Dictation', 'Dictation'], ['Consultation', 'Consultation']].map(([v, l], i) => `<label><input type="radio" name="ai" value="${v}"${i ? '' : ' checked'}><span>${l}</span></label>`).join('');
-  return `<section class="section" id="finder"><div class="wrap"><div class="sec-head reveal"><h2>Plan finder</h2></div><div data-finder>
+  return `<section class="section" id="finder"><div class="wrap"><div class="sec-head reveal"><${tag1}>Plan finder</${tag1}></div><div data-finder>
 <div class="sk-pick">${picks}</div><div class="card sk-fx">
 <form>${num('doctors', 'Number of doctors', 1, 500, 1, 'Fewer doctors', 'More doctors')}${num('beds', 'Number of beds', 0, 5000, 0, 'Fewer beds', 'More beds')}<fieldset><legend>AI scribe</legend><div class="sk-seg">${ai}</div></fieldset></form>
 <div class="sk-who">${who}<div data-who="enterprise" hidden>${icon('building')}<h3>Enterprise</h3>${list(['Hospital groups', 'Large organisations'])}</div></div>
-<div class="sk-result" aria-live="polite">${results}<div data-r="enterprise" hidden>${tag}<h3>Enterprise</h3><p>Pricing is set around your needs.</p><a class="btn btn-primary" href="#contact">Tell us your needs</a></div></div></div></div></div></section>`;
+<div class="sk-result" aria-live="polite">${results}<div data-r="enterprise" hidden>${tag}<h3>Enterprise</h3><p>Pricing is set around your needs.</p><a class="btn btn-primary" href="#contact" data-plan="enterprise">Tell us your needs</a></div></div></div></div></div></section>`;
 };
 
 const BODIES = {
@@ -188,7 +186,8 @@ const BODIES = {
   'why-scribekare': () => asH1(sec('why')) + oneRecord(),
   'patient-portal': () => asH1(sec('patients')) + patientScreens(),
   security: () => asH1(sec('security')) + securityScene(),
-  'whats-coming': () => require('./road')(icon, sec('coming-soon'), road.ROADMAP, roleFilter()),
+  'whats-coming': () => require('./roadmap')(icon, sec('coming-soon'), road.ROADMAP),
+  'plan-finder': () => homeFinder('h1'),
   pricing: t => asH1(sec('plans')).replace('id="plansGrid" aria-live="polite">', m => m + planCards())
     + priceTabs(t) + faq(qa.filter(q => /<summary>[^<]*(cost|plan|trial)/i.test(q)))
 };
@@ -249,6 +248,7 @@ ${items(flow.html).map((x, i) => `<div class="card sk-step" role="tabpanel" id="
 <section class="section alt" id="faq"><div class="wrap"><div class="sec-head"><span class="eyebrow">${L('FAQ')}</span><h2>${L('Questions hospital owners ask')}</h2></div><div class="faq">${p.faq.map(([q, a]) => `<details><summary>${q}</summary><div class="ans">${fill(a)}</div></details>`).join('\n')}</div></div></section>
 <!--/SOL-->`;
 }
+solution = require('./solutions')({ PR, fill, icon, featuresOf });
 for (const slug of Object.keys(SOL)) BODIES[slug] = () => solution(old[slug], slug, x => x, '');
 BODIES['about-contact'] = () => intro(old['about-contact']) + sec('contact');
 BODIES.faq = () => asH1(faq(qa.filter(q => !q.includes('<summary>How do we start?</summary>'))))
@@ -348,6 +348,7 @@ for (const slug of done) {
     .replace(/href="\/"(?![^>]*data-lang)/g, done.includes('') ? 'href="/hi"' : 'href="/"')
     .replace('src="/js/home.js"', 'src="/js/home.hi.js"')
     .replace(/href="\/ai-medical-scribe-india#credits"/g, 'href="/hi/ai-medical-scribe-india#credits"')
+    .replace(/href="\/(clinic-software|nursing-home-software|hospital-management-software)#/g, 'href="/hi/$1#')
     .replace(/href="\/about-contact#contact"/g, 'href="/hi/about-contact#contact"')
     .replace(/(<span data-cur-lang>)[^<]*/g, '$1' + LANGS[1].label)
     .replace('</body>', '<script src="/js/hi-dom.js"></script>\n</body>')

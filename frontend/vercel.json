@@ -8,7 +8,7 @@
     { "source": "/privacy", "destination": "/pages/privacy", "permanent": false },
     { "source": "/pages/home", "destination": "/", "permanent": true },
     { "source": "/pages/hi", "destination": "/hi", "permanent": true },
-    { "source": "/pages/:slug(pricing|clinic-software|nursing-home-software|hospital-management-software|ai-medical-scribe-india|pharmacy-and-lab-software|features|about-contact|faq|security|why-scribekare|patient-portal|built-for-india|whats-coming)", "destination": "/:slug", "permanent": true }
+    { "source": "/pages/:slug(pricing|clinic-software|nursing-home-software|hospital-management-software|ai-medical-scribe-india|pharmacy-and-lab-software|features|about-contact|faq|security|why-scribekare|patient-portal|built-for-india|whats-coming|plan-finder)", "destination": "/:slug", "permanent": true }
   ],
   "rewrites": [
     {
@@ -36,7 +36,8 @@
     { "source": "/why-scribekare", "destination": "/pages/why-scribekare" },
     { "source": "/patient-portal", "destination": "/pages/patient-portal" },
     { "source": "/built-for-india", "destination": "/pages/built-for-india" },
-    { "source": "/whats-coming", "destination": "/pages/whats-coming" }
+    { "source": "/whats-coming", "destination": "/pages/whats-coming" },
+    { "source": "/plan-finder", "destination": "/pages/plan-finder" }
   ],
   "headers": [
     {

@@ -1,6 +1,7 @@
 // Keys are the English text exactly as it appears on the page
 module.exports = {
   pages: {
+    'plan-finder': ['ScribeKare Plan Finder: आपके लिए सही Plan', 'Doctor और bed की संख्या डालें और अपने clinic, nursing home या hospital का plan देखें।'],
     pricing: ['ScribeKare कीमत: Clinic और Hospital Plan', 'Clinic, Nursing Home और hospital plan की सालाना कीमत, GST अलग।'],
     'whats-coming': ['ScribeKare में आगे क्या आएगा', 'आने वाली सुविधाओं की interactive झलक देखें। इनमें से कोई अभी चालू नहीं है।'],
     features: ['ScribeKare सुविधाएँ: हर Role के लिए', 'Admin, reception, doctor, nurse, pharmacy, lab और मरीज़ के लिए screen।'],
@@ -155,7 +156,9 @@ module.exports = {
     'Plans for every size': 'हर आकार के लिए plan', 'Plans by hospital type, from a single-doctor clinic to a large hospital group. Contact us and we will recommend the right one.': 'एक doctor वाले clinic से बड़े hospital group तक के plan। संपर्क करें, हम सही plan बताएँगे।',
     'Safety by design': 'सुरक्षा पहले से शामिल', 'Expired stock blocked, critical lab values flagged, amendments tracked.': 'Expired stock रुकता है, critical lab value पर निशान लगता है, बदलाव दर्ज होते हैं।',
     'Built for Indian hospitals': 'भारतीय hospital के लिए बना', 'GST, Schedule H1/X, UPI and speech in Indian languages are part of the product.': 'GST, Schedule H1/X, UPI और भारतीय भाषाओं में बोलना product का हिस्सा है।',
-    'AI that assists': 'मदद करने वाला AI', 'The AI drafts the note. The doctor reviews and confirms. Nothing is finalised without them.': 'AI note का draft बनाता है। Doctor जाँचकर पक्का करते हैं। उनके बिना कुछ final नहीं होता।'
+    'AI that assists': 'मदद करने वाला AI', 'The AI drafts the note. The doctor reviews and confirms. Nothing is finalised without them.': 'AI note का draft बनाता है। Doctor जाँचकर पक्का करते हैं। उनके बिना कुछ final नहीं होता।',
+    'Hospital operations': 'Hospital का काम', 'Patient experience': 'मरीज़ का अनुभव', 'Integrations': 'Integrations', 'Category': 'श्रेणी', 'Release stage': 'कब आएगा', 'Milestones': 'पड़ाव', 'Nothing in this stage for this category.': 'इस चरण में इस श्रेणी का कुछ नहीं है।',
+    'We have received your previous request. Our team will get back to you.': 'हमें आपकी पिछली request मिल चुकी है। हमारी team आपसे संपर्क करेगी।'
   },
   // Messages shown by the script (form validation and sending)
   js: {

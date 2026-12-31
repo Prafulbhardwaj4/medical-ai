@@ -502,7 +502,7 @@ html.sk-fade *,html.sk-fade *::before,html.sk-fade *::after{transition:backgroun
 #inqBtn:disabled,#entBtn:disabled{position:relative;overflow:hidden;opacity:1;cursor:progress}
 #inqBtn:disabled::after,#entBtn:disabled::after{content:"";position:absolute;inset:auto 0 0;height:5px;background:var(--btn-fg);transform-origin:left;animation:sk-send 8s cubic-bezier(.1,.7,.2,1) forwards}
 @keyframes sk-send{from{transform:scaleX(0)}to{transform:scaleX(.92)}}
-#inqOk:not([hidden])::before,#entOk:not([hidden])::before{content:"✓";display:grid;place-content:center;width:52px;height:52px;margin:0 auto 12px;border-radius:50%;background:var(--ok-soft);color:var(--ok);font-size:1.6rem;animation:sk-tick .3s var(--ease)}
+#inqOk:not([hidden]) .fi,#entOk:not([hidden]) .fi{animation:sk-tick .3s var(--ease)}
 @keyframes sk-tick{from{opacity:0;transform:scale(.5)}}
 
 /* connected diagram pulse and plan finder result */
@@ -624,9 +624,9 @@ html[lang="hi"] :is(.btn,.sk-steps button,.sk-years button,.sk-filter button,.ro
 @keyframes sk-off{0%{transform:translateX(20px)}50%{transform:translateX(11px) scaleX(1.45)}80%{transform:translateX(-1px) scaleX(.92)}}
 .sk-theme.sk-moved svg{animation:sk-squash .3s var(--ease)}
 @keyframes sk-squash{50%{transform:scale(1.3,.75)}}
-.sk-mode-switch{display:flex;align-items:center;gap:12px;min-height:44px;margin:0 auto 20px;border:0;background:none;color:var(--text);font:600 1rem var(--sans);cursor:pointer}
-.sk-mode{transition:opacity .25s,transform .25s var(--ease)}
-.sk-mode.dim{opacity:.75;transform:scale(.97)}
+.sk-aud .sk-mode{border-top:4px solid var(--brand);box-shadow:6px 6px 0 var(--shade)}
+/* the footer keeps room under its last line for the floating button */
+.ftr .f-bot{padding-bottom:80px}
 
 /* language highlight */
 #ddLang a{position:relative;z-index:1;background:transparent}
@@ -703,19 +703,25 @@ html[lang="hi"] :is(.btn,.sk-steps button,.sk-years button,.sk-filter button,.ro
 .sk-st>.ic{width:28px;height:28px;color:var(--brand)}
 .sk-st h3,.sk-st>p{margin:0}
 .sk-st>p{color:var(--muted);font-size:.9rem}
-.sk-peek{display:flex;flex-wrap:wrap;gap:4px;margin-top:auto;padding:var(--s3);border-radius:4px;background:var(--bg-alt);font-size:.85rem}
+.sk-peek{display:flex;flex:1;flex-wrap:wrap;align-content:flex-start;gap:4px;padding:var(--s3);border-radius:4px;background:var(--bg-alt);font-size:.85rem}
 .sk-peek>:not(em){flex-basis:100%}
 .sk-peek small{color:var(--muted)}
 .sk-chip{margin-top:4px;padding:2px 8px;border:1px solid var(--tint-line);border-radius:4px;background:var(--brand-soft);color:var(--brand);font-style:normal;font-size:.76rem;font-weight:700}
-.sk-rx{position:relative;display:flex;align-items:center;gap:var(--s2);margin-top:22px;padding:var(--s3);border:1.5px solid var(--accent);border-radius:4px;background:var(--surface);box-shadow:6px 6px 0 var(--shade)}
-.sk-rx::before{content:"";position:absolute;left:24px;bottom:100%;width:2px;height:22px;background:var(--accent)}
-.sk-rx .ic{flex:none;width:28px;height:28px;color:var(--brand)}
 @media (min-width:960px){
 .sk-tl{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:1fr;gap:var(--s4)}
 .sk-tl::before{left:12%;right:12%;bottom:auto;width:auto;height:2px}
 .sk-tl>li{padding:56px 0 0}
 .sk-node{left:calc(50% - 20px)}
 }
+
+/* room for the Plan finder link (desktop only): tighter header, globe without the "Languages" word */
+@media (min-width:1240px){
+.sk-nav{gap:2px;padding-left:8px}
+.sk-nav .sk-link{padding:0 7px}
+.sk-cta{gap:8px;margin-left:12px}
+.sk-cta [aria-controls="ddLang"]>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
+@media (min-width:1240px) and (max-width:1365px){.sk-nav .sk-link{padding:0 4px;font-size:.84rem}.sk-cta{margin-left:4px}}
 
 /* home: plan finder */
 .sk-fx{display:grid;gap:var(--s5);max-width:1040px;margin:auto;padding:var(--s5)}

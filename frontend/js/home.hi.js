@@ -53,6 +53,25 @@
         });
       }
       initTabs($('#roleTabs'), function (p, on) { p.hidden = !on; });
+      var rt = document.getElementById('roleTabs');
+      if (rt && window.ResizeObserver) {
+        var last = 0;
+        var slide = function () {
+          var tabs = $$('[role="tab"]', rt), t = rt.querySelector('[aria-selected="true"]'), i = tabs.indexOf(t), ind = rt.querySelector('.rx-ind');
+          ind.style.width = t.offsetWidth + 'px';
+          ind.style.transform = 'translateX(' + t.offsetLeft + 'px)';
+          if (i !== last) {
+            rt.parentNode.setAttribute('data-dir', i > last ? 'next' : 'prev');
+            rt.scrollTo({ left: t.offsetLeft - (rt.clientWidth - t.offsetWidth) / 2 });
+            last = i;
+          }
+          rt.classList.add('on');
+        };
+        new MutationObserver(slide).observe(rt, { subtree: true, attributeFilter: ['aria-selected'] });
+        var ro = new ResizeObserver(slide);
+        ro.observe(rt);
+        $$('[role="tab"]', rt).forEach(function (t) { ro.observe(t); });
+      }
       initTabs($('.mock-tabs'), function (p, on) { p.classList.toggle('off', !on); if (on) p.removeAttribute('inert'); else p.setAttribute('inert', ''); });
 
       // Plans: hospital-type cards + plan modal, rendered from pricing-catalog.js (marketing pricing only)
@@ -101,6 +120,18 @@
         tierSel.appendChild(og);
       });
       var entOpt = el('option', '', 'Enterprise (on demand)'); entOpt.value = 'enterprise'; tierSel.appendChild(entOpt);
+
+      // One plan pre-select for every entry point: any [data-plan] link or button
+      var pickPlan = function () {
+        var s = document.getElementById('f-tier'); if (!s) return;
+        try { var k = sessionStorage.getItem('sk-plan'); if (k) { s.value = k; sessionStorage.removeItem('sk-plan'); } } catch (e) {}
+      };
+      document.addEventListener('click', function (e) {
+        var a = e.target.closest('[data-plan]'); if (!a) return;
+        try { sessionStorage.setItem('sk-plan', a.getAttribute('data-plan')); } catch (err) {}
+        pickPlan();
+      });
+      pickPlan();
 
       var pmBack = $('#planModal'), pmBox = $('#pmBox'), entBack = $('#entModal'), entBox = $('#entBox'), mActive = null, pmOpener = null, pmPrevOverflow = '';
       function goContact() {
@@ -154,7 +185,10 @@
       pmBack.addEventListener('click', function (e) {
         if (e.target === pmBack || e.target.closest('#pmClose')) { pmClose(); return; }
         var b = e.target.closest('[data-tier]'); if (!b) return;
-        tierSel.value = b.getAttribute('data-tier'); pmClose(true); goContact();
+        var key = b.getAttribute('data-tier'); pmClose(true);
+        if (document.getElementById('f-tier')) { tierSel.value = key; goContact(); return; }
+        try { sessionStorage.setItem('sk-plan', key); } catch (err) {}
+        location.href = (document.documentElement.lang === 'hi' ? '/hi' : '') + '/about-contact#contact';
       });
       document.addEventListener('keydown', function (e) {
         if (!mActive) return;
@@ -251,9 +285,9 @@
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
         }).then(function (res) {
           if (res.ok) return;
-          if (res.status === 429) throw new Error("इस device से बहुत requests आई हैं। कुछ देर बाद कोशिश करें।");
           return res.json().catch(function () { return {}; }).then(function (d) {
-            throw new Error(typeof d.detail === 'string' ? d.detail : "कुछ गड़बड़ हुई। दोबारा कोशिश करें।");
+            if (typeof d.detail === 'string') throw new Error(d.detail);
+            throw new Error(res.status === 429 ? "इस device से बहुत requests आई हैं। कुछ देर बाद कोशिश करें।" : "कुछ गड़बड़ हुई। दोबारा कोशिश करें।");
           });
         });
       }
