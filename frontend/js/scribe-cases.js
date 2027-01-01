@@ -1,0 +1,20 @@
+window.SCRIBE_CASES = [
+  { key: 'fever',
+    d: [0, 3.08, 4.15, 6.79, 8.82, 11.4, 17.39, 19.88],
+    dt: ['Patient has fever for three days with body ache.', 'No cough.', 'Temperature one hundred and one Fahrenheit.', 'Throat is mildly red.', 'Diagnosis: viral fever.', 'Tablet Paracetamol five hundred milligram, one tablet twice daily for three days.', 'Advise rest and plenty of fluids.'],
+    c: [0, 3.74, 4.85, 9.49, 19.49], p: [0, 4.14, 7.18, 8.36],
+    ct: ['Good morning. What is troubling you?', 'Doctor, I have had fever for three days, with body ache.', 'Any cough or cold?', 'No cough, just the fever and body ache.', 'Let me check. Temperature is one hundred and one. Throat is a little red.', 'This looks like a viral fever. I am giving you Paracetamol five hundred, one tablet twice a day for three days. Take rest and drink plenty of fluids.', 'Thank you, doctor.'],
+    n: ['Fever for 3 days with body ache; no cough', 'Temperature 101 F; throat mildly red', 'Viral fever', 'Paracetamol 500 mg, 1 tablet twice daily for 3 days', 'Rest and plenty of fluids'] },
+  { key: 'diabetes', followUp: true,
+    d: [0, 2.39, 4.37, 7.07, 9.34, 12.3, 14.3, 20.9, 22.67],
+    dt: ['Follow-up for type two diabetes.', 'Taking medicines regularly.', 'No dizziness, no numbness in the feet.', 'Fasting sugar one thirty-two.', 'Blood pressure one twenty-eight over eighty-two.', 'Diabetes is improving.', 'Continue tablet Metformin five hundred milligram, one tablet twice daily after food for thirty days.', 'Advise daily walking.'],
+    c: [0, 3.07, 5.91, 14.27, 21.63], p: [0, 3.38, 5.91, 7.71],
+    ct: ['Welcome back. How have you been since the last visit?', 'Better, doctor. I am taking my medicines regularly.', 'Any dizziness, or numbness in your feet?', 'No dizziness, and no numbness.', 'Good. Your fasting sugar is one thirty-two, and blood pressure is one twenty-eight over eighty-two. The diabetes is improving.', 'Continue Metformin five hundred, one tablet twice daily after food for thirty days. Please walk every day.', 'Okay doctor, I will.'],
+    n: ['Follow-up visit for type 2 diabetes. Taking medicines regularly; no dizziness, no foot numbness', 'Fasting sugar 132; BP 128/82', 'Type 2 diabetes, improving', 'Metformin 500 mg, 1 tablet twice daily after food for 30 days', 'Walk daily'] },
+  { key: 'hinglish',
+    d: [0, 2.62, 5.07, 7.25, 9.6, 12.14, 16.02, 22.18, 25.23],
+    dt: ['एक महीने से दाएँ घुटने में दर्द है,', 'सीढ़ियाँ चढ़ते समय ज़्यादा होता है।', 'सूजन नहीं, बुखार नहीं।', 'घुटने में हल्की अकड़न है।', 'संभावित घुटने का आर्थराइटिस।', 'Diclofenac gel दिन में दो बार, सात दिन तक लगाएँ।', 'Paracetamol छह सौ पचास मिलीग्राम, दर्द होने पर ही, दिन में तीन बार से ज़्यादा नहीं।', 'सीढ़ियाँ कम चढ़ें और हल्की सैर करें।'],
+    c: [0, 2.7, 5.4, 11.98, 21.97], p: [0, 6.18, 12.23, 14.29],
+    ct: ['नमस्ते, बताइए क्या तकलीफ़ है?', 'डॉक्टर साहब, एक महीने से दाएँ घुटने में दर्द है। सीढ़ियाँ चढ़ते समय ज़्यादा होता है।', 'घुटने में सूजन है? बुखार आया?', 'नहीं, सूजन नहीं है और बुखार भी नहीं आया। बस सुबह थोड़ी अकड़न रहती है।', 'लगता है घुटने का आर्थराइटिस है। Diclofenac gel दिन में दो बार, सात दिन तक लगाइए।', 'दर्द ज़्यादा हो तभी Paracetamol छह सौ पचास मिलीग्राम लीजिए, दिन में तीन बार से ज़्यादा नहीं। सीढ़ियाँ कम चढ़िए और रोज़ हल्की सैर कीजिए।', 'ठीक है डॉक्टर, धन्यवाद।'],
+    n: ['Pain in the right knee for 1 month, worse while climbing stairs', 'No swelling; no fever; mild stiffness in the morning', 'Likely knee arthritis', 'Diclofenac gel twice daily for 7 days; Paracetamol 650 mg only if in pain, maximum 3 times a day', 'Climb fewer stairs; light daily walk'] }
+];

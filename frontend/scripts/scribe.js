@@ -6,7 +6,7 @@ const CASES = [
   { name: 'Diabetes follow-up', d: ['Diabetes follow-up. Taking medicine regularly, no dizziness.', 'Fasting sugar 132, BP 128/82. Type 2 diabetes, improving.', 'Continue Metformin 500 twice a day after food for 30 days. Walk daily.'],
     c: ['How have you been since the last visit?', 'Better. I take the medicine regularly.', 'Any dizziness or numbness in the feet?', 'No, nothing like that.', 'Fasting sugar is 132 and BP 128/82. Your type 2 diabetes is improving.', 'Continue Metformin 500 twice a day after food for 30 days. Walk daily.'],
     note: ['Diabetes follow-up', 'Taking medicine regularly, no dizziness', 'Better since last visit. Regular with medicine. No dizziness or numbness', 'Fasting sugar 132, BP 128/82', 'Type 2 diabetes, improving', 'Metformin 500 mg · 1 tab · twice daily after food · 30 days', 'Walk daily'] },
-  { name: 'Hindi / Hinglish', d: ['दो दिन से पेट में जलन है, उल्टी नहीं।', 'पेट नरम है। गैस्ट्राइटिस लगता है।', 'पैंटोप्राज़ोल 40, सुबह खाली पेट, सात दिन। मसालेदार खाना बंद।'],
+  { name: 'Knee pain', d: ['दो दिन से पेट में जलन है, उल्टी नहीं।', 'पेट नरम है। गैस्ट्राइटिस लगता है।', 'पैंटोप्राज़ोल 40, सुबह खाली पेट, सात दिन। मसालेदार खाना बंद।'],
     c: ['बताइए, क्या तकलीफ़ है?', 'डॉक्टर साहब, दो दिन से पेट में जलन हो रही है।', 'उल्टी या काला मल?', 'नहीं, बस खाने के बाद ज़्यादा होता है।', 'पेट नरम है। गैस्ट्राइटिस लगता है।', 'पैंटोप्राज़ोल 40 सुबह खाली पेट, सात दिन। मसालेदार खाना बंद रखिए।'],
     note: ['Burning in the stomach for 2 days', 'No vomiting', 'Worse after meals. No vomiting or black stool', 'Abdomen soft', 'Likely gastritis', 'Pantoprazole 40 mg · 1 tab · before breakfast · 7 days', 'Avoid spicy food'] }
 ];
@@ -24,7 +24,7 @@ module.exports = (icon, partial, modes) => {
   const notes = each((c, i, m, k) => { const [cc, hd, hc, ...rest] = c.note; return `<dl data-k="${k}">${[cc, m === 'd' ? hd : hc, ...rest].map((x, n) => `<div><dt>${FIELDS[n]}</dt><dd>${x}</dd></div>`).join('')}</dl>`; });
   const rx = each((c, i, m, k) => `<div data-k="${k}"><p><b>${c.note[4]}</b></p><p>${c.note[5]}</p><p>${c.note[6]}</p></div>`);
   const status = [['ready', 'Press Play to start'], ['on', 'Listening'], ['pause', 'Paused'], ['done', 'Note ready. Review and confirm.'], ['ok', 'Confirmed by the doctor']].map(([k, t]) => `<span data-s="${k}">${t}</span>`).join('');
-  return `<link rel="stylesheet" href="/css/scribe.css">
+  return `<link rel="stylesheet" href="/css/scribe.css"><link rel="stylesheet" href="/css/scribe-audio.css">
 <section class="section" id="ai-scribe" aria-labelledby="h-ai"><div class="wrap sd-intro">${intro}</div></section>
 <section class="section alt" id="demo"><div class="wrap"><div class="sec-head"><h2>Try it without speaking</h2><p>A scripted simulation with sample data. Nothing is recorded.</p></div>
 <div class="sd" data-state="ready">
@@ -39,7 +39,9 @@ ${MODES.map(([m, , t]) => `<p class="sd-why" data-m="${m}">${t}</p>`).join('')}
 <div class="sd-rx"><div class="sd-rxh">${icon('qr')}<h3>Prescription preview</h3><span>Sample data</span></div>${rx}</div>
 <div class="sd-credits" id="credits"><div><h3>How scribe credits work</h3><ul>${['Credits are pooled across the doctors in your plan', 'Dictation and Consultation use credits differently', 'Credits renew with your plan', 'Monthly credit pool shown on the dashboard', 'Extra credits can be added'].map(x => `<li>${icon('check')}<span>${x}</span></li>`).join('')}</ul></div>
 <figure><div class="sd-gauge" aria-hidden="true"><i></i></div><figcaption>The gauge shows what is left. Illustration only.</figcaption></figure></div></div></div></section>
-<section class="section"><div class="wrap sd-how">${steps}${safe}</div></section>
-${modes.split(/<section class="section"><div class="wrap"><div class="sec-head reveal"><h2>How scribe credits work/)[0].replace(/ \(limit \d+ minutes[^)]*\)/g, '')}
-<script src="/js/scribe-demo.js" defer></script>`;
+<section class="section"><div class="wrap"><div class="sec-head"><h2>How the AI scribe works</h2></div><div class="sm"><div class="sd-how">${steps}${safe}</div>
+<div class="sm-card"><div class="sm-head">${MODES.map(([m, l]) => `<h3 data-sm="${m}">${l}</h3>`).join('')}<button type="button" class="sm-switch" role="switch" aria-checked="false" aria-label="Consultation mode"><span>Dictation</span><i aria-hidden="true"></i><span>Consultation</span></button></div>
+${MODES.map(([m, , t], i) => `<div data-sm="${m}"><p>${t}</p><ul>${[...modes.matchAll(/<\/ol><ul>([\s\S]*?)<\/ul>/g)][i][1].replace(/ \(limit \d+ minutes[^)]*\)/g, '')}</ul></div>`).join('')}
+<div class="sm-player"></div><dl class="sm-note"></dl></div></div></div></section>
+<script src="/js/scribe-audio.js" defer></script><script src="/js/scribe-cases.js" defer></script><script src="/js/scribe-demo.js" defer></script>`;
 };

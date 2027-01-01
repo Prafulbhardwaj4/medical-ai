@@ -349,7 +349,7 @@ for (const slug of done) {
   const L = x => x in hi.s ? hi.s[x] : (missing.add(x), x);
   const prep = o ? source.replace(/<section class="section"><div class="wrap prose">[\s\S]*?<\/section>/, '<!--HI-INTRO-->').replace(/<details>[\s\S]*<\/details>/, '<!--HI-FAQ-->') : source;
   let out = (SOL[slug] ? prep.replace(/<!--SOL-->[\s\S]*<!--\/SOL-->/, '<!--HI-SOL-->') : prep).split(/(<(?:script|style|svg|title)\b[\s\S]*?<\/(?:script|style|svg|title)>|<!--[\s\S]*?-->|<[^>]+>)/)
-    .map((x, i) => !x ? '' : i % 2 === 0 ? tr(x) : x.replace(/(aria-label|placeholder|alt)="([^"]*)"/g, (_, a, v) => `${a}="${tr(v)}"`))
+    .map((x, i, a) => !x ? '' : i % 2 === 0 ? (/translate="no"/.test(a[i - 1] || '') ? x : tr(x)) : x.replace(/(aria-label|placeholder|alt)="([^"]*)"/g, (_, a, v) => `${a}="${tr(v)}"`))
     .join('');
   if (SOL[slug]) out = out.replace('<!--HI-SOL-->', () => solution(oldHi[slug], slug, L, '/hi'));
   if (o) out = out.replace('<!--HI-INTRO-->', () => intro(o).replace(/href="\/hi\/pharmacy-and-lab-software"/g, 'href="/hi/features"'))
@@ -378,7 +378,7 @@ for (const slug of done) {
 // Privacy and Terms: Hindi header, footer and note; the legal text stays in English
 const legalHi = { privacy: ['Privacy Policy | ScribeKare', 'ScribeKare जानकारी कैसे सँभालता है।'], terms: ['Terms of Service | ScribeKare', 'ScribeKare इस्तेमाल करने की शर्तें।'] };
 const words = h => h.split(/(<(?:script|style|svg)\b[\s\S]*?<\/(?:script|style|svg)>|<!--[\s\S]*?-->|<[^>]+>)/)
-  .map((x, i) => !x ? '' : i % 2 === 0 ? tr(x) : x.replace(/(aria-label)="([^"]*)"/g, (_, a, v) => `${a}="${tr(v)}"`)).join('');
+  .map((x, i, a) => !x ? '' : i % 2 === 0 ? (/translate="no"/.test(a[i - 1] || '') ? x : tr(x)) : x.replace(/(aria-label)="([^"]*)"/g, (_, a, v) => `${a}="${tr(v)}"`)).join('');
 for (const [d, [title, desc]] of Object.entries(legalHi)) {
   const enFile = path.join(ROOT, 'pages', d + '.html'), source = fs.readFileSync(enFile, 'utf8');
   const en = SITE + '/pages/' + d, url = SITE + '/hi/' + d;
@@ -411,6 +411,7 @@ fs.writeFileSync(path.join(ROOT, 'js/hi-dom.js'), `(function () {
   function one(n) {
     var k = n.nodeValue.replace(/\\s+/g, ' ').trim();
     var p = [], key = k.replace(/₹[\\d,]*\\d/g, function (m) { return '{' + (p.push(m) - 1) + '}'; });
+    if (n.parentNode.closest('[translate="no"]')) return;
     if (!Object.prototype.hasOwnProperty.call(S, key)) return;
     var v = S[key].replace(/\\{(\\d)\\}/g, function (_, i) { return p[i]; });
     if (v !== k) n.nodeValue = n.nodeValue.replace(n.nodeValue.trim(), function () { return v; });

@@ -1,79 +1,97 @@
 (function () {
   var box = document.querySelector('.sd');
-  if (!box) return;
-  var q = function (s) { return [].slice.call(box.querySelectorAll(s)); };
-  var still = window.matchMedia('(prefers-reduced-motion: reduce)');
-  var timer, at = 0, words = [], lines = 0;
+  if (!box || !window.ScribeAudio) return;
+  var hi = /^hi/.test(document.documentElement.lang);
+  var L = hi ? ['तकलीफ़', 'जाँच', 'Diagnosis', 'Prescription', 'सलाह'] : ['Complaints', 'Findings', 'Diagnosis', 'Prescription', 'Advice'];
+  var $ = function (s) { return box.querySelector(s); };
+  var ok = $('[data-act="ok"]'), note = $('.sd-note'), rx = $('.sd-rx');
+  var player, fields = [], finished = false, timer;
 
-  q('.sd-talk p').forEach(function (p) {
-    var all = p.textContent.trim().split(/\s+/);
-    p.textContent = '';
-    all.forEach(function (w) {
-      var s = document.createElement('span');
-      s.textContent = w + ' ';
-      p.appendChild(s);
-    });
-  });
+  box.querySelectorAll('.sd-ctl button, .sd-note dl, .sd-rx > [data-k]').forEach(function (n) { n.remove(); });
+  var host = document.createElement('div');
+  $('.sd-talk').replaceWith(host);
+  var dl = note.insertBefore(document.createElement('dl'), ok);
+  var out = rx.appendChild(document.createElement('div'));
+  [dl, out, document.querySelector('.sm-note')].forEach(function (n) { if (n) n.setAttribute('translate', 'no'); });
 
-  function mode() { return box.querySelector('[name="sd-mode"]:checked').value; }
-  function key() { return mode() + box.querySelector('[name="sd-case"]:checked').value; }
-  function state(s) { box.setAttribute('data-state', s); }
-  function paint() {
-    var k = key(), talk = box.querySelector('.sd-talk ol[data-k="' + k + '"]');
-    words.forEach(function (w, i) { w.classList.toggle('in', i < at); });
-    var items = [].slice.call(talk.children), heard = 0;
-    items.forEach(function (li) {
-      var s = li.querySelectorAll('span');
-      li.classList.toggle('in', !!s[0] && s[0].classList.contains('in'));
-      if (s[s.length - 1].classList.contains('in')) heard++;
+  function add(parent, tag, text) {
+    var n = parent.appendChild(document.createElement(tag));
+    if (text) n.textContent = text;
+    return n;
+  }
+  function segments(c, mode) {
+    var base = '/assets/audio/' + c.key;
+    if (mode === 'd') return c.dt.map(function (t, i) {
+      return { src: base + '-dictation.mp3', from: c.d[i], to: c.d[i + 1], who: 'doctor', text: t };
     });
-    var fill = Math.floor(6 * heard / lines);
-    q('.sd-note dl[data-k="' + k + '"] > div').forEach(function (d, i) { d.classList.toggle('in', i < fill); });
-    box.style.setProperty('--left', (80 - at * 0.3) + '%');
-    var live = items.filter(function (li) { return li.classList.contains('in'); }).pop();
-    var pane = box.querySelector('.sd-talk');
-    pane.scrollTop = live ? live.offsetTop + live.offsetHeight - pane.clientHeight : 0;
+    var di = 0, pi = 0;
+    return c.ct.map(function (t, i) {
+      var doc = 'DPDPDDP'[i] === 'D', a = doc ? c.c : c.p, k = doc ? di++ : pi++;
+      return { src: base + (doc ? '-consult-doctor.mp3' : '-consult-patient.mp3'), from: a[k], to: a[k + 1], who: doc ? 'doctor' : 'patient', text: t };
+    });
   }
-  function stop() { clearInterval(timer); timer = null; }
-  function reset() {
-    stop();
-    at = 0;
-    var k = key();
-    q('[data-k]').forEach(function (n) { n.hidden = n.getAttribute('data-k') !== k; });
-    q('[data-m]').forEach(function (n) { n.hidden = n.getAttribute('data-m') !== mode(); });
-    var talk = box.querySelector('.sd-talk ol[data-k="' + k + '"]');
-    lines = talk.children.length;
-    words = [].slice.call(talk.querySelectorAll('span'));
-    box.querySelector('[data-act="ok"]').disabled = true;
-    state('ready');
-    paint();
+  function update(playing, pos, total) {
+    var state = box.getAttribute('data-state');
+    if (pos >= total) finished = true;
+    if (state === 'ok' || timer) return;
+    var shown = finished ? 5 : Math.floor(5 * pos / total);
+    fields.forEach(function (f, i) { f.classList.toggle('in', i < shown); });
+    ok.disabled = !finished;
+    box.style.setProperty('--left', (80 - 24 * pos / total) + '%');
+    box.setAttribute('data-state', playing ? 'on' : finished ? 'done' : pos > 0 ? 'pause' : 'ready');
   }
-  function finish() {
-    stop();
-    at = words.length;
-    state('done');
-    box.querySelector('[data-act="ok"]').disabled = false;
-    paint();
+  function load() {
+    var mode = $('[name="sd-mode"]:checked').value;
+    var c = window.SCRIBE_CASES[$('[name="sd-case"]:checked').value];
+    if (player) player.destroy();
+    clearTimeout(timer); timer = null; finished = false;
+    ok.classList.remove('busy');
+    box.querySelectorAll('[data-m]').forEach(function (n) { n.hidden = n.getAttribute('data-m') !== mode; });
+    dl.textContent = ''; out.textContent = '';
+    fields = c.n.map(function (value, i) {
+      var row = add(dl, 'div');
+      add(row, 'dt', i === 0 && c.followUp ? (hi ? 'विज़िट का कारण' : 'Reason for visit') : L[i]);
+      add(row, 'dd', value);
+      return row;
+    });
+    add(add(out, 'p'), 'b', c.n[2]);
+    add(out, 'p', c.n[3]);
+    add(out, 'p', c.n[4]);
+    box.setAttribute('data-state', 'ready');
+    player = window.ScribeAudio.mount(host, segments(c, mode), update);
   }
-  function play() {
-    if (timer) { stop(); state('pause'); return; }
-    if (at >= words.length) reset();
-    if (still.matches) return finish();
-    state('on');
-    timer = setInterval(function () {
-      at++;
-      if (at >= words.length) finish(); else paint();
-    }, 130);
-  }
-  box.addEventListener('change', reset);
-  box.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-act]');
-    if (!b) return;
-    var act = b.getAttribute('data-act');
-    if (act === 'play') play();
-    else if (act === 'replay') { reset(); play(); }
-    else { state('ok'); b.disabled = true; }
+
+  box.addEventListener('change', load);
+  ok.addEventListener('click', function () {
+    player.pause();
+    ok.disabled = true;
+    ok.classList.add('busy');
+    timer = setTimeout(function () {
+      timer = null;
+      ok.classList.remove('busy');
+      box.setAttribute('data-state', 'ok');
+      window.ScribeAudio.ding();
+    }, 900);
   });
+  var card = document.querySelector('.sm-card');
+  if (card) {
+    var sw = card.querySelector('.sm-switch'), list = card.querySelector('.sm-note'), mini;
+    var set = function (consult) {
+      var mode = consult ? 'c' : 'd', c = window.SCRIBE_CASES[consult ? 1 : 0];
+      if (mini) mini.destroy();
+      sw.setAttribute('aria-checked', consult);
+      card.querySelectorAll('[data-sm]').forEach(function (n) { n.hidden = n.getAttribute('data-sm') !== mode; });
+      list.textContent = '';
+      c.n.forEach(function (value, i) {
+        add(list, 'dt', i === 0 && c.followUp ? (hi ? 'विज़िट का कारण' : 'Reason for visit') : L[i]);
+        add(list, 'dd', value);
+      });
+      mini = window.ScribeAudio.mount(card.querySelector('.sm-player'), segments(c, mode));
+      card.classList.remove('sm-in'); void card.offsetWidth; card.classList.add('sm-in');
+    };
+    sw.onclick = function () { set(sw.getAttribute('aria-checked') !== 'true'); };
+    set(false);
+  }
   box.classList.add('js');
-  reset();
+  load();
 })();

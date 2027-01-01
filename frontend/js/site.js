@@ -337,6 +337,7 @@
         timer = setTimeout(function () {
           stop(); btn.classList.add("done"); btn.setAttribute("aria-disabled", "true");
           $("span", btn).textContent = "Confirmed by doctor";
+          if (btn.closest(".sk-ai") && window.ScribeAudio) window.ScribeAudio.ding();
           btn.nextElementSibling.hidden = true;
           nextSteps(btn);
         }, 800);
@@ -347,15 +348,6 @@
       btn.addEventListener("keydown", function (e) { if (isKey(e)) { e.preventDefault(); if (!e.repeat) start(); } });
       btn.addEventListener("keyup", function (e) { if (isKey(e)) stop(); });
       btn.addEventListener("contextmenu", function (e) { e.preventDefault(); });
-    });
-    var play = $("#playSample");
-    if (play) play.addEventListener("click", function () {
-      var card = play.closest(".sk-ai"), again = $(".sk-after button", card), ok = $(".sk-hold", card);
-      if (again) { again.click(); play.focus(); }
-      card.classList.remove("play"); void card.offsetWidth; card.classList.add("play");
-      if (reduce) return;
-      ok.disabled = true;
-      clearTimeout(play.t); play.t = setTimeout(function () { ok.disabled = false; }, 3800);
     });
     if (reduce) return;
     $$("[data-tilt]").forEach(function (c) {
