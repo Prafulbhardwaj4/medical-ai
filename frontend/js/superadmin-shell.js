@@ -9,11 +9,11 @@
 
   var SA = window.SA = window.SA || {};
   var ROUTES = {
-    home: 'Hospitals', analytics: 'Platform analytics & revenue', company: 'Company & GST',
+    home: 'Hospitals', pharmacies: 'Pharmacies', analytics: 'Platform analytics & revenue', company: 'Company & GST',
     'master-catalogs': 'Master catalogs', suggestions: 'Suggestions', 'upgrade-requests': 'Upgrade requests',
     'hospital-leads': 'Leads & contact requests', 'plan-inquiries': 'Plan inquiries', activity: 'Audit log'
   };
-  var NEW_SECTIONS = ['home', 'hospital', 'activity', 'company'];
+  var NEW_SECTIONS = ['home', 'hospital', 'activity', 'company', 'pharmacies'];
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var routing = false;
 
@@ -129,6 +129,7 @@
     if (shown === 'home' && SA.home) SA.home.load();
     if (shown === 'activity' && SA.activity) SA.activity.load();
     if (shown === 'company' && SA.company) SA.company.load();
+    if (shown === 'pharmacies' && SA.pharmacies) SA.pharmacies.load();
     if (shown === 'analytics' && SA.analytics) SA.analytics.load();
     if (!routing) pushHash('#/' + shown);
     if (shown !== 'hospital') crumbsFor(shown);
@@ -163,13 +164,14 @@
     by.home = navItem('nav-home', 'Hospitals', 'home', { route: 'home' });
     by.activity = navItem('nav-activity', 'Audit log', 'activity', { route: 'activity' });
     by.company = navItem('nav-company', 'Company & GST', 'company', { route: 'company' });
+    by.pharmacies = navItem('nav-pharmacies', 'Pharmacies', 'company', { route: 'pharmacies' });
     by['@notifications'] = navItem('nav-notifications-action', 'Notifications', 'bell', { action: 'notifications' });
     by['@account'] = navItem('nav-account-action', 'My account & security', 'user', { action: 'account' });
     if (by.analytics) setLabel(by.analytics, 'Platform analytics & revenue');
     if (by['hospital-leads']) setLabel(by['hospital-leads'], 'Leads & contact requests');
 
     var groups = [
-      ['Hospitals', ['home', '@notifications']],
+      ['Hospitals', ['home', 'pharmacies', '@notifications']],
       ['Requests', ['hospital-leads', 'upgrade-requests', 'plan-inquiries']],
       ['More', ['analytics', 'master-catalogs', 'suggestions', 'activity', 'company']],
       ['Settings & security', ['@account']]

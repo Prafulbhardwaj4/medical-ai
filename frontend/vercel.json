@@ -37,7 +37,12 @@
     { "source": "/patient-portal", "destination": "/pages/patient-portal" },
     { "source": "/built-for-india", "destination": "/pages/built-for-india" },
     { "source": "/whats-coming", "destination": "/pages/whats-coming" },
-    { "source": "/plan-finder", "destination": "/pages/plan-finder" }
+    { "source": "/plan-finder", "destination": "/pages/plan-finder" },
+    { "source": "/solutions/pharmacy", "destination": "/pages/solutions/pharmacy" },
+    { "source": "/hi/solutions/pharmacy", "destination": "/pages/hi/solutions/pharmacy" },
+    { "source": "/pharmacy-list", "destination": "/pages/pharmacy-list" },
+    { "source": "/pharmacy-list/:username", "destination": "/pages/pharmacy-list" },
+    { "source": "/hi/pharmacy-list/:username", "destination": "/pages/hi/pharmacy-list" }
   ],
   "headers": [
     {
@@ -67,7 +72,7 @@
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     },
     {
-      "source": "/pages/(admission-detail|admissions|analytics|assistant|attendance|audit|consultation|dashboard|doctor-slots|doctors|hiv-lab|lab|login|medicines|my-appointments|my-health|my-records|nurse|patient|pharmacy|pilot-sheet|radiology-templates|radiology|receptionist|refunds|rooms|settings|superadmin|tests-catalog|verify)",
+      "source": "/pages/(admission-detail|admissions|analytics|assistant|attendance|audit|consultation|dashboard|doctor-slots|doctors|hiv-lab|lab|login|medicines|my-appointments|my-health|my-records|nurse|patient|pharmacy|pharmacy-account|pilot-sheet|radiology-templates|radiology|receptionist|refunds|rooms|settings|superadmin|tests-catalog|verify)",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
     },
     {
@@ -78,6 +83,10 @@
       "source": "/img/(.*)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400" }]
     },
+    { "source": "/pharmacy-list", "headers": [{ "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://medical-ai-mvv1.onrender.com; connect-src 'self' https://medical-ai-mvv1.onrender.com" }] },
+    { "source": "/hi/pharmacy-list", "headers": [{ "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://medical-ai-mvv1.onrender.com; connect-src 'self' https://medical-ai-mvv1.onrender.com" }] },
+    { "source": "/pharmacy-list/:username", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }, { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://medical-ai-mvv1.onrender.com; connect-src 'self' https://medical-ai-mvv1.onrender.com" }] },
+    { "source": "/hi/pharmacy-list/:username", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }, { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://medical-ai-mvv1.onrender.com; connect-src 'self' https://medical-ai-mvv1.onrender.com" }] },
     {
       "source": "/(original|partials)/(.*)",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]

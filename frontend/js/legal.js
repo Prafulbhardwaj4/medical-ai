@@ -14,7 +14,7 @@
 
   var path = location.pathname || "";
   var ON_PUBLIC = path === "/" || /(^|\/)(home|login|privacy|terms|verify|index)(\.html)?\/?$/i.test(path);
-  var PORTAL = /\/my-(health|appointments|records)(\.html)?\/?$/i.test(path);
+  var PORTAL = /\/(my-(health|appointments|records)|my-pharmacy)(\.html)?\/?$/i.test(path);
   var DEFAULT_AUD = PORTAL ? "patients" : "hospitals";
   var BRAND = window.BRAND_NAME || "ScribeKare";
   var COMPANY = window.COMPANY_LEGAL_NAME || BRAND;

@@ -25,6 +25,8 @@ def _hospital(db: Session, hospital_id):
 
 
 def plan_features(db: Session, hospital) -> set:
+    if hospital and hospital.facility_type == "pharmacy" and not hospital.plan_id:
+        return {"pharmacy"}  # pharmacy plans are not decided yet; lifecycle rules limit access instead
     if not hospital or not hospital.plan_id:
         return set()  # no plan = nothing is allowed (fails closed)
     rows = db.query(PlanFeature.feature_key).filter(PlanFeature.plan_id == hospital.plan_id).all()
@@ -32,6 +34,8 @@ def plan_features(db: Session, hospital) -> set:
 
 
 def plan_roles(db: Session, hospital) -> set:
+    if hospital and hospital.facility_type == "pharmacy" and not hospital.plan_id:
+        return {"pharmacy"}  # pharmacists only, with no login limit
     if not hospital or not hospital.plan_id:
         return set()
     rows = db.query(PlanRole.role).filter(PlanRole.plan_id == hospital.plan_id).all()

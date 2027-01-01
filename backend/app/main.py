@@ -52,6 +52,13 @@ from app.routers import doctor_slots as doctor_slots_router
 from app.routers import chat as chat_router
 from app.routers import suggestions as suggestions_router
 from app.routers import referrals as referrals_router
+from app.routers import pharmacy_public as pharmacy_public_router
+from app.routers import pharmacy_account as pharmacy_account_router
+from app.routers import pharmacy_billing as pharmacy_billing_router
+from app.routers import pharmacy_returns as pharmacy_returns_router
+from app.routers import pharmacy_signup as pharmacy_signup_router
+from app.routers import superadmin_pharmacies as superadmin_pharmacies_router
+from app.services.pharmacy_lifecycle import require_pharmacy_open
 from app.routers import tutorials
 from app.routers import plan_inquiries as plan_inquiries_router
 from app.routers import plan_info as plan_info_router
@@ -447,20 +454,25 @@ app.include_router(superadmin_hospitals_router.router)
 app.include_router(audit_router.router)
 app.include_router(nurses_router.router)
 app.include_router(attendance_router.router)
-app.include_router(medicines_router.router)
-app.include_router(medicine_import_router.router)
+app.include_router(medicines_router.router, dependencies=[Depends(require_pharmacy_open)])
+app.include_router(medicine_import_router.router, dependencies=[Depends(require_pharmacy_open)])
 app.include_router(tests_router.router)
 app.include_router(test_import_router.router)
 app.include_router(super_import_router.router)
 app.include_router(master_catalog_router.router)
 app.include_router(master_select_tests_router.router)
-app.include_router(master_select_medicines_router.router)
+app.include_router(master_select_medicines_router.router, dependencies=[Depends(require_pharmacy_open)])
 app.include_router(radiology_templates_router.router)
 app.include_router(radiology_router.router)
 app.include_router(lab_router.router)
 app.include_router(lab_router.public_router)
 app.include_router(mlc_custody_router.router)
-app.include_router(pharmacy_router.router)
+app.include_router(pharmacy_router.router, dependencies=[Depends(require_pharmacy_open)])
+app.include_router(pharmacy_account_router.router)
+app.include_router(pharmacy_billing_router.router)
+app.include_router(pharmacy_returns_router.router)
+app.include_router(pharmacy_signup_router.router)
+app.include_router(superadmin_pharmacies_router.router)
 app.include_router(billing_router.router)
 app.include_router(notifications_router.router)
 app.include_router(portal_auth_router.router)
@@ -475,6 +487,7 @@ app.include_router(doctor_slots_router.router)
 app.include_router(chat_router.router)
 app.include_router(suggestions_router.router)
 app.include_router(referrals_router.router)
+app.include_router(pharmacy_public_router.router)
 app.include_router(tutorials.router)
 app.include_router(plan_inquiries_router.router)
 app.include_router(plan_info_router.router)

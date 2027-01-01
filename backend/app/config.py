@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     # "" (default) = every patient account gets its own random temporary password. Never set a shared one in production.
     PORTAL_TEMP_PASSWORD: str = ""
     PORTAL_LINK_CONFIRM_EXPIRE_HOURS: int = 24
+    PHARMACY_GRACE_DAYS: int = 30
+    PHARMACY_SIGNUP_OTP_DAILY_CAP: int = 100  # WhatsApp cost control
+    PHARMACY_PUBLIC_HIDE_SCHEDULES: str = "h1,x"
     PORTAL_FRONTEND_URL: str = "http://localhost:5501"
 
     # --- WhatsApp messages list (staff send by hand until Meta approval) ---

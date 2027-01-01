@@ -4,6 +4,7 @@ import json
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import Field
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -13,10 +14,12 @@ from app.models.doctor import Doctor
 from app.models.hospital import Hospital
 from app.models.invoice import Invoice
 from app.models.patient import Patient
+from app.models.pharmacy import PharmacyVisit
 from app.models.portal import PatientAccount
 from app.models.test_order import TestOrder
 from app.routers.portal_dashboard import _confirmed_visits_query, _owned_patient_ids
 from app.utils.portal_auth import get_current_patient_account
+from app.utils.text_safety import SafeTextModel
 
 router = APIRouter(prefix="/portal/records", tags=["portal-records"])
 KINDS = ("prescription", "report", "invoice")
@@ -131,11 +134,50 @@ def list_records(
             billed = inv.generated_at.date() if inv.generated_at else None
             note = f" · Billed on {billed:%d %b %Y}" if visit and billed and billed != visit.visit_date else ""
             pharmacy = bool(items) and all(i.get("type") == "medicine" for i in items)
+            sale = db.query(PharmacyVisit).filter(PharmacyVisit.invoice_id == inv.id).first()
+            extra = {"source": "pharmacy", "feedback": {"invoice_id": inv.id, "rating": sale.rating,
+                                                        "allowed": sale.rating is None}} if sale else {}
             records.append({**base(inv.patient_id, visit.visit_date if visit else billed), "kind": "invoice",
-                            "key": f"inv{inv.id}", "title": "Pharmacy Invoice" if pharmacy else "Invoice",
+                            "key": f"inv{inv.id}", "title": "Pharmacy" if sale else ("Pharmacy Invoice" if pharmacy else "Invoice"),
                             "subtitle": f"Receipt {inv.receipt_number or inv.id}{note}",
                             "details": {"items": items, "grand_total": inv.grand_total},
-                            "export": f"{EXPORT}/invoices/{inv.id}/pdf"})
+                            "export": f"{EXPORT}/invoices/{inv.id}/pdf", **extra})
 
     records.sort(key=lambda r: (r["date"] or "", r["key"]), reverse=True)
     return {"profiles": profiles, "records": records[:limit]}
+
+class LocationIn(SafeTextModel):
+    state: str = Field(min_length=2, max_length=60)
+    city: str = Field(min_length=2, max_length=60)
+
+
+@router.get("/location")
+def get_location(account: PatientAccount = Depends(get_current_patient_account)):
+    return {"state": account.default_state, "city": account.default_city}
+
+
+@router.patch("/location")
+def set_location(body: LocationIn, account: PatientAccount = Depends(get_current_patient_account),
+                 db: Session = Depends(get_db)):
+    account.default_state, account.default_city = body.state.strip(), body.city.strip()
+    db.commit()
+    return {"state": account.default_state, "city": account.default_city}
+
+
+class RatingIn(SafeTextModel):
+    rating: int = Field(ge=1, le=5)
+    comment: str = Field(default="", max_length=500)
+
+
+@router.post("/pharmacy/{invoice_id}/feedback", status_code=201)
+def rate_pharmacy_bill(invoice_id: int, body: RatingIn,
+                       account: PatientAccount = Depends(get_current_patient_account),
+                       db: Session = Depends(get_db)):
+    sale = db.query(PharmacyVisit).filter(PharmacyVisit.invoice_id == invoice_id).first()
+    if not sale or sale.patient_id not in _owned_patient_ids(account):
+        raise HTTPException(status_code=404, detail="Bill not found")
+    if sale.rating is not None:
+        raise HTTPException(status_code=400, detail="already_rated")
+    sale.rating, sale.rating_comment = body.rating, body.comment.strip() or None
+    db.commit()
+    return {"rating": sale.rating}

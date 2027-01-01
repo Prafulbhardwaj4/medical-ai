@@ -145,13 +145,13 @@ def _serialize_referral(db: Session, r: CrossHospitalReferral) -> dict:
 
 @router.get("/target-states")
 def list_target_states(current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    rows = db.query(Hospital.state).filter(Hospital.is_active == True, Hospital.state.isnot(None)).distinct().all()  # noqa: E712
+    rows = db.query(Hospital.state).filter(Hospital.is_active == True, Hospital.facility_type != "pharmacy", Hospital.state.isnot(None)).distinct().all()  # noqa: E712
     return sorted({r[0] for r in rows if r[0]})
 
 
 @router.get("/target-cities")
 def list_target_cities(state: Optional[str] = Query(None), current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
-    q = db.query(Hospital.city).filter(Hospital.is_active == True, Hospital.city.isnot(None))  # noqa: E712
+    q = db.query(Hospital.city).filter(Hospital.is_active == True, Hospital.facility_type != "pharmacy", Hospital.city.isnot(None))  # noqa: E712
     if state:
         q = q.filter(Hospital.state == state)
     rows = q.distinct().all()
@@ -162,7 +162,7 @@ def list_target_cities(state: Optional[str] = Query(None), current_doctor: Docto
 def list_target_hospitals(state: Optional[str] = Query(None), city: Optional[str] = Query(None), current_doctor: Doctor = Depends(get_current_doctor), db: Session = Depends(get_db)):
     """Excludes the referring hospital itself — inbound is unconditional for
     every tier, so no tier filter here at all."""
-    q = db.query(Hospital).filter(Hospital.is_active == True, Hospital.id != current_doctor.hospital_id)  # noqa: E712
+    q = db.query(Hospital).filter(Hospital.is_active == True, Hospital.facility_type != "pharmacy", Hospital.id != current_doctor.hospital_id)  # noqa: E712
     if state:
         q = q.filter(Hospital.state == state)
     if city:

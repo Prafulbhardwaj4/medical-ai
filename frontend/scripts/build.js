@@ -26,7 +26,7 @@ function chrome(lang, slug) {
   const t = require('../i18n/' + lang.code).chrome;
   const url = (l, s) => s === 'privacy' || s === 'terms' ? (l.prefix || '/pages') + '/' + s : (l.prefix + (s ? '/' + s : '')) || '/';
   const a = (s, label, cls) => `<a href="${url(lang, s)}"${cls ? ` class="${cls}"` : ''}${s === slug ? ' aria-current="page"' : ''}>${label}</a>`;
-  const TYPES = [['clinic-software', t.clinic], ['nursing-home-software', t.nursing], ['hospital-management-software', t.hospital]];
+  const TYPES = [['clinic-software', t.clinic], ['nursing-home-software', t.nursing], ['hospital-management-software', t.hospital], ['solutions/pharmacy', 'Pharmacy']];
   const START = [['', t.home], ['features', t.features], ['ai-medical-scribe-india', t.scribe]];
   const END = [['pricing', t.pricing], ['plan-finder', t.finder], ['whats-coming', t.coming], ['about-contact', t.about]];
   const links = (list, cls) => list.map(x => a(x[0], x[1], cls)).join('');
@@ -41,7 +41,7 @@ function chrome(lang, slug) {
   });
 
   const col = (title, list) => `<nav aria-label="${title}"><h4>${title}</h4><ul>${list.map(x => `<li>${x}</li>`).join('')}</ul></nav>`;
-  const columns = col(t.product, [a('features', t.features), a('ai-medical-scribe-india', t.scribe), a('pricing', t.pricing), a('plan-finder', t.finder), a('whats-coming', t.coming), a('patient-portal', t.portal), a('security', t.security)])
+  const columns = col(t.product, [a('features', t.features), a('ai-medical-scribe-india', t.scribe), a('pricing', t.pricing), a('plan-finder', t.finder), a('whats-coming', t.coming), a('patient-portal', t.portal), a('security', t.security), a('pharmacy-list', 'Find a pharmacy')])
     + col(t.solutions, [...TYPES.map(x => a(...x)), a('built-for-india', t.india), a('why-scribekare', t.why)])
     + col(t.company, [a('about-contact', t.about), a('faq', t.faq), `<a href="#contact">${t.demo}</a>`, `<a href="/login">${t.login}</a>`, `<a href="/pages/privacy">${t.privacy}</a>`, `<a href="/pages/terms">${t.terms}</a>`])
     + col(t.languages, LANGS.map(l => `<a href="${url(l, slug)}" lang="${l.htmlLang}" data-lang="${l.code}">${l.label}</a>`));
@@ -189,7 +189,7 @@ const BODIES = {
   'whats-coming': () => require('./roadmap')(icon, sec('coming-soon'), road.ROADMAP),
   'plan-finder': () => homeFinder('h1'),
   pricing: t => asH1(sec('plans')).replace('id="plansGrid" aria-live="polite">', m => m + planCards())
-    + priceTabs(t) + faq(qa.filter(q => /<summary>[^<]*(cost|plan|trial)/i.test(q)))
+    + priceTabs(t) + SOON + faq(qa.filter(q => /<summary>[^<]*(cost|plan|trial)/i.test(q)))
 };
 
 // Type pages, About and FAQ (type and About copy is reused from i18n/old-en.js)
@@ -255,11 +255,26 @@ BODIES.faq = () => asH1(faq(qa.filter(q => !q.includes('<summary>How do we start
   .replace('<div class="faq reveal">', m => `<div class="sk-search" data-faq><label for="faqQ">Search the questions</label><div class="sk-q"><input id="faqQ" type="search" autocomplete="off" spellcheck="false" placeholder="Type a word, for example plan"><button type="button" class="sk-clear" aria-label="Clear search" hidden>×</button></div><p class="sk-none" role="status"><span hidden>No matching questions. Try another word.</span></p></div>` + m);
 
 const c0 = LANGS[0], t = require('../i18n/en');
+const PHARMACY = require('../i18n/pharmacy');
+Object.assign(t.pages, PHARMACY.en);
+Object.assign(BODIES, require('./pharmacy-pages')(icon));
+const DPDP = "Built following the principles of India's Digital Personal Data Protection (DPDP) Act.";
+const ABDM = "We have applied for ABDM integration.";
+const DPDP_PAGES = ['', 'why-scribekare', 'security', 'solutions/pharmacy'];
+const PH_CSS = '<link rel="stylesheet" href="/css/pharmacy.css">';
+const SOON = `${PH_CSS}<section class="section"><div class="wrap"><div class="card ph-soon"><span class="badge b-teal">Coming soon</span><h2>Online orders and delivery options</h2></div></div></section>`;
+// The pharmacy page already carries the line in its own trust list
+const withTrust = (slug, main) => {
+  if (slug === 'solutions/pharmacy' || !DPDP_PAGES.includes(slug)) return main;
+  const box = `${PH_CSS}<section class="section"><div class="wrap"><ul class="ph-trust"><li>${icon('shield')}<span>${DPDP}</span></li><li>${icon('doc')}<span>${ABDM}</span></li></ul></div></section>`;
+  const at = main.search(/<section[^>]*id="contact"/);
+  return at < 0 ? main + box : main.slice(0, at) + box + main.slice(at);
+};
 for (const s of ['clinic-software', 'nursing-home-software', 'hospital-management-software', 'about-contact']) t.pages[s] = [old[s].title, fill(old[s].desc)];
 const MOVED = { plans: '/pricing', features: '/features', 'ai-scribe': '/ai-medical-scribe-india', 'coming-soon': '/whats-coming', why: '/why-scribekare', patients: '/patient-portal' };
 for (const [slug, body] of Object.entries(BODIES)) {
   const c = chrome(c0, slug), [title, desc] = t.pages[slug].map(s => s.replace('{{from}}', low));
-  const url = 'https://www.scribekare.com/' + slug, main = body(t);
+  const url = 'https://www.scribekare.com/' + slug, main = withTrust(slug, body(t));
   let html = (part('gap-0') + c.header + part('gap-1') + main + part('gap-13') + c.footer + part('gap-14'))
     .replace(/<style[^>]*>[\s\S]*?<\/style>/g, (() => { let n = 0; return () => n++ ? '' : '<link rel="stylesheet" href="/css/site.css"><link rel="stylesheet" href="/css/chrome.css">'; })())
     .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, '')
@@ -272,6 +287,7 @@ for (const [slug, body] of Object.entries(BODIES)) {
     .replace(/href="#(plans|features|ai-scribe|coming-soon|why|patients)"/g, (_, id) => `href="${MOVED[id]}"`)
     .replace('</head>', FONTS + '<script src="/js/lang.js" defer></script>\n</head>');
   if (!main.includes('id="contact"')) html = html.replace(/href="#contact"/g, 'href="/about-contact#contact"');
+  fs.mkdirSync(path.dirname(path.join(ROOT, 'pages', (slug || 'home') + '.html')), { recursive: true });
   fs.writeFileSync(path.join(ROOT, 'pages', (slug || 'home') + '.html'), html);
 }
 console.log('Built ' + Object.keys(BODIES).length + ' pages');
@@ -306,6 +322,8 @@ console.log('Updated Privacy and Terms');
 const hi = require('../i18n/hi'), SITE = 'https://www.scribekare.com';
 // Plan feature lines are reused from the earlier Hindi file
 Object.assign(hi.s, require('../i18n/old-hi').include);
+Object.assign(hi.pages, PHARMACY.hi);
+for (const [k, v] of Object.entries(PHARMACY.s)) if (!(k in hi.s)) hi.s[k] = v;
 const KEEP = ['&times;', 'Scribe', 'Kare', 'ScribeKare', 'English', 'support@scribekare.com'];
 const oldHi = require('../i18n/old-hi').pages;
 for (const s of ['clinic-software', 'nursing-home-software', 'hospital-management-software', 'about-contact']) hi.pages[s] = [oldHi[s].title, fill(oldHi[s].desc)];
@@ -344,7 +362,7 @@ for (const slug of done) {
     .replace(/(rel="canonical" href=|property="og:url" content=)"[^"]*"/g, (_, a) => `${a}"${url}"`)
     .replace(/content="en_IN"/g, 'content="hi_IN"')
     .replace(/ aria-current="true"/g, '').replace(/data-lang="hi"/g, 'data-lang="hi" aria-current="true"')
-    .replace(/href="\/([a-z-]+)"(?![^>]*data-lang)/g, (m, s) => done.includes(s) ? `href="/hi/${s}"` : m)
+    .replace(/href="\/([a-z\/-]+)"(?![^>]*data-lang)/g, (m, s) => done.includes(s) ? `href="/hi/${s}"` : m)
     .replace(/href="\/"(?![^>]*data-lang)/g, done.includes('') ? 'href="/hi"' : 'href="/"')
     .replace('src="/js/home.js"', 'src="/js/home.hi.js"')
     .replace(/href="\/ai-medical-scribe-india#credits"/g, 'href="/hi/ai-medical-scribe-india#credits"')
@@ -353,6 +371,7 @@ for (const slug of done) {
     .replace(/(<span data-cur-lang>)[^<]*/g, '$1' + LANGS[1].label)
     .replace('</body>', '<script src="/js/hi-dom.js"></script>\n</body>')
     .replace('</head>', alternates + '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700;800&display=swap">\n</head>');
+  fs.mkdirSync(path.dirname(path.join(ROOT, 'pages/hi', file)), { recursive: true });
   fs.writeFileSync(path.join(ROOT, 'pages/hi', file), out);
   fs.writeFileSync(enFile, source.replace('</head>', alternates + '\n</head>'));
 }
@@ -370,7 +389,7 @@ for (const [d, [title, desc]] of Object.entries(legalHi)) {
     .replace(/(name="description"\s+content=)"[^"]*"/, (_, a) => `${a}"${desc}"`)
     .replace(/(rel="canonical" href=)"[^"]*"/, (_, a) => `${a}"${url}"`)
     .replace(/ aria-current="true"/g, '').replace(/data-lang="hi"/g, 'data-lang="hi" aria-current="true"')
-    .replace(/href="\/([a-z-]+)"(?![^>]*data-lang)/g, (m, s) => done.includes(s) ? `href="/hi/${s}"` : m)
+    .replace(/href="\/([a-z\/-]+)"(?![^>]*data-lang)/g, (m, s) => done.includes(s) ? `href="/hi/${s}"` : m)
     .replace(/href="\/"(?![^>]*data-lang)/g, 'href="/hi"')
     .replace(/(<span data-cur-lang>)[^<]*/g, '$1' + LANGS[1].label)
     .replace(/href="\/about-contact#contact"/g, 'href="/hi/about-contact#contact"')
@@ -427,6 +446,7 @@ for (const prefix of ['', 'hi/']) for (const slug of done) {
   }
   const faqs = [...html.matchAll(/<details>\s*<summary>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>/g)];
   if (faqs.length) graph.push({ '@type': 'FAQPage', mainEntity: faqs.map(m => ({ '@type': 'Question', name: text(m[1]), acceptedAnswer: { '@type': 'Answer', text: text(m[2]) } })) });
+  if (DPDP_PAGES.includes(slug)) graph.push({ '@type': 'WebPage', url, description: prefix ? `${hi.s[DPDP]} ${hi.s[ABDM]}` : `${DPDP} ${ABDM}` });
   if (slug in OFFERS) graph.push({ '@type': 'SoftwareApplication', name: 'ScribeKare', applicationCategory: 'BusinessApplication', operatingSystem: 'Web', url,
     offers: PR.hospitalTypes.filter(h => !OFFERS[slug] || h.key === OFFERS[slug]).flatMap(h => h.tiers.map(p => ({ '@type': 'Offer', name: `${h.label} ${p.label}`, price: p.year1, priceCurrency: 'INR' }))) });
   html = html.replace('</head>', () => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c')}</script>\n</head>`);
@@ -437,7 +457,7 @@ for (const prefix of ['', 'hi/']) for (const slug of done) {
 for (const d of ['privacy', 'terms']) urls.push(`${SITE}/pages/${d}`, `${SITE}/hi/${d}`);
 const today = new Date().toISOString().slice(0, 10);
 fs.writeFileSync(path.join(ROOT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `<url><loc>${u}</loc><lastmod>${today}</lastmod></url>`).join('\n')}\n</urlset>\n`);
-fs.writeFileSync(path.join(ROOT, 'llms.txt'), `# ScribeKare\n\n> Clinic, nursing home and hospital software with an AI scribe, for India. From ${low} a year plus GST.\n\n${llms.join('\n')}\n`);
+fs.writeFileSync(path.join(ROOT, 'llms.txt'), `# ScribeKare\n\n> Clinic, nursing home and hospital software with an AI scribe, for India. From ${low} a year plus GST.\n\n${DPDP}\n\n${ABDM}\n\n${llms.join('\n')}\n`);
 // Privacy and Terms: share tags, locale and breadcrumb data
 for (const prefix of ['', 'hi/']) for (const d of ['privacy', 'terms']) {
   const f = path.join(ROOT, 'pages', prefix, d + '.html');

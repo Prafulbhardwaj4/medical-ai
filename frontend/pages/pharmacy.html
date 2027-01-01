@@ -904,7 +904,7 @@
   <script src="../js/master-select-medicines.js"></script>
   <script>
     if (!requireAuth()) throw new Error("Not authenticated");
-    if (getDoctor()?.role !== 'pharmacy') window.location.href = 'login.html';
+    if (getDoctor()?.role !== 'pharmacy' && !(getDoctor()?.role === 'admin' && getDoctor()?.facility_type === 'pharmacy')) window.location.href = 'login.html';
     fillTopbar();
 
     const PHARM_STATUS_LABEL = {
@@ -2769,6 +2769,8 @@
       startTutorial('staff', 'pharmacy', 'pharmacy-home', false);
     }
   </script>
+  <script src="../js/pharmacy-sale.js"></script>
+  <script src="../js/pharmacy-returns.js"></script>
 </body>
 
 </html>

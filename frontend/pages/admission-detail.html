@@ -792,10 +792,10 @@
         <select class="form-control" id="return-med-disposition">
           <option value="returned_to_supplier">Returned to Supplier</option>
           <option value="sent_to_disposal">Sent to Disposal</option>
-          <option value="restocked_to_shelf">Restocked to Shelf (unopened, unused)</option>
+          <option value="discarded">Discard / write-off (reason needed) · हटाएँ / write-off (कारण ज़रूरी)</option>
         </select>
       </div>
-      <div class="form-group"><label class="form-label">Note (optional)</label><input class="form-control"
+      <div class="form-group"><label class="form-label">Reason / note (required for write-off) · कारण</label><input class="form-control"
           id="return-med-note" placeholder="e.g. discontinued, patient discharged early" /></div>
       <div class="err-msg" id="return-med-err"></div>
       <button class="btn btn-primary" style="width:100%" onclick="submitReturnMed()">Record Return</button>

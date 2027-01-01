@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>My pharmacy | ScribeKare</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <style>
+    .pa { max-width: 720px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+    .pa section, .pa dialog { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+    .pa label { display: grid; gap: 4px; margin-bottom: 10px; }
+    .pa input, .pa select { padding: 9px; border: 1px solid var(--border-mid); border-radius: var(--radius); font: inherit; max-width: 100%; }
+    .pa .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pa .alert { border-color: var(--warn); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">Scribe<span>Kare</span></div>
+    <div class="topbar-doctor">
+      <button class="btn btn-outline btn-sm" id="lang"></button>
+      <span><strong id="topbar-doctor-name"></strong></span>
+      <button class="btn-logout" onclick="logout()" data-t="signout"></button>
+    </div>
+  </header>
+  <main class="pa">
+    <section class="alert" id="banner" hidden></section>
+    <div class="row">
+      <a class="btn btn-outline" href="medicines.html" data-t="stock"></a>
+      <a class="btn btn-outline" href="pharmacy.html" data-t="billing"></a>
+    </div>
+    <section>
+      <h2 data-t="qr"></h2>
+      <div class="row">
+        <button class="btn btn-primary" id="qr-png" data-t="qrPng"></button>
+        <button class="btn btn-outline" id="qr-pdf" data-t="qrPdf"></button>
+      </div>
+    </section>
+    <section>
+      <h2 data-t="docs"></h2>
+      <p id="missing"></p>
+      <label><span data-t="kind"></span><select id="kind"></select></label>
+      <label><span data-t="file"></span><input type="file" id="file" accept="image/jpeg,image/png,image/webp" /></label>
+      <p id="consent-text"></p>
+      <div class="row"><input type="checkbox" id="consent" /><span data-t="agree"></span></div>
+      <button class="btn btn-primary" id="upload" data-t="upload"></button>
+    </section>
+    <section>
+      <h2 data-t="details"></h2>
+      <div id="fields"></div>
+      <button class="btn btn-primary" id="save" data-t="save"></button>
+    </section>
+    <section>
+      <h2 data-t="team"></h2>
+      <label><span data-t="name"></span><input id="s-name" maxlength="100" /></label>
+      <label><span data-t="email"></span><input id="s-email" type="email" maxlength="150" /></label>
+      <label><span data-t="mobile"></span><input id="s-phone" inputmode="numeric" maxlength="10" /></label>
+      <button class="btn btn-primary" id="add" data-t="add"></button>
+      <p id="temp"></p>
+    </section>
+    <dialog id="remind"><p data-t="remind"></p><button class="btn btn-primary" onclick="this.closest('dialog').close()" data-t="ok"></button></dialog>
+  </main>
+  <div id="toast"></div>
+  <script src="../config.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/pharmacy-account.js"></script>
+</body>
+</html>

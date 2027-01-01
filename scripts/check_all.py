@@ -43,6 +43,8 @@ def frontend():
         lock = os.path.exists(os.path.join(FRONTEND_TESTS, "package-lock.json"))
         if not run("Frontend: install test dependencies", [npm, "ci" if lock else "install", "--no-audit", "--no-fund"], FRONTEND_TESTS):
             return False
+    if not run("Frontend: build pages", [node, "scripts/build.js"], os.path.join(ROOT, "frontend")):
+        return False
     return run("Frontend: node --test", [node, "--test"], FRONTEND_TESTS)
 
 

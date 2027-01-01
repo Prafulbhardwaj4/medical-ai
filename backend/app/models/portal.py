@@ -36,6 +36,8 @@ class PatientAccount(Base):
     reset_otp_hash = Column(String, nullable=True)         # hashed forgot-password OTP (single use)
     reset_otp_expires_at = Column(DateTime, nullable=True)  # IST naive
     address = Column(String, nullable=True)  # saved default address, used unless a booking opts for a different one
+    default_state = Column(String, nullable=True)
+    default_city = Column(String, nullable=True)
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=now_ist_naive)
 

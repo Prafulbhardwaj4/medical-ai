@@ -31,14 +31,14 @@ class HospitalLeadIn(SafeTextModel):
 @router.get("/states")
 @limiter.limit("60/minute")
 def list_states(request: Request, db: Session = Depends(get_db)):
-    rows = db.query(Hospital.state).filter(Hospital.is_active == True, Hospital.state.isnot(None)).distinct().all()  # noqa: E712
+    rows = db.query(Hospital.state).filter(Hospital.is_active == True, Hospital.facility_type != "pharmacy", Hospital.state.isnot(None)).distinct().all()  # noqa: E712
     return sorted({r[0] for r in rows if r[0]})
 
 
 @router.get("/cities")
 @limiter.limit("60/minute")
 def list_cities(request: Request, state: Optional[str] = Query(None), db: Session = Depends(get_db)):
-    q = db.query(Hospital.city).filter(Hospital.is_active == True, Hospital.city.isnot(None))  # noqa: E712
+    q = db.query(Hospital.city).filter(Hospital.is_active == True, Hospital.facility_type != "pharmacy", Hospital.city.isnot(None))  # noqa: E712
     if state:
         q = q.filter(Hospital.state == state)
     rows = q.distinct().all()
@@ -48,7 +48,7 @@ def list_cities(request: Request, state: Optional[str] = Query(None), db: Sessio
 @router.get("", response_model=list[HospitalOut])
 @limiter.limit("60/minute")
 def list_hospitals(request: Request, city: Optional[str] = Query(None), state: Optional[str] = Query(None), db: Session = Depends(get_db)):
-    q = db.query(Hospital).filter(Hospital.is_active == True)  # noqa: E712
+    q = db.query(Hospital).filter(Hospital.is_active == True, Hospital.facility_type != "pharmacy")  # noqa: E712
     if state:
         q = q.filter(Hospital.state == state)
     if city:

@@ -730,6 +730,17 @@
               </div>
             </div>`;
 
+          const saved = await api("GET", "/portal/records/location").catch(() => ({}));
+          const row = document.getElementById("state-city-row");
+          if (row && saved.state && saved.city && states.includes(saved.state)) {
+            let hi = false; try { hi = localStorage.getItem("ms_ph_lang") === "hi"; } catch (e) { }
+            const use = document.createElement("button");
+            use.type = "button"; use.className = "btn btn-outline btn-sm"; use.style.marginBottom = "10px";
+            use.textContent = (hi ? "मेरा default चुनें: " : "Use my default: ") + saved.city + ", " + saved.state;
+            use.onclick = () => { state.stateName = saved.state; state.city = saved.city; setStep("hospital"); };
+            row.before(use);
+          }
+
           document.getElementById("pick-state").addEventListener("change", async (e) => {
             const citySel = document.getElementById("pick-city");
             state.stateName = e.target.value;

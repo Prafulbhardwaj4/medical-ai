@@ -251,6 +251,7 @@ def _startup_catchup():
     run_midnight_close_for_all_hospitals()  # any day missed while the server was down
     run_status_sweep_for_all_hospitals()  # a trial or plan end missed while the server was down
     purge_generated_files()
+    run_pharmacy_daily()
 
 
 def run_retention_jobs():
@@ -264,12 +265,25 @@ def run_retention_jobs():
         logger.warning(f"Retention jobs failed: {e}")
 
 
+def run_pharmacy_daily():
+    from app.services import pharmacy_daily
+    db = SessionLocal()
+    try:
+        pharmacy_daily.run(db)
+    except Exception as e:
+        db.rollback()
+        logger.warning(f"Pharmacy daily job failed: {e}")
+    finally:
+        db.close()
+
+
 def _midnight_work():
     """The nightly jobs, run in a worker thread so the event loop keeps serving requests."""
     purge_generated_files()
     run_midnight_close_for_all_hospitals()
     run_retention_jobs()
     run_status_sweep_for_all_hospitals()
+    run_pharmacy_daily()
 
 
 async def _scheduler_leader_main():

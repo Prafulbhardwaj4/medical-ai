@@ -8,7 +8,7 @@ function istDateStr(d = new Date()) { return istDateTimeStr(d).slice(0, 10); }
 
 // Plan-based hiding (menus, buttons) lives in plan-ui.js. Staff pages only; the file is loaded from here.
 (function () {
-  if (/\/(login|home|privacy|terms|verify|superadmin|settings|my-health|my-appointments|my-records)(\.html)?\/?$/.test(location.pathname)) return;
+  if (/\/(login|home|privacy|terms|verify|superadmin|settings|my-health|my-appointments|my-records|my-pharmacy)(\.html)?\/?$/.test(location.pathname)) return;
   var s = document.createElement("script");
   s.src = ((document.currentScript && document.currentScript.src) || "").replace(/api\.js[^/]*$/, "plan-ui.js");
   if (s.src) document.head.appendChild(s);
@@ -79,7 +79,7 @@ function formatNotifTimestamp(iso) {
 // the portal keys; every other page reads the staff keys.
 const _SK_STAFF = { t: "ms_token", d: "ms_doctor" };
 const _SK_PORTAL = { t: "ms_portal_token", d: "ms_portal_doctor" };
-const _IS_PORTAL_PAGE = /\/my-(health|appointments|records)(\.html)?\/?$/.test(window.location.pathname);
+const _IS_PORTAL_PAGE = /\/(my-(health|appointments|records)|my-pharmacy)(\.html)?\/?$/.test(window.location.pathname);
 const _SK = _IS_PORTAL_PAGE ? _SK_PORTAL : _SK_STAFF;
 
 function getToken() {
@@ -102,7 +102,9 @@ function isActingAsDoctor() {
 function renderViewSwitch(doc) {
   const old = document.getElementById("view-switch-btn");
   if (old) old.remove();
+  renderAccountSwitch(doc);
   if (!doc || doc.role !== "admin") return;
+  if (doc.facility_type === "pharmacy") return renderPharmacyViewSwitch();
   const nameEl = document.getElementById("topbar-doctor-name");
   const anchor = nameEl && nameEl.parentElement;
   if (!anchor || !anchor.parentElement) return;
@@ -119,6 +121,70 @@ function renderViewSwitch(doc) {
     window.location.href = acting ? "/pages/analytics.html" : "/pages/dashboard.html";
   };
   anchor.parentElement.insertBefore(b, anchor);   // left of the name
+}
+
+// Staff <-> patient. Both sessions are ended, so the other side always asks for its own password.
+function renderAccountSwitch(doc) {
+  if (!doc || doc.role === "super_admin") return;
+  let hi = false, wasStaff = false;
+  try { hi = localStorage.getItem("ms_ph_lang") === "hi"; wasStaff = localStorage.getItem("ms_was_staff") === "1"; } catch (e) { }
+  const patient = doc.role === "patient";
+  if (patient) addPharmacyNav(hi);
+  const nameEl = document.getElementById("topbar-doctor-name");
+  const anchor = nameEl && nameEl.parentElement;
+  if (!anchor || !anchor.parentElement || document.getElementById("account-switch-btn") || (patient && !wasStaff)) return;
+  const b = document.createElement("button");
+  b.id = "account-switch-btn";
+  b.className = "btn btn-outline btn-sm";
+  b.style.marginRight = "10px";
+  b.textContent = patient ? (hi ? "Staff login पर जाएँ" : "Switch to staff") : (hi ? "Patient login पर जाएँ" : "Switch to patient");
+  b.onclick = async function () {
+    const ask = hi ? "आप sign out होंगे। दूसरे account का password डालना होगा।" : "You will be signed out and asked for the other account's password.";
+    if (!await confirmModal(ask, { title: b.textContent, okLabel: b.textContent })) return;
+    try {
+      if (!patient) localStorage.setItem("ms_was_staff", "1");
+      const other = patient ? _SK_STAFF : _SK_PORTAL;
+      localStorage.removeItem(other.t); localStorage.removeItem(other.d);
+    } catch (e) { }
+    logout({ confirm: false });
+  };
+  anchor.parentElement.insertBefore(b, anchor);
+}
+
+// Patient pages get the Pharmacy tab here, so each page need not be edited
+function addPharmacyNav(hi) {
+  [[".sidebar nav, nav.sidebar", "a", "nav-item"], [".bottom-nav", "button", "bottom-nav-item"]].forEach(function (x) {
+    const box = document.querySelector(x[0]);
+    if (!box || box.querySelector("[data-pharmacy-tab]")) return;
+    const n = document.createElement(x[1]);
+    n.className = x[2];
+    n.dataset.pharmacyTab = "1";
+    n.textContent = "💊 " + (hi ? "Pharmacy खोजें" : "Pharmacy");
+    if (x[1] === "a") n.href = "/pages/my-pharmacy.html";
+    else n.onclick = function () { location.href = "/pages/my-pharmacy.html"; };
+    box.appendChild(n);
+  });
+}
+
+// Pharmacy owner: the same login works as pharmacist. A view only: no second account, no new session.
+function renderPharmacyViewSwitch() {
+  const nameEl = document.getElementById("topbar-doctor-name");
+  const anchor = nameEl && nameEl.parentElement;
+  if (!anchor || !anchor.parentElement) return;
+  let acting = false, hi = false;
+  try { acting = sessionStorage.getItem("ms_act_as") === "pharmacist"; hi = localStorage.getItem("ms_ph_lang") === "hi"; } catch (e) { }
+  const b = document.createElement("button");
+  b.id = "view-switch-btn";
+  b.className = "btn btn-outline btn-sm";
+  b.style.marginRight = "10px";
+  b.textContent = acting ? (hi ? "Admin view पर जाएँ" : "Switch to admin") : (hi ? "Pharmacist view पर जाएँ" : "Switch to pharmacist");
+  b.onclick = function () {
+    try {
+      if (acting) sessionStorage.removeItem("ms_act_as"); else sessionStorage.setItem("ms_act_as", "pharmacist");
+    } catch (e) { }
+    window.location.href = acting ? "/pages/pharmacy-account.html" : "/pages/pharmacy.html";
+  };
+  anchor.parentElement.insertBefore(b, anchor);
 }
 
 function saveSession(token, doctor) {
@@ -632,7 +698,8 @@ function redirectByRole(role) {
   if (role === 'doctor') {
     window.location.href = '/pages/dashboard.html';
   } else if (role === 'admin') {
-    window.location.href = '/pages/analytics.html';
+    const pharmacy = (getDoctor() || {}).facility_type === 'pharmacy';
+    window.location.href = pharmacy ? '/pages/pharmacy-account.html' : '/pages/analytics.html';
   } else if (role === 'super_admin') {
     window.location.href = '/pages/superadmin.html';
   } else if (role === 'receptionist') {

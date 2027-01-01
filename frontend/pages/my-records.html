@@ -212,7 +212,7 @@
           </tbody></table>` : `<p style="color:var(--slate-light)">No values recorded.</p>`}
           ${t.notes ? `<p style="margin-bottom:2px"><strong>Lab note</strong></p><p style="color:var(--slate)">${sanitize(t.notes)}</p>` : ""}`).join("");
       }
-      const rows = (d.items || []).map(i => `<tr><td>${sanitize(i.name || i.description || "")}</td><td style="text-align:right">${money(i.line_total ?? i.amount)}</td></tr>`).join("");
+      const rows = (d.items || []).map(i => `<tr><td>${sanitize(i.name || i.description || "")}${r.source === "pharmacy" ? " × " + Number(i.qty) : ""}</td><td style="text-align:right">${money(i.line_total ?? i.amount)}</td></tr>`).join("");
       return `${rows ? `<table><tbody>${rows}</tbody></table>` : ""}<p style="text-align:right"><strong>Total: ${money(d.grand_total)}</strong></p>`;
     }
 
@@ -231,10 +231,13 @@
       const f = r.feedback;
       if (!f || (!f.allowed && !f.rating)) return "";
       return `<span style="display:inline-block;white-space:nowrap">${[1, 2, 3, 4, 5].map(i =>
-        `<button type="button" ${f.rating ? "disabled" : `onclick="openRating(${f.checkin_id}, ${i})"`} aria-label="${i} star" style="border:0;background:none;padding:2px 4px;font-size:28px;color:#f59e0b;cursor:pointer">${i <= (f.rating || 0) ? "★" : "☆"}</button>`).join("")}</span>`;
+        `<button type="button" ${f.rating ? "disabled" : `onclick="openRating(${f.invoice_id || f.checkin_id}, ${i}, ${!!f.invoice_id})"`} aria-label="${i} star" style="border:0;background:none;padding:2px 4px;font-size:28px;color:#f59e0b;cursor:pointer">${i <= (f.rating || 0) ? "★" : "☆"}</button>`).join("")}</span>`;
     }
 
-    function openRating(checkinId, rating) {
+    const PH = (() => { let hi = false; try { hi = localStorage.getItem("ms_ph_lang") === "hi"; } catch (e) { }
+      return hi ? { title: "Pharmacy", pdf: "Invoice download करें", details: "विवरण" } : { title: "Pharmacy", pdf: "Download invoice", details: "Details" }; })();
+
+    function openRating(id, rating, pharmacy) {
       const wrap = document.createElement("div");
       wrap.className = "modal-overlay open";
       wrap.innerHTML = `<div class="modal" style="width:94vw;max-width:440px;text-align:center">
@@ -250,7 +253,9 @@
       wrap.querySelector("[data-cancel]").onclick = () => wrap.remove();
       wrap.querySelector("[data-send]").onclick = async () => {
         try {
-          await api("POST", `/portal/dashboard/visits/${checkinId}/feedback`, { rating, comment: wrap.querySelector("textarea").value.trim() || null });
+          const comment = wrap.querySelector("textarea").value.trim();
+          if (pharmacy) await api("POST", `/portal/records/pharmacy/${id}/feedback`, { rating, comment: comment.slice(0, 500) });
+          else await api("POST", `/portal/dashboard/visits/${id}/feedback`, { rating, comment: comment || null });
           wrap.remove();
           toast("Thanks for the feedback", "success");
           loadRecords();
@@ -274,10 +279,11 @@
           <div class="rec-card rec-${r.kind}">
             <div class="rec-head">
               <button type="button" class="rec-toggle" onclick="toggleSmooth(this.closest('.rec-card').querySelector('.rec-body'))">
-                <strong>${KIND_ICON[r.kind] || ""} ${sanitize(r.title)}</strong>
+                <strong>${KIND_ICON[r.kind] || ""} ${sanitize(r.source === "pharmacy" ? PH.title : r.title)}</strong>
                 <div class="rec-sub">${sanitize(r.patient_name)} · ${sanitize(r.hospital_name)} · ${sanitize(r.subtitle || "")}</div>
               </button>
-              ${r.export ? `<button type="button" class="btn btn-outline btn-sm" onclick="exportRecord(${JSON.stringify(r.export).replace(/"/g, "&quot;")})">Export</button>` : ""}
+              ${r.export ? `<button type="button" class="btn btn-outline btn-sm" onclick="exportRecord(${JSON.stringify(r.export).replace(/"/g, "&quot;")})">${r.source === "pharmacy" ? PH.pdf : "Export"}</button>` : ""}
+              ${r.source === "pharmacy" ? `<button type="button" class="btn btn-outline btn-sm" onclick="toggleSmooth(this.closest('.rec-card').querySelector('.rec-body'))">${PH.details}</button>` : ""}
             </div>
             <div class="rec-body">${detailsHtml(r)}</div>
           </div>`).join("")}</section>`).join("");

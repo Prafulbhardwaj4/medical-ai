@@ -1,8 +1,7 @@
 // What's coming page. Used by build.js. Items come from ROADMAP, previews from section-coming-soon.html
-const WHEN = [['Now', ['plans', 'radiology']], ['Next', ['pay', 'voice', 'mobile']], ['Later', ['abha', 'govt', 'kiosk']]];
+const WHEN = [['Now', ['plans', 'radiology']], ['Next', ['pay', 'voice', 'mobile']], ['Later', ['govt', 'kiosk']]];
 const CATS = [['ops', 'Hospital operations', ['plans', 'radiology', 'govt']],
-  ['patient', 'Patient experience', ['pay', 'voice', 'mobile', 'kiosk']],
-  ['link', 'Integrations', ['abha']]];
+  ['patient', 'Patient experience', ['pay', 'voice', 'mobile', 'kiosk']]];
 
 // Cuts out one preview scene, matching nested divs
 function scene(html, id) {

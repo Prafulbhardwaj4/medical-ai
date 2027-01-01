@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ScribeKare — Pharmacy</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/pharmacy.css" />
+  <style>.ph-portal { --line-strong: var(--border); --surface: var(--white); --text: var(--navy); max-width: 1000px; margin: 0 auto; padding: 16px; }</style>
+</head>
+<body>
+  <div class="ph-portal">
+    <nav class="ph-bar">
+      <a href="my-health.html" data-t="home"></a><a href="my-records.html" data-t="records"></a>
+      <a href="my-appointments.html" data-t="appts"></a><strong data-t="pharmacy"></strong>
+      <span style="flex:1"></span>
+      <span><span id="topbar-doctor-name"></span></span>
+      <button class="btn btn-outline btn-sm" id="lang"></button>
+      <button class="btn btn-outline btn-sm" data-t="out" onclick="logout()"></button>
+    </nav>
+    <h1 data-t="find"></h1>
+    <button class="btn btn-outline btn-sm" id="save" data-t="save"></button>
+    <div id="pharmacyFinder"></div>
+  </div>
+  <script src="../config.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/pharmacy-finder.js"></script>
+  <script>
+    if (requireAuth() && getDoctor()?.role !== 'patient') redirectByRole(getDoctor()?.role);
+    let hi = false;
+    try { hi = localStorage.getItem('ms_ph_lang') === 'hi'; } catch (e) { }
+    const T = hi
+      ? { home: 'Home', records: 'Records', appts: 'Appointments', pharmacy: 'Pharmacy', out: 'Sign out', find: 'Pharmacy खोजें', save: 'इस राज्य और शहर को default बनाएँ', saved: 'Default सेव हो गया', pick: 'पहले राज्य और शहर चुनें।', fail: 'सेव नहीं हो सका।' }
+      : { home: 'Home', records: 'Records', appts: 'Appointments', pharmacy: 'Pharmacy', out: 'Sign out', find: 'Find a pharmacy', save: 'Save this state and city as default', saved: 'Default saved', pick: 'Select a state and city first.', fail: 'Could not save.' };
+    document.documentElement.lang = hi ? 'hi' : 'en';
+    document.querySelectorAll('[data-t]').forEach(n => n.textContent = T[n.dataset.t]);
+    const lang = document.getElementById('lang');
+    lang.textContent = hi ? 'English' : 'हिंदी';
+    lang.onclick = () => { try { localStorage.setItem('ms_ph_lang', hi ? 'en' : 'hi'); } catch (e) { } location.reload(); };
+    fillTopbar();
+    const root = document.getElementById('pharmacyFinder');
+    api('GET', '/portal/records/location').catch(() => ({})).then(d =>
+      PharmacyFinder.mount(root, { lang: hi ? 'hi' : 'en', state: d.state, city: d.city }));
+    document.getElementById('save').onclick = async () => {
+      const [s, c] = root.querySelectorAll('select');
+      if (!s?.value || !c?.value) return toast(T.pick, 'error');
+      try { await api('PATCH', '/portal/records/location', { state: s.value, city: c.value }); toast(T.saved, 'success'); }
+      catch (e) { toast(T.fail, 'error'); }
+    };
+  </script>
+</body>
+</html>

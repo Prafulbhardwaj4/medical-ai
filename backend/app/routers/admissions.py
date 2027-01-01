@@ -49,7 +49,7 @@ from app.utils.roles import require_roles, effective_role, ADMISSION_ROLES
 from app.utils import scoped
 from app.routers.patients import generate_patient_uid, generate_url_token
 from sqlalchemy.exc import IntegrityError
-from app.utils.inventory import deduct_stock_fefo, sellable_stock, restock_to_batches
+from app.utils.inventory import deduct_stock_fefo, sellable_stock
 from app.utils.notify import notify_ward_change_request, notify_emergency_alert, notify_admission_medicines_ordered, notify_admission_tests_ordered, notify_discharge_order_placed, notify_critical_vitals, notify_critical_vitals_escalation, resolve_notification, resolve_notifications_for_link
 from app.config import settings
 from app.utils.receipts import next_receipt_number, next_note_number, generate_verify_hash
@@ -1787,8 +1787,10 @@ def return_medication(admission_id: str, order_id: int, body: ReturnMedicationIn
     if body.quantity > available_to_return:
         raise HTTPException(status_code=400, detail=f"Only {available_to_return} unit(s) from this order are eligible for return")
 
-    if body.disposition not in ("returned_to_supplier", "sent_to_disposal", "restocked_to_shelf"):
-        raise HTTPException(status_code=400, detail="disposition must be 'returned_to_supplier', 'sent_to_disposal', or 'restocked_to_shelf'")
+    if body.disposition not in ("returned_to_supplier", "sent_to_disposal", "discarded"):
+        raise HTTPException(status_code=400, detail="Returned medicines never go back to stock. Choose returned to supplier, sent to disposal, or discard / write-off.")
+    if body.disposition == "discarded" and len((body.note or "").strip()) < 3:
+        raise HTTPException(status_code=400, detail="Enter the reason for the write-off")
 
     medicine = None
     if order.medicine_id:
@@ -1798,24 +1800,6 @@ def return_medication(admission_id: str, order_id: int, body: ReturnMedicationIn
     # not a per-tablet price — otherwise the credit wouldn't match the charge.
     if medicine:
         unit_price = medicine.price_per_pack if medicine.price_per_pack else (medicine.price or 0) * (medicine.pack_size or 1)
-        # Stock only ever moves back up on the explicit, deliberate
-        # restocked_to_shelf choice — never as a default, never for the
-        # other two dispositions. Stock is tracked in raw units (tablets/ml),
-        # so a returned strip goes back as pack_size raw units, mirroring the
-        # deduction at order time.
-        if body.disposition == "restocked_to_shelf":
-            # Back into the SAME batches it was taken from when it was sent.
-            _pack = medicine.pack_size or 1
-            _restocked_before = sum(
-                r.quantity for r in db.query(AdmissionMedicationReturn).filter(
-                    AdmissionMedicationReturn.order_id == order.id, AdmissionMedicationReturn.restocked == True  # noqa: E712
-                ).all()
-            ) * _pack
-            try:
-                _allocs = json.loads(order.stock_allocations or "[]")
-            except Exception:
-                _allocs = []
-            restock_to_batches(db, medicine, _allocs, body.quantity * _pack, _restocked_before)
     else:
         unit_price = order.manual_unit_price or 0.0
 
@@ -1828,7 +1812,7 @@ def return_medication(admission_id: str, order_id: int, body: ReturnMedicationIn
     db.flush()
 
     db.add(AdmissionMedicationReturn(
-        admission_id=a.id, order_id=order.id, quantity=body.quantity, restocked=(body.disposition == "restocked_to_shelf"), disposition=body.disposition,
+        admission_id=a.id, order_id=order.id, quantity=body.quantity, restocked=False, disposition=body.disposition,
         note=body.note, credit_charge_id=credit_charge.id, returned_by=current_doctor.id, returned_at=now_ist_naive(),
     ))
     db.commit()

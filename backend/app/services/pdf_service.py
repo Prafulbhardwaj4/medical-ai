@@ -213,7 +213,9 @@ def _headed_paragraph(label: str, value: str, section_style: ParagraphStyle, bod
 def _patient_summary_line(patient) -> str:
     """'Name | Age | Gender | Blood Group', with blood group left out
     entirely when it isn't recorded (no dangling separator)."""
-    parts = [_esc(patient.name.title()), f"{_esc(patient.age)}yr", _esc(patient.gender.capitalize())]
+    parts = [_esc(patient.name.title())]
+    if patient.gender:  # a pharmacy counter sale records only name and mobile
+        parts += [f"{_esc(patient.age)}yr", _esc(patient.gender.capitalize())]
     if getattr(patient, "blood_group", None):
         parts.append(_esc(patient.blood_group))
     return " | ".join(parts)
@@ -1535,6 +1537,8 @@ def generate_invoice_pdf(
         "This is a computer-generated invoice and does not require a physical signature.",
         decl_style
     ))
+    if getattr(hospital, "facility_type", None) == "pharmacy":
+        elements.append(Paragraph("<b>Medicines once sold cannot be returned.</b>", decl_style))
     elements.append(Spacer(1, 8*mm))
     now_dt = _doc_now()
     footer_label_style = ParagraphStyle("footlabel", fontSize=8.5, fontName="Helvetica", textColor=colors.HexColor("#334155"), leading=12)

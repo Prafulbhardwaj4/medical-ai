@@ -64,3 +64,6 @@
 .sa-table thead th { position: sticky; top: 0; z-index: 1; background: var(--smoke); }
 .sa-table td { vertical-align: top; }
 .sa-pager { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; font-size: 13px; color: var(--slate); }
+
+.sa-ph-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.sa-ph-row .form-control { width: auto; max-width: 100%; }
