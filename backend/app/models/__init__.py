@@ -47,7 +47,7 @@ from app.models.plan import FacilityLimit, Plan, PlanVariant, PlanFeature, PlanR
 from app.models.credits import HospitalWallet, CreditTopup, TopupRequest, CreditLedger
 from app.models.document_snapshot import DocumentSnapshot
 from app.models.company import CompanySetting, CompanySequence, SubscriptionDocument
-from app.models.pharmacy import PharmacyProfile, PharmacyFile, StockReturn, DestructionRecord, PharmacyVisit, PharmacyPlan, PharmacySignup
+from app.models.pharmacy import PharmacyProfile, PharmacyFile, StockReturn, DestructionRecord, PharmacyVisit, PharmacyPlan, PharmacySignup, PharmacyTier, PharmacyTierHistory
 from app.models import indexes  # noqa: F401  (hot-path and safety indexes)
 
 from app.utils.immutability import register_retention_guards

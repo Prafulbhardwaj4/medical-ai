@@ -57,9 +57,10 @@ def _one(db, request, username):
 
 
 def _live(db, state=None, city=None):
+    def same(have, want):
+        return not want or (have or "").strip().lower() == want.strip().lower()
     return [e for e in svc.visible(db) if not e.grace
-            and (not state or (e.hospital.state or "").lower() == state.lower())
-            and (not city or (e.hospital.city or "").lower() == city.lower())]
+            and same(e.hospital.state, state) and same(e.hospital.city, city)]
 
 
 def _photo_url(e, short, size):
@@ -86,6 +87,14 @@ Size = Query(20, ge=1, le=50)
 Seed = Query(None, max_length=16, pattern="^[A-Za-z0-9]+$")
 
 
+def _names(values):
+    """One entry per place: "Bijnor" and "bijnor " must not look like two cities."""
+    seen = {}
+    for v in sorted(x.strip() for x in values if x and x.strip()):
+        seen.setdefault(v.lower(), v)
+    return sorted(seen.values())
+
+
 @router.get("", response_model=out.CardPage)
 def in_city(state: str = _place(), city: str = _place(), seed: str = Seed, page: int = Page,
             page_size: int = Size, db: Session = Depends(get_db)):
@@ -94,12 +103,12 @@ def in_city(state: str = _place(), city: str = _place(), seed: str = Seed, page:
 
 @router.get("/states", response_model=list[str])
 def states(db: Session = Depends(get_db)):
-    return sorted({e.hospital.state for e in _live(db) if e.hospital.state})
+    return _names(e.hospital.state for e in _live(db))
 
 
 @router.get("/cities", response_model=list[str])
 def cities(state: str = _place(), db: Session = Depends(get_db)):
-    return sorted({e.hospital.city for e in _live(db, state) if e.hospital.city})
+    return _names(e.hospital.city for e in _live(db, state))
 
 
 @router.get("/search/pharmacies", response_model=out.CardPage)

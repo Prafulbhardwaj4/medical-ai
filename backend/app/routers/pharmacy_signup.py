@@ -20,6 +20,7 @@ from app.models.hospital import Hospital
 from app.models.pharmacy import PharmacyProfile, PharmacySignup
 from app.routers.admin import generate_doctor_uid
 from app.services import phone_change as pc
+from app.services import pharmacy_tiers
 from app.services import whatsapp_messages as wa
 from app.services.hospital_admin import next_hospital_code
 from app.services.whatsapp_flows import queue_staff_account_messages, temp_password_expiry
@@ -139,6 +140,8 @@ def start(body: SignupIn, request: Request, db: Session = Depends(get_db)):
         _bad("captcha")
     if not body.consent:
         _bad("consent_required")
+    if not pharmacy_tiers.get_tier(db, pharmacy_tiers.SIGNUP_TIER).is_active:
+        _bad("signup_closed", 403)
     data = {k: v.strip() for k, v in body.model_dump(exclude={"consent", "captcha_token", "captcha_answer"}).items()}
     if any(not v for k, v in data.items() if k not in ("email", "username")):
         _bad("field_required")
@@ -209,11 +212,16 @@ def _create(db, row, d, now):
                  drug_licence_no=row.licence_no)
     db.add(h)
     db.flush()
-    db.add(PharmacyProfile(
+    profile = PharmacyProfile(
         hospital_id=h.id, business_type="retail", username=username, licence_no=row.licence_no,
         licence_holder=d["name"], owner_name=d["owner_name"], mobile=row.mobile, email=d["email"],
-        pharmacist_name="", pharmacist_reg_no="", status="trial", trial_start=now,
-        trial_end=now + timedelta(days=90), documents_due_at=now + timedelta(days=7)))
+        pharmacist_name="", pharmacist_reg_no="", documents_due_at=now + timedelta(days=7))
+    try:
+        pharmacy_tiers.assign(db, profile, pharmacy_tiers.SIGNUP_TIER, now, action="created")
+    except ValueError:  # switched off between the form and the code
+        db.rollback()
+        _bad("signup_closed", 403)
+    db.add(profile)
     login_id = d["email"].lower()
     if not login_id or db.query(Doctor.id).filter(Doctor.email == login_id).first():
         login_id = f"{username}@{LOGIN_DOMAIN}"  # also hides whether an email already has an account

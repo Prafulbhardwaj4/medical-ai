@@ -50,7 +50,9 @@
     function select(label, values, current) {
       var s = el('select', { ariaLabel: label }, [el('option', { value: '', textContent: label })]);
       values.forEach(function (v) { s.append(el('option', { value: v, textContent: v })); });
-      s.value = values.indexOf(current) > -1 ? current : '';
+      var want = (current || '').trim().toLowerCase();
+      var match = values.filter(function (v) { return v.toLowerCase() === want; })[0];
+      s.value = match || (values.length === 1 ? values[0] : '');
       return s;
     }
     function search(label, run, value) {
@@ -58,6 +60,9 @@
       input.onkeydown = function (e) { if (e.key === 'Enter') run(); };
       return { input: input, box: el('div', { className: 'ph-search' }, [input, button(t.go, run, 'btn btn-primary')]) };
     }
+    /* A saved default (patient portal) beats what was picked earlier in this browser tab */
+    if (opts.state) { memo('state', opts.state); memo('city', opts.city || ''); }
+
     function go(username, q) {
       if (opts.onRoute) opts.onRoute(username, q);
       if (username) shop(username, q); else list();
@@ -142,6 +147,7 @@
       get('/states').then(function (values) {
         if (mine !== turn) return;
         var s = select(t.state, values, state);
+        if (s.value.toLowerCase() !== state.toLowerCase()) city = ''; // that city belonged to another state
         state = s.value;
         s.onchange = function () { state = s.value; city = ''; memo('state', state); memo('city', ''); cities(); };
         stateBox.replaceChildren(s);

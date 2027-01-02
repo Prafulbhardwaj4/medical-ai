@@ -1,8 +1,15 @@
-from sqlalchemy import Boolean, CheckConstraint, Column, Date, DateTime, Float, ForeignKey, Integer, String, Text
+from datetime import timedelta
+
+from sqlalchemy import JSON, Boolean, CheckConstraint, Column, Date, DateTime, Float, ForeignKey, Integer, Numeric, String, Text
 
 from app.database import Base
 from app.utils.field_crypto import EncryptedText
 from app.utils.timezone import now_ist_naive
+
+
+def _documents_due():
+    """The 7-day document rule. A column default, so no way of creating a pharmacy can skip it."""
+    return now_ist_naive() + timedelta(days=7)
 
 
 def _hospital_fk(**kw):
@@ -32,7 +39,10 @@ class PharmacyProfile(Base):
     trial_start = Column(DateTime, nullable=True)
     trial_end = Column(DateTime, nullable=True)
     grace_days = Column(Integer, nullable=True)  # NULL = settings.PHARMACY_GRACE_DAYS
-    documents_due_at = Column(DateTime, nullable=True)
+    documents_due_at = Column(DateTime, nullable=True, default=_documents_due)
+    tier_code = Column(String(30), nullable=False, default="free_trial", server_default="free_trial")
+    tier_started_at = Column(DateTime, nullable=True)
+    paid_until = Column(DateTime, nullable=True)  # monthly tiers only
     qr_enabled = Column(Boolean, nullable=False, default=True)
     public_page_enabled = Column(Boolean, nullable=False, default=True)
     trial_banner_off = Column(Boolean, nullable=False, default=False)
@@ -121,6 +131,44 @@ class PharmacyPlan(Base):
     price_yearly = Column(Float, nullable=True)  # never shown publicly
     sort_order = Column(Integer, nullable=False, default=0)
     is_active = Column(Boolean, nullable=False, default=True)
+
+
+class PharmacyTier(Base):
+    """A new tier is a new row here. No code names a tier except the trial signup."""
+    __tablename__ = "pharmacy_tiers"
+    __table_args__ = (
+        CheckConstraint("billing_type IN ('trial','monthly')", name="ck_pharmacy_tier_billing"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    code = Column(String(30), nullable=False, unique=True, index=True)
+    name = Column(String, nullable=False)
+    name_hi = Column(String, nullable=False)
+    billing_type = Column(String(10), nullable=False)
+    duration_days = Column(Integer, nullable=False)
+    price_per_period = Column(Numeric(10, 2), nullable=True)  # excluding GST
+    features = Column(JSON, nullable=False, default=dict)
+    is_active = Column(Boolean, nullable=False, default=True)
+    sort_order = Column(Integer, nullable=False, default=0)
+    description = Column(Text, nullable=False, default="")  # public
+    description_hi = Column(Text, nullable=False, default="")
+    internal_note = Column(Text, nullable=True)
+
+
+class PharmacyTierHistory(Base):
+    __tablename__ = "pharmacy_tier_history"
+
+    id = Column(Integer, primary_key=True)
+    hospital_id = _hospital_fk(index=True)
+    from_tier = Column(String(30), nullable=True)
+    tier_code = Column(String(30), nullable=False)
+    action = Column(String(30), nullable=False)
+    ends_at = Column(DateTime, nullable=True)
+    amount = Column(Numeric(10, 2), nullable=True)  # used when a payment is recorded
+    paid_on = Column(Date, nullable=True)
+    note = Column(Text, nullable=True)
+    changed_by = Column(Integer, ForeignKey("doctors.id"), nullable=True)  # NULL = the system
+    created_at = Column(DateTime, nullable=False, default=now_ist_naive)
 
 
 class PharmacySignup(Base):

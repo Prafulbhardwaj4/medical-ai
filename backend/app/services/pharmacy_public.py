@@ -11,6 +11,7 @@ from app.models.hospital_medicine import HospitalMedicine
 from app.models.master_medicine import MasterMedicine
 from app.models.medicine_batch import MedicineBatch
 from app.models.pharmacy import PharmacyFile, PharmacyProfile
+from app.services.pharmacy_tiers import ends_at
 from app.utils.timezone import ist_today, now_ist_naive
 
 REQUIRED_KINDS = {"front_photo", "pharmacist_photo", "owner_photo", "licence_copy"}
@@ -27,11 +28,11 @@ class Entry:
 
 def _grace_state(p, now):
     """True = grace, False = live, None = hidden."""
-    trial_over = p.status == "trial" and p.trial_end and now >= p.trial_end
-    if p.status != "grace" and not trial_over:
+    end = ends_at(p)
+    if p.status != "grace" and not (end and now >= end):
         return False
     days = p.grace_days if p.grace_days is not None else settings.PHARMACY_GRACE_DAYS
-    if p.trial_end and now >= p.trial_end + timedelta(days=days):
+    if end and now >= end + timedelta(days=days):
         return None
     return True
 

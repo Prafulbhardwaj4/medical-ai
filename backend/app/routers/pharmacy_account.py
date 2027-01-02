@@ -17,6 +17,7 @@ from app.models.hospital import Hospital
 from app.models.pharmacy import PharmacyFile, PharmacyProfile
 from app.services import pharmacy_lifecycle, pharmacy_otp, pharmacy_public, storage
 from app.services import phone_change as pc
+from app.utils.audit import log_action
 from app.utils.roles import require_roles, require_super_admin
 from app.utils.route_limits import per_ip_limit
 from app.utils.text_safety import SafeTextModel
@@ -78,7 +79,10 @@ def assisted_upload(hospital_id: int, kind: str = Form(...), consent: bool = For
     p = db.query(PharmacyProfile).filter(PharmacyProfile.hospital_id == hospital_id).first()
     if not p:
         raise HTTPException(status_code=404, detail="Not found")
-    return _store(db, p, user, kind, consent, file, "Uploaded by ScribeKare on the pharmacy's written request.")
+    result = _store(db, p, user, kind, consent, file, "Uploaded by ScribeKare on the pharmacy's written request.")
+    log_action(db, user, action="pharmacy_file_uploaded", target_type="pharmacy", target_id=hospital_id,
+               details=f"kind={kind}", hospital_id=hospital_id)
+    return result
 
 
 def _store(db, p, user, kind, consent, file, consent_text):

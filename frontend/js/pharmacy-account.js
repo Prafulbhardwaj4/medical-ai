@@ -37,7 +37,7 @@
 
   async function status() {
     var s = await api('GET', '/pharmacy-account/status');
-    var text = s.blocked === 'documents' ? T.blockedDocs : s.blocked ? T.unpaid : s.trial_banner ? s.days_left + T.days : s.missing.length ? T.remind : s.pharmacist_needed ? T.pharmacist : '';
+    var text = window.msPharmacyBanner(s, lang) || (s.missing.length ? T.remind : s.pharmacist_needed ? T.pharmacist : '');
     $('banner').textContent = text;
     $('banner').hidden = !text;
     $('missing').textContent = s.missing.length ? T.missing + s.missing.map(function (k) { return T[k]; }).join(', ') : T.complete;

@@ -57,6 +57,7 @@ from app.routers import pharmacy_account as pharmacy_account_router
 from app.routers import pharmacy_billing as pharmacy_billing_router
 from app.routers import pharmacy_returns as pharmacy_returns_router
 from app.routers import pharmacy_signup as pharmacy_signup_router
+from app.routers import superadmin_pharmacy_manage as superadmin_pharmacy_manage_router
 from app.routers import superadmin_pharmacies as superadmin_pharmacies_router
 from app.services.pharmacy_lifecycle import require_pharmacy_open
 from app.routers import tutorials
@@ -167,6 +168,9 @@ with boot_lock(engine, "schema"):
     from app.utils.plan_seed import seed_plans
     with _PlanSeedSession() as _seed_db:
         seed_plans(_seed_db)
+        from app.services.pharmacy_tiers import seed_tiers
+        seed_tiers(_seed_db)
+        _seed_db.commit()
 
 def _sql_literal(value):
     if value is None:
@@ -208,7 +212,8 @@ def _runtime_sync_schema():
             if column.default is not None and not callable(column.default.arg):
                 default = _sql_literal(column.default.arg)
             if column.server_default is not None:
-                default = str(column.server_default.arg).strip("'")
+                arg = column.server_default.arg
+                default = _sql_literal(arg) if isinstance(arg, str) else str(arg)
 
             sql = f'ALTER TABLE "{table.name}" ADD COLUMN "{column.name}" {col_type}'
             if default is not None:
@@ -472,6 +477,7 @@ app.include_router(pharmacy_account_router.router)
 app.include_router(pharmacy_billing_router.router)
 app.include_router(pharmacy_returns_router.router)
 app.include_router(pharmacy_signup_router.router)
+app.include_router(superadmin_pharmacy_manage_router.router)
 app.include_router(superadmin_pharmacies_router.router)
 app.include_router(billing_router.router)
 app.include_router(notifications_router.router)

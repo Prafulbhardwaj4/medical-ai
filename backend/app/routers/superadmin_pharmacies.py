@@ -8,8 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.hospital import Hospital
-from app.models.pharmacy import PharmacyPlan, PharmacyProfile
-from app.services import pharmacy_lifecycle, pharmacy_public
+from app.models.pharmacy import PharmacyPlan, PharmacyProfile, PharmacyTierHistory
+from app.services import pharmacy_lifecycle, pharmacy_public, pharmacy_tiers
 from app.utils.audit import log_action
 from app.utils.pharmacy_rules import clean_username
 from app.utils.roles import require_super_admin
@@ -49,9 +49,18 @@ def _status(p, now):
 
 def _row(db, p, h, now):
     state = pharmacy_lifecycle.state(db, p, now)
-    return {"id": h.id, "name": h.name, "username": p.username, "city": h.city, "state": h.state,
+    tier, end = pharmacy_tiers.get_tier(db, p.tier_code), pharmacy_tiers.ends_at(p)
+    price = tier.price_per_period if tier else None
+    return {"tier_code": p.tier_code, "tier_name": tier.name if tier else p.tier_code,
+            "tier_name_hi": tier.name_hi if tier else p.tier_code,
+            "billing_type": tier.billing_type if tier else None,
+            "price": float(price) if price is not None else None,
+            "paid_until": p.paid_until.isoformat() if p.paid_until else None,
+            "documents_due_at": p.documents_due_at.isoformat() if p.documents_due_at else None,
+            "off": p.status == "inactive", "notice": state["notice"],
+            "id": h.id, "name": h.name, "username": p.username, "city": h.city, "state": h.state,
             "owner_name": p.owner_name, "mobile": p.mobile, "email": p.email, "licence_no": p.licence_no,
-            "status": _status(p, now), "days_left": state["days_left"], "missing_documents": state["missing"],
+            "status": _status(p, now), "days_left": max((end - now).days, 0) if end else state["days_left"], "missing_documents": state["missing"],
             "trial_end": p.trial_end.isoformat() if p.trial_end else None, "plan_id": p.plan_id,
             "notes": h.internal_notes or "", "banner_off": p.trial_banner_off, "grace_days": p.grace_days}
 
@@ -86,7 +95,8 @@ def save_plan(body: PlanIn, db: Session = Depends(get_db), current=Depends(requi
 
 
 @router.get("")
-def listing(q: str = Query("", max_length=60), status: str = Query("", max_length=10), db: Session = Depends(get_db)):
+def listing(q: str = Query("", max_length=60), status: str = Query("", max_length=10),
+            tier: str = Query("", max_length=30), db: Session = Depends(get_db)):
     now = now_ist_naive()
     rows = [_row(db, p, h, now) for p, h in db.query(PharmacyProfile, Hospital)
             .join(Hospital, Hospital.id == PharmacyProfile.hospital_id).order_by(PharmacyProfile.id.desc()).limit(500)]
@@ -94,6 +104,8 @@ def listing(q: str = Query("", max_length=60), status: str = Query("", max_lengt
     if term:
         rows = [r for r in rows if term in " ".join(
             str(r[k] or "") for k in ("name", "username", "city", "mobile", "licence_no")).lower()]
+    if tier:
+        rows = [r for r in rows if r["tier_code"] == tier]
     counts = {s: sum(r["status"] == s for r in rows) for s in ("trial", "active", "grace", "inactive")}
     return {"items": [r for r in rows if not status or r["status"] == status], "counts": counts}
 
@@ -103,21 +115,35 @@ def action(hospital_id: int, body: ActionIn, db: Session = Depends(get_db), curr
     p, h = _get(db, hospital_id)
     now = now_ist_naive()
     if body.action == "extend":
-        if p.status == "active" or not body.days:
+        if not body.days or (p.status == "active" and not p.paid_until):
             raise HTTPException(status_code=400, detail="cannot_extend")
-        p.trial_end = max(p.trial_end or now, now) + timedelta(days=body.days)
-        p.status, p.trial_banner_off = "trial", False
+        if p.paid_until:  # extra days on a paid tier, with no payment
+            p.paid_until = max(p.paid_until, now) + timedelta(days=body.days)
+            p.status = "active"
+        else:
+            p.trial_end = max(p.trial_end or now, now) + timedelta(days=body.days)
+            p.status, p.trial_banner_off = "trial", False
+        db.add(PharmacyTierHistory(
+            hospital_id=h.id, from_tier=p.tier_code, tier_code=p.tier_code, action="extend",
+            ends_at=pharmacy_tiers.ends_at(p), note=f"{body.days} days", changed_by=current.id))
     elif body.action == "activate":
         if body.plan_id and not db.get(PharmacyPlan, body.plan_id):
             raise HTTPException(status_code=400, detail="plan_unknown")
         p.status, p.plan_id = "active", body.plan_id
     elif body.action == "deactivate":
+        if p.status != "inactive":  # remembered, so reactivate can put it back
+            db.add(PharmacyTierHistory(
+                hospital_id=h.id, from_tier=p.tier_code, tier_code=p.tier_code, action="deactivate",
+                ends_at=pharmacy_tiers.ends_at(p), note=p.status, changed_by=current.id))
         p.status = "inactive"
         h.is_active, h.deactivation_reason, h.deactivated_at = False, "manual", now
     elif body.action == "reactivate":
         if p.status != "inactive":
             raise HTTPException(status_code=400, detail="not_inactive")
-        p.status = "trial"  # an ended trial stays blocked until it is extended or activated
+        last = db.query(PharmacyTierHistory).filter(PharmacyTierHistory.hospital_id == h.id) \
+            .order_by(PharmacyTierHistory.id.desc()).first()
+        was_active = bool(last and last.action == "deactivate" and last.note == "active")  # not if the tier changed since
+        p.status = "active" if p.paid_until or was_active else "trial"  # an ended period stays ended
     else:
         p.trial_banner_off = body.action == "banner_off"
     if body.action in ("extend", "activate", "reactivate"):
