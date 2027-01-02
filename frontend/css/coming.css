@@ -61,3 +61,10 @@
 @keyframes tr-in{from{opacity:0;transform:translateY(12px)}}
 @keyframes tr-wave{to{height:100%}}
 @media (prefers-reduced-motion:reduce){.tr-core i,.cm-wave i,.tr-s.on>*,.tr-holo::after{animation:none}.tr-holo{transform:none}}
+
+.tr-xray{display:block;width:180px;height:180px;margin:10px auto;border:1px solid var(--brand);border-radius:16px;box-shadow:0 0 38px color-mix(in srgb,var(--brand) 60%,transparent)}
+.cm-say small{display:block;font-size:.72rem;font-weight:700}
+.cm-say.cm-bot{background:var(--btn);color:var(--btn-fg)}
+.tr-s.on>.cm-say:nth-child(4){animation-delay:.9s}
+.tr-s.on>.cm-say:nth-child(5){animation-delay:1.8s}
+.cm-tag{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:99px;background:var(--brand-soft);color:var(--brand-ink);font-size:.75rem;font-style:normal}

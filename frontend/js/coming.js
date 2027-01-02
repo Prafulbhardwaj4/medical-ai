@@ -31,7 +31,7 @@
     clearInterval(timer);
     play.setAttribute('data-m', 'pause');
     box.classList.add('run');
-    timer = setInterval(function () { show(f * 4 + n + 1); if (f * 4 + n === end) stop(); }, 2600);
+    timer = setInterval(function () { show(f * 4 + n + 1); if (f * 4 + n === end) stop(); }, 3800);
   }
   play.onclick = function () { if (timer) stop(); else start(); };
   all('[data-d]').forEach(function (b) { b.onclick = function () { show(f * 4 + n + Number(b.getAttribute('data-d'))); stop(); }; });
