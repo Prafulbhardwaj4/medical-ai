@@ -1,18 +1,18 @@
 const F = [
   { id: 'radiology', steps: ['Doctor orders a scan', 'Radiology receives it', 'Report is added', 'Patient sees it'],
-    points: ['Order a scan for a patient', 'The radiology desk receives the order', 'The report stays in the same patient record', 'The patient sees the result in the portal'],
+    points: ['Order a scan', 'Desk receives it', 'Report in record', 'Patient sees it'],
     screens: [
       ['Doctor’s screen', [['Patient', 'Sample patient'], ['Study', 'Chest X-ray'], ['Status', 'Order placed']]],
       ['Radiology desk', [['New order', 'Chest X-ray'], ['Status', 'Scan attached to the order']]],
       ['Radiology report', [['Study', 'Chest X-ray'], ['Status', 'Report added']]],
       ['Patient record and portal', [['Result', 'Available'], ['Report', 'QR to verify']]]] },
-  { id: 'voice', steps: ['Ask and confirm the slot', 'Confirm and identify', 'Booked', 'Confirmation and reminder'],
-    points: ['Book an appointment by talking', 'Your phone number links to your patient record', 'The booking shows on the doctor’s and reception’s schedule', 'A confirmation and a reminder with a reschedule option'],
+  { id: 'voice', steps: ['Ask and confirm the slot', 'Patient’s name', 'Booked', 'Visit token'],
+    points: ['Book by talking', 'Just say name', 'Instant confirmation', 'Token on WhatsApp'],
     screens: [
       ['Patient asks by voice', { chat: [['p', 'मुझे कल सुबह Sharma Clinic में Dr. Kumar से appointment चाहिए।'], ['a', 'कल सुबह 10:30 का slot खाली है। Book कर दूँ?'], ['p', 'हाँ, कर दीजिए।']] }],
-      ['Confirm and identify', { chat: [['a', 'आपका नाम और phone number बताइए।'], ['p', 'Ravi Verma, 98XXX XXXXX']], rows: [['Patient record', 'Linked by phone number']] }],
-      ['Doctor’s and reception’s schedule', [['10:00', 'Booked'], ['10:30', 'Ravi Verma <em class="cm-tag">Booked by voice</em>'], ['11:00', 'Free']]],
-      ['Confirmation and reminder', [['Message', 'Appointment confirmed: Dr. Kumar, tomorrow 10:30 AM'], ['Reminder', 'Sent before the visit'], ['Option', '<em class="cm-tag">Reschedule</em>']]]] }
+      ['Patient’s name', { chat: [['a', 'किस नाम से book करनी है?'], ['p', 'Ravi Verma']] }],
+      ['Appointment confirmed', [['Doctor', 'Dr. Kumar'], ['Day', 'Tomorrow'], ['Time', '10:30 AM']]],
+      ['Visit token on WhatsApp', [['Token', '12'], ['Sent', '30 minutes before the appointment'], ['Note', 'Please come 15 minutes before your appointment time']]]] }
 ];
 const WAVE = `<div class="cm-wave" aria-hidden="true">${'<i></i>'.repeat(18)}</div>`;
 const say = ([who, t]) => `<p class="cm-say${who === 'a' ? ' cm-bot' : ''}"><small>${who === 'a' ? 'Assistant' : 'Patient'}</small><span lang="hi" translate="no">${t}</span></p>`;
