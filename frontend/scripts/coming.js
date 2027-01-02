@@ -6,13 +6,12 @@ const F = [
       ['Radiology desk', [['New order', 'Chest X-ray'], ['Status', 'Scan attached to the order']]],
       ['Radiology report', [['Study', 'Chest X-ray'], ['Status', 'Report added']]],
       ['Patient record and portal', [['Result', 'Available'], ['Report', 'QR to verify']]]] },
-  { id: 'voice', steps: ['Ask and confirm the slot', 'Patient’s name', 'Booked', 'Visit token'],
-    points: ['Book by talking', 'Just say name', 'Instant confirmation', 'Token on WhatsApp'],
+  { id: 'voice', steps: ['Ask and confirm the slot', 'Patient’s name', 'Booked'],
+    points: ['Book by talking', 'Just say name', 'Instant confirmation'],
     screens: [
       ['Patient asks by voice', { chat: [['p', 'मुझे कल सुबह Sharma Clinic में Dr. Kumar से appointment चाहिए।'], ['a', 'कल सुबह 10:30 का slot खाली है। Book कर दूँ?'], ['p', 'हाँ, कर दीजिए।']] }],
       ['Patient’s name', { chat: [['a', 'किस नाम से book करनी है?'], ['p', 'Ravi Verma']] }],
-      ['Appointment confirmed', [['Doctor', 'Dr. Kumar'], ['Day', 'Tomorrow'], ['Time', '10:30 AM']]],
-      ['Visit token on WhatsApp', [['Token', '12'], ['Sent', '30 minutes before the appointment'], ['Note', 'Please come 15 minutes before your appointment time']]]] }
+      ['Appointment confirmed', [['Doctor', 'Dr. Kumar'], ['Day', 'Tomorrow'], ['Time', '10:30 AM']], 'Please reach 15 minutes before your appointment time']] }
 ];
 const WAVE = `<div class="cm-wave" aria-hidden="true">${'<i></i>'.repeat(18)}</div>`;
 const say = ([who, t]) => `<p class="cm-say${who === 'a' ? ' cm-bot' : ''}"><small>${who === 'a' ? 'Assistant' : 'Patient'}</small><span lang="hi" translate="no">${t}</span></p>`;
@@ -26,8 +25,8 @@ module.exports = (icon, partial, items) => {
   const tab = f => `<div class="tr-item"><h2><button type="button" class="tr-tab" aria-pressed="false"><span class="tr-ic">${icon(item(f.id).icon)}</span><span>${item(f.id).title}</span></button></h2>
 <div class="tr-more"><p>${item(f.id).desc}</p><span class="tr-chip">Planned, not live yet</span><h3>What you’ll get</h3><ul>${f.points.map(p => `<li>${icon('check')}<span>${p}</span></li>`).join('')}</ul></div></div>`;
   const view = f => `<div class="tr-view">${f.id === 'radiology' ? XRAY : `<div class="tr-core" aria-hidden="true"><i></i><i></i><i></i>${icon(item(f.id).icon)}</div>`}
-<ol class="tr-path">${f.steps.map((s, i) => `<li><button type="button" class="tr-step"><b>${i + 1}</b><span>${s}</span></button></li>`).join('')}</ol>
-<div class="tr-holo">${f.screens.map(([h, x]) => `<div class="tr-s"><h4>${h}</h4>${body(x)}</div>`).join('')}</div></div>`;
+<ol class="tr-path" style="--c:${f.steps.length}">${f.steps.map((s, i) => `<li><button type="button" class="tr-step"><b>${i + 1}</b><span>${s}</span></button></li>`).join('')}</ol>
+<div class="tr-holo">${f.screens.map(([h, x, note]) => `<div class="tr-s"><h4>${h}</h4>${body(x)}${note ? `<p class="cm-small">${note}</p>` : ''}</div>`).join('')}</div></div>`;
   return `<link rel="stylesheet" href="/css/coming.css">
 <section class="section" id="coming-soon" aria-labelledby="h-road"><div class="wrap tr-wrap">${head}
 <div class="tr reveal"><div class="tr-list">${F.map(tab).join('')}</div>
