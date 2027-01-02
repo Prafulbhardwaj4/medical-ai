@@ -4,6 +4,15 @@
     ? { play: 'चलाएँ', pause: 'Pause करें', stop: 'बंद करें', replay: 'दोबारा', seek: 'Audio में आगे-पीछे जाएँ', speed: 'Speed', on: 'Sound on', off: 'Sound off', vol: 'Demo सुनने के लिए volume बढ़ाएँ।', tap: 'Sound के साथ चलाने के लिए tap करें', doctor: 'Doctor', patient: 'मरीज़' }
     : { play: 'Play', pause: 'Pause', stop: 'Stop', replay: 'Replay', seek: 'Seek audio', speed: 'Speed', on: 'Sound on', off: 'Sound off', vol: 'Turn up your volume to hear the demo.', tap: 'Tap to play with sound', doctor: 'Doctor', patient: 'Patient' };
   var active = null, muted = false, players = [];
+  var ready = {}, asked = {};
+  // keep each clip in memory, so seeking never depends on the server
+  function fetchClip(src) {
+    if (asked[src]) return;
+    asked[src] = true;
+    fetch(src).then(function (r) { if (!r.ok) throw r.status; return r.blob(); })
+      .then(function (b) { ready[src] = URL.createObjectURL(b); })
+      .catch(function () { asked[src] = false; });
+  }
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -32,7 +41,7 @@
   // segs: [{src, from, to, who, text}] played in order as one timeline
   function mount(root, segs, onState) {
     var total = 0, starts = segs.map(function (s) { var at = total; total += s.to - s.from; return at; });
-    var audio = null, i = 0, pos = 0, playing = false, raf = 0, speed = 1, pending = null;
+    var audio = null, i = 0, pos = 0, playing = false, raf = 0, speed = 1, pending = null, dragging = false;
 
     var box = el('div', 'sa'), bar = el('div', 'sa-bar');
     var playBtn = el('button', 'sa-main');
@@ -78,8 +87,8 @@
     }
     function cue() {
       i = index(pos);
-      var s = segs[i], at = s.from + pos - starts[i];
-      if (audio.getAttribute('src') !== s.src) { pending = at; audio.src = s.src; }
+      var s = segs[i], at = s.from + pos - starts[i], url = ready[s.src] || s.src;
+      if (audio.getAttribute('src') !== url) { pending = at; audio.src = url; }
       else if (audio.readyState) { pending = null; audio.currentTime = at; }
       else pending = at;
       audio.defaultPlaybackRate = audio.playbackRate = speed;
@@ -90,11 +99,14 @@
     function tick() {
       if (!playing) return;
       var s = segs[i];
-      if (pending === null && !audio.seeking && audio.readyState) {
+      if (!dragging && pending === null && !audio.seeking && audio.readyState) {
         pos = starts[i] + Math.max(0, Math.min(audio.currentTime, s.to) - s.from);
         if (audio.currentTime >= s.to - 0.03 || audio.ended) {
           if (i === segs.length - 1) { pos = total; pause(); return; }
-          pos = starts[i + 1]; cue();
+          var next = segs[i + 1];
+          // same file and no gap: keep playing, do not seek
+          if (next.src === s.src && Math.abs(next.from - s.to) < 0.05 && !audio.ended) { i++; pos = starts[i]; }
+          else { pos = starts[i + 1]; cue(); }
         }
       }
       paint();
@@ -108,7 +120,7 @@
         audio.addEventListener('loadedmetadata', function () { if (pending !== null) { audio.currentTime = pending; pending = null; } });
       }
       if (pos >= total) pos = 0;
-      playing = true; tap.hidden = true;
+      playing = true; dragging = false; tap.hidden = true;
       toast(); cue(); cancelAnimationFrame(raf); tick();
     }
     function pause() { playing = false; cancelAnimationFrame(raf); if (audio) audio.pause(); paint(); }
@@ -117,9 +129,13 @@
     tap.onclick = play;
     speedBtn.onclick = function () { speed = speed === 1 ? 1.5 : speed === 1.5 ? 2 : 1; if (audio) audio.defaultPlaybackRate = audio.playbackRate = speed; paint(); };
     muteBtn.onclick = function () { muted = !muted; players.forEach(function (p) { p.sync(); }); };
-    seek.oninput = function () { pos = Math.min(+seek.value, total); if (playing) cue(); paint(); };
+    seek.oninput = function () { dragging = true; pos = Math.min(+seek.value, total); paint(); };
+    seek.onchange = function () { dragging = false; pos = Math.min(+seek.value, total); if (playing) cue(); paint(); };
 
-    var io = new IntersectionObserver(function (e) { if (!e[e.length - 1].isIntersecting && playing) pause(); });
+    var io = new IntersectionObserver(function (e) {
+      if (e[e.length - 1].isIntersecting) segs.forEach(function (s) { fetchClip(s.src); });
+      else if (playing) pause();
+    });
     io.observe(box);
 
     var api = {
