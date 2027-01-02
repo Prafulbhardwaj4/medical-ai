@@ -43,7 +43,9 @@
     var lines = segs.map(function (s) {
       var li = el('li');
       if (s.who) li.appendChild(el('b', '', T[s.who]));
-      li.appendChild(el('p', '', s.text || ''));
+      var p = li.appendChild(el('p'));
+      p.setAttribute('translate', 'no');
+      (s.text || '').split(' ').forEach(function (w) { p.appendChild(el('span', '', w)); p.appendChild(document.createTextNode(' ')); });
       list.appendChild(li);
       return li;
     });
@@ -62,9 +64,13 @@
       speedBtn.textContent = speed + 'x';
       speedBtn.setAttribute('aria-label', T.speed + ' ' + speed + 'x');
       icon(muteBtn, muted ? 'off' : 'on', muted ? T.off : T.on);
-      if (onState) onState(playing, pos, total);
+      if (onState) onState(playing, pos, total, starts);
       var cur = playing || pos > 0 ? index(pos) : -1;
       lines.forEach(function (li, n) {
+        var said = pos > starts[n] ? Math.min(1, (pos - starts[n]) / ((segs[n].to - segs[n].from) * 0.9)) : 0;
+        var w = li.querySelectorAll('span'), k = Math.ceil(w.length * said);
+        li.style.visibility = said ? '' : 'hidden';
+        for (var j = 0; j < w.length; j++) w[j].style.visibility = j < k ? '' : 'hidden';
         var was = li.classList.contains('now');
         li.classList.toggle('now', n === cur);
         if (n === cur && !was) list.scrollTop = li.offsetTop - list.offsetTop;

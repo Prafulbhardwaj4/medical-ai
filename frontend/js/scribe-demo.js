@@ -6,6 +6,13 @@
   var $ = function (s) { return box.querySelector(s); };
   var ok = $('[data-act="ok"]'), note = $('.sd-note'), rx = $('.sd-rx');
   var player, fields = [], finished = false, timer;
+  // when each note field appears (Complaint, Findings, Diagnosis, Prescription, Advice),
+  // counted in transcript lines: 2 = after line 2 ends, 5.5 = halfway through line 6
+  var at, AT = {
+    fever: { d: [2, 4, 5, 6, 7], c: [4, 5, 5.2, 5.75, 6] },
+    diabetes: { d: [3, 5, 6, 7, 8], c: [4, 4.8, 5, 5.8, 6] },
+    hinglish: { d: [2, 4, 5, 7, 8], c: [2, 4, 4.4, 5.6, 6] }
+  };
 
   box.querySelectorAll('.sd-ctl button, .sd-note dl, .sd-rx > [data-k]').forEach(function (n) { n.remove(); });
   var host = document.createElement('div');
@@ -30,12 +37,15 @@
       return { src: base + (doc ? '-consult-doctor.mp3' : '-consult-patient.mp3'), from: a[k], to: a[k + 1], who: doc ? 'doctor' : 'patient', text: t };
     });
   }
-  function update(playing, pos, total) {
+  function update(playing, pos, total, starts) {
     var state = box.getAttribute('data-state');
     if (pos >= total) finished = true;
     if (state === 'ok' || timer) return;
-    var shown = finished ? 5 : Math.floor(5 * pos / total);
-    fields.forEach(function (f, i) { f.classList.toggle('in', i < shown); });
+    var ends = starts.concat(total);
+    fields.forEach(function (f, i) {
+      var n = Math.floor(at[i]), from = ends[n], to = n + 1 < ends.length ? ends[n + 1] : total;
+      f.classList.toggle('in', finished || pos >= from + (at[i] - n) * (to - from) - 0.05);
+    });
     ok.disabled = !finished;
     box.style.setProperty('--left', (80 - 24 * pos / total) + '%');
     box.setAttribute('data-state', playing ? 'on' : finished ? 'done' : pos > 0 ? 'pause' : 'ready');
@@ -48,6 +58,7 @@
     ok.classList.remove('busy');
     box.querySelectorAll('[data-m]').forEach(function (n) { n.hidden = n.getAttribute('data-m') !== mode; });
     dl.textContent = ''; out.textContent = '';
+    at = AT[c.key][mode];
     fields = c.n.map(function (value, i) {
       var row = add(dl, 'div');
       add(row, 'dt', i === 0 && c.followUp ? (hi ? 'विज़िट का कारण' : 'Reason for visit') : L[i]);

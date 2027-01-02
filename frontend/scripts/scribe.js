@@ -18,6 +18,10 @@ module.exports = (icon, partial, modes) => {
   const intro = partial.match(/<span class="eyebrow">[\s\S]*?<\/p>/)[0].replace(/<h2 (id="h-ai")>([\s\S]*?)<\/h2>/, '<h1 $1>$2</h1>');
   const steps = partial.match(/<ol class="steps">[\s\S]*?<\/ol>/)[0];
   const safe = partial.match(/<div class="ai-note">[\s\S]*?<\/div>/)[0];
+  const EXTRA = [
+    ['Best when you already know what to write, such as a quick follow-up in a busy OPD', 'Say the complaint, findings, diagnosis, medicines and advice in your own order', 'Speak in English, Hindi or a mix; the draft comes in English'],
+    ['Best for first visits and detailed histories, so you can keep your attention on the patient', 'Talk as you normally would; the scribe picks out the clinical details from the conversation', 'Speak in English, Hindi or a mix; the draft comes in English']
+  ];
   const radio = (name, v, label, i) => `<label><input type="radio" name="${name}" value="${v}"${i ? '' : ' checked'}><span>${label}</span></label>`;
   const each = f => CASES.map((c, i) => MODES.map(([m]) => f(c, i, m, m + i)).join('')).join('');
   const talk = each((c, i, m, k) => `<ol data-k="${k}">${c[m].map((x, n) => `<li>${m === 'c' ? `<b class="${n % 2 && n < 4 ? 'pt' : ''}">${n % 2 && n < 4 ? 'Patient' : 'Doctor'}</b>` : ''}<p>${x}</p></li>`).join('')}</ol>`);
@@ -39,9 +43,9 @@ ${MODES.map(([m, , t]) => `<p class="sd-why" data-m="${m}">${t}</p>`).join('')}
 <div class="sd-rx"><div class="sd-rxh">${icon('qr')}<h3>Prescription preview</h3><span>Sample data</span></div>${rx}</div>
 <div class="sd-credits" id="credits"><div><h3>How scribe credits work</h3><ul>${['Credits are pooled across the doctors in your plan', 'Dictation and Consultation use credits differently', 'Credits renew with your plan', 'Monthly credit pool shown on the dashboard', 'Extra credits can be added'].map(x => `<li>${icon('check')}<span>${x}</span></li>`).join('')}</ul></div>
 <figure><div class="sd-gauge" aria-hidden="true"><i></i></div><figcaption>The gauge shows what is left. Illustration only.</figcaption></figure></div></div></div></section>
-<section class="section"><div class="wrap"><div class="sec-head"><h2>How the AI scribe works</h2></div><div class="sm"><div class="sd-how">${steps}${safe}</div>
+<section class="section"><div class="wrap"><div class="sec-head"><h2>How the AI scribe works</h2></div><div class="sm"><div class="sd-how">${steps}</div><div class="sm-side sd-how">
 <div class="sm-card"><div class="sm-head">${MODES.map(([m, l]) => `<h3 data-sm="${m}">${l}</h3>`).join('')}<button type="button" class="sm-switch" role="switch" aria-checked="false" aria-label="Consultation mode"><span>Dictation</span><i aria-hidden="true"></i><span>Consultation</span></button></div>
-${MODES.map(([m, , t], i) => `<div data-sm="${m}"><p>${t}</p><ul>${[...modes.matchAll(/<\/ol><ul>([\s\S]*?)<\/ul>/g)][i][1].replace(/ \(limit \d+ minutes[^)]*\)/g, '')}</ul></div>`).join('')}
-</div></div></div></section>
+${MODES.map(([m, , t], i) => `<div data-sm="${m}"><p>${t}</p><ul>${[...modes.matchAll(/<\/ol><ul>([\s\S]*?)<\/ul>/g)][i][1].replace(/ \(limit \d+ minutes[^)]*\)/g, '')}${EXTRA[i].map(x => `<li>${x}</li>`).join('')}</ul></div>`).join('')}
+</div>${safe}</div></div></div></section>
 <script src="/js/scribe-audio.js" defer></script><script src="/js/scribe-cases.js" defer></script><script src="/js/scribe-demo.js" defer></script>`;
 };
