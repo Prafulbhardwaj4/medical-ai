@@ -395,13 +395,14 @@
     if (!$(".sk-hero") || !window.IntersectionObserver) return;
     var nav = document.createElement("nav"), links = [];
     nav.className = "sk-dots";
-    $$("main section h2, section.contact h2").forEach(function (h) {
-      var s = h.closest("section");
-      if (!h.id) h.id = "sec-" + links.length;
-      if (links.some(function (l) { return l.s === s; })) return;
-      var a = document.createElement("a");
-      a.href = "#" + h.id; a.setAttribute("aria-label", h.textContent.trim());
-      nav.appendChild(a); links.push({ s: s, a: a });
+    [["#top", "One connected system"], ["#problem", "The problem"], ["#finder", "Plan finder"],
+      [".sk-explore", "Explore ScribeKare"], ["#faq", "FAQ"], ["#contact", "Book a demo"]].forEach(function (x) {
+      var el = $(x[0]), s = el && el.closest("section");
+      if (!s) return;
+      if (!s.id) s.id = "explore";
+      var a = document.createElement("a"), tip = document.createElement("span");
+      a.href = "#" + s.id; tip.textContent = x[1];
+      a.appendChild(tip); nav.appendChild(a); links.push({ s: s, a: a });
     });
     document.body.appendChild(nav);
     var io = new IntersectionObserver(function (es) {
@@ -411,7 +412,7 @@
           if (l.s === e.target) l.a.setAttribute("aria-current", "true"); else l.a.removeAttribute("aria-current");
         });
       });
-    }, { rootMargin: "-45% 0px -50% 0px" });
+    }, { rootMargin: "-50% 0px -49% 0px" });
     links.forEach(function (l) { io.observe(l.s); });
   }
 

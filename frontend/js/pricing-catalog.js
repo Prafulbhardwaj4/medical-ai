@@ -5,42 +5,35 @@
   var PRICE_NOTE = 'All prices are per year. GST is charged as applicable.';
   var PRICE_PLACEHOLDER = 'X'; // shown wherever a price is not decided yet (year1 / year2 = null)
 
-  var SCRIBE_CREDITS = ['Scribe credits visible on the dashboard', 'Extra credits can be added'];
+  var SCRIBE_LINE = 'The doctor confirms every draft. Scribe credits show on the dashboard, with top-ups';
 
   var CLINIC_BASIC = [
-    'Receptionist, doctor and compounder logins',
-    'Patient registration and token queue',
-    'Online appointments',
-    'Vitals recording (by the compounder or the doctor)',
-    'Consultation and prescriptions with QR verification',
-    'GST billing (cash, UPI, card), refunds and day-end closing',
-    'WhatsApp reminders and tokens',
-    'Patient portal',
+    'Logins: Admin, Doctor, Receptionist and Nurse',
+    'Registration, token queue and online appointments',
+    'Vitals and prescriptions with QR verification',
+    'GST billing, refunds and day-end closing',
+    'WhatsApp reminders and patient portal',
     'Audit trail and staff attendance'
   ];
 
   var NH_BASIC = [
     'Everything in Clinic Plus',
-    'IPD: admissions, beds and wards',
-    'Discharge and discharge summary',
-    'Nursing notes and medicine orders for admitted patients',
-    'Live bill and automatic invoice at discharge',
-    'Emergency intake',
-    'Referral of patients to other hospitals',
-    'Consent forms',
-    'Medico-legal case (MLC) records',
-    'Staff chat',
+    'Admissions, beds and wards',
+    'Nursing notes and medicine orders',
+    'Live bill, discharge summary and invoice',
+    'Emergency intake, consent forms and MLC records',
+    'Referral of admitted patients to other hospitals',
     'Analytics dashboard',
-    'Unlimited staff logins',
+    { t: 'Unlimited staff logins', nhOnly: true },
     { t: 'Pre-filled templates for prescriptions, diagnoses and discharge summaries', soon: true },
     { t: 'IPD order sets', soon: true }
   ];
-
   // Hospitals list is provisional: edit here.
   var H_BASIC = [
     'Everything in Nursing Home Basic',
-    'Built for multi-doctor hospitals: 6 doctors included',
+    '6 doctors included and unlimited beds',
     'Setup support from our team',
+    'Up to 35 staff logins',
     { t: 'Maternity management', soon: true },
     { t: 'OT and surgery documentation', soon: true },
     { t: 'Blood bank', soon: true }
@@ -71,26 +64,26 @@
     {
       key: 'clinic', label: 'Clinic', maxDoctors: 2, maxBeds: 0,
       size: '1 doctor included, a 2nd doctor can be added.',
-      icon: 'home', facts: ['1 doctor (+1 optional)', 'Receptionist and compounder', 'Outpatient (OPD) clinic'],
+      icon: 'home', facts: ['1 doctor (+1 optional)', 'Receptionist and nurse', 'Outpatient (OPD) clinic'],
       tagline: 'For single-doctor clinics.',
       tiers: [
         tier('clinic', 'basic', 'Basic', 18999, 16999, CLINIC_BASIC),
-        tier('clinic', 'plus', 'Plus', 30999, 28999, [
+                tier('clinic', 'plus', 'Plus', 30999, 28999, [
           'Everything in Basic',
-          'Lab portal: test catalog, sample tracking, results with High/Low and critical flags, QR-verified reports',
-          'Pharmacy portal: stock by batch and expiry, per-pack billing, Schedule H1 and X registers, returns',
-          'Needs separate lab and pharmacy staff'
+          'Lab: sample tracking, High/Low flags and QR-verified reports',
+          'Pharmacy: batch stock, billing, returns, H1 and X registers',
+          'Staff chat'
         ]),
         tier('clinic', 'dictation', 'Dictation', 48999, 46999, [
           'Everything in Plus',
-          'AI scribe in dictation mode: the doctor dictates diagnosis, medicines and tests (limit 2 minutes per consultation)',
-          'The doctor reviews and confirms every line'
-        ].concat(SCRIBE_CREDITS)),
+          'AI dictation: diagnosis, medicines and tests (2 minutes per consultation)',
+          SCRIBE_LINE
+        ]),
         tier('clinic', 'consultation', 'Consultation', 75999, 73999, [
           'Everything in Plus',
-          'AI scribe with full consultation recording: the doctor and patient just talk, and the prescription is drafted from the conversation',
-          'The doctor reviews and confirms'
-        ].concat(SCRIBE_CREDITS))
+          'AI drafts the prescription from the doctor and patient conversation',
+          SCRIBE_LINE
+        ])
       ]
     },
     {
@@ -103,14 +96,12 @@
         tier('nursing_home', 'dictation', 'Dictation', 118999, 113999, [
           'Everything in Basic',
           'AI scribe in dictation mode (2 minutes per consultation), shared by all doctors',
-          'Monthly credit pool shown on the dashboard',
-          'Extra credits available'
+          SCRIBE_LINE
         ]),
         tier('nursing_home', 'full_recording', 'Consultation', 169999, 164999, [
           'Everything in Basic',
           'AI scribe with full consultation recording, shared by all doctors',
-          'Monthly credit pool shown on the dashboard',
-          'Extra credits available'
+          SCRIBE_LINE
         ])
       ]
     },
@@ -124,14 +115,12 @@
         tier('hospital', 'dictation', 'Dictation', 292999, 282999, [
           'Everything in Hospital Basic',
           'AI scribe in dictation mode (2 minutes per consultation), shared by all doctors',
-          'Monthly credit pool shown on the dashboard',
-          'Extra credits available'
+          SCRIBE_LINE
         ]),
         tier('hospital', 'full_recording', 'Consultation', 359999, 349999, [
           'Everything in Hospital Basic',
           'AI scribe with full consultation recording, shared by all doctors',
-          'Monthly credit pool shown on the dashboard',
-          'Extra credits available'
+          SCRIBE_LINE
         ])
       ]
     },

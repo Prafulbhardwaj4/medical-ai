@@ -517,10 +517,13 @@ html.sk-fade *,html.sk-fade *::before,html.sk-fade *::after{transition:backgroun
 .faq details{margin-bottom:12px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow-1)}
 .sk-dots{display:none}
 @media (min-width:1280px){
-  .sk-dots{position:fixed;right:14px;top:50%;z-index:40;display:grid;gap:4px;transform:translateY(-50%)}
-  .sk-dots a{display:grid;place-content:center;width:24px;height:24px}
-  .sk-dots a::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--line-strong);transition:transform .2s}
+  .sk-dots{position:fixed;right:14px;top:50%;z-index:40;display:grid;gap:4px;padding:6px 2px;background:var(--surface);border:1px solid var(--line);border-radius:99px;transform:translateY(-50%)}
+  .sk-dots a{position:relative;display:grid;place-content:center;width:24px;height:24px;border-radius:50%}
+  .sk-dots a::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted);transition:transform .2s}
   .sk-dots a[aria-current]::before{background:var(--btn);transform:scale(1.5)}
+  .sk-dots a:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+  .sk-dots span{position:absolute;right:calc(100% + 10px);top:50%;padding:4px 10px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:6px;font-size:.8125rem;white-space:nowrap;transform:translateY(-50%);opacity:0;pointer-events:none}
+  .sk-dots a:hover span,.sk-dots a:focus-visible span{opacity:1}
 }
 
 /* solution pages */

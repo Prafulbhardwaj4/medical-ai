@@ -33,17 +33,20 @@ function chrome(lang, slug) {
   const langs = LANGS.map(l => `<a href="${url(l, slug)}" hreflang="${l.htmlLang}" lang="${l.htmlLang}" data-lang="${l.code}"${l === lang ? ' aria-current="true"' : ''}>${l.label}</a>`).join('');
   const fill = (html, v) => html.replace(/\{\{(\w+)\}\}/g, (_, k) => v[k]);
 
-  const header = fill(part('header'), {
+  const noDemo = slug === 'solutions/pharmacy' || slug === 'pharmacy-list';
+  let header = fill(part('header'), {
     home: url(lang, ''), curLang: lang.label, langs,
     nav1: links(START, 'sk-link'), nav2: links(END, 'sk-link'), types: links(TYPES),
     solOn: TYPES.some(x => x[0] === slug) ? ' on' : '',
     mobile: links(START) + `<h4>${t.solutions}</h4>` + links(TYPES) + links(END)
   });
 
+  if (noDemo) header = header.replace(/<a class="btn btn-primary sk-float[\s\S]*?<\/a>/, '');
+
   const col = (title, list) => `<nav aria-label="${title}"><h4>${title}</h4><ul>${list.map(x => `<li>${x}</li>`).join('')}</ul></nav>`;
   const columns = col(t.product, [a('features', t.features), a('ai-medical-scribe-india', t.scribe), a('pricing', t.pricing), a('plan-finder', t.finder), a('whats-coming', t.coming), a('patient-portal', t.portal), a('security', t.security), a('pharmacy-list', 'Find a pharmacy')])
     + col(t.solutions, [...TYPES.map(x => a(...x)), a('built-for-india', t.india), a('why-scribekare', t.why)])
-    + col(t.company, [a('about-contact', t.about), a('faq', t.faq), `<a href="#contact">${t.demo}</a>`, `<a href="/login">${t.login}</a>`, `<a href="/pages/privacy">${t.privacy}</a>`, `<a href="/pages/terms">${t.terms}</a>`])
+    + col(t.company, [a('about-contact', t.about), a('faq', t.faq), ...(noDemo ? [] : [`<a href="#contact">${t.demo}</a>`]), `<a href="/login">${t.login}</a>`, `<a href="/pages/privacy">${t.privacy}</a>`, `<a href="/pages/terms">${t.terms}</a>`])
     + col(t.languages, LANGS.map(l => `<a href="${url(l, slug)}" lang="${l.htmlLang}" data-lang="${l.code}">${l.label}</a>`));
   return { header, footer: fill(part('footer'), { columns }) };
 }
@@ -85,7 +88,7 @@ const planCards = (list = PR.hospitalTypes) => list.map(h => {
 // Pricing page: a tab per hospital type, with plan cards and a comparison table
 const tierList = PR.hospitalTypes.flatMap(h => h.tiers.map(p => ({ h, p })));
 function featuresOf(h, p) {
-  return p.includes.flatMap(i => {
+  return p.includes.filter(i => !(i.nhOnly && h.key === 'hospital')).flatMap(i => {
     const m = /^Everything in (.+)$/.exec(i.t);
     if (!m) return [i];
     const x = tierList.find(e => e.h === h && e.p.label === m[1]) || tierList.find(e => e.h.label + ' ' + e.p.label === m[1]);
@@ -265,7 +268,7 @@ const PH_CSS = '<link rel="stylesheet" href="/css/pharmacy.css">';
 const SOON = `${PH_CSS}<section class="section"><div class="wrap"><div class="card ph-soon"><span class="badge b-teal">Coming soon</span><h2>Online orders and delivery options</h2></div></div></section>`;
 // The pharmacy page already carries the line in its own trust list
 const withTrust = (slug, main) => {
-  if (slug === 'solutions/pharmacy' || !DPDP_PAGES.includes(slug)) return main;
+  if (!slug || slug === 'solutions/pharmacy' || !DPDP_PAGES.includes(slug)) return main;
   const box = `${PH_CSS}<section class="section"><div class="wrap"><ul class="ph-trust"><li>${icon('shield')}<span>${DPDP}</span></li><li>${icon('doc')}<span>${ABDM}</span></li></ul></div></section>`;
   const at = main.search(/<section[^>]*id="contact"/);
   return at < 0 ? main + box : main.slice(0, at) + box + main.slice(at);
