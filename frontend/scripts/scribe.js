@@ -42,6 +42,6 @@ ${MODES.map(([m, , t]) => `<p class="sd-why" data-m="${m}">${t}</p>`).join('')}
 <section class="section"><div class="wrap"><div class="sec-head"><h2>How the AI scribe works</h2></div><div class="sm"><div class="sd-how">${steps}${safe}</div>
 <div class="sm-card"><div class="sm-head">${MODES.map(([m, l]) => `<h3 data-sm="${m}">${l}</h3>`).join('')}<button type="button" class="sm-switch" role="switch" aria-checked="false" aria-label="Consultation mode"><span>Dictation</span><i aria-hidden="true"></i><span>Consultation</span></button></div>
 ${MODES.map(([m, , t], i) => `<div data-sm="${m}"><p>${t}</p><ul>${[...modes.matchAll(/<\/ol><ul>([\s\S]*?)<\/ul>/g)][i][1].replace(/ \(limit \d+ minutes[^)]*\)/g, '')}</ul></div>`).join('')}
-<div class="sm-player"></div><dl class="sm-note"></dl></div></div></div></section>
+</div></div></div></section>
 <script src="/js/scribe-audio.js" defer></script><script src="/js/scribe-cases.js" defer></script><script src="/js/scribe-demo.js" defer></script>`;
 };

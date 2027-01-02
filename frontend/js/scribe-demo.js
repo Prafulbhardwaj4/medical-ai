@@ -73,21 +73,11 @@
       window.ScribeAudio.ding();
     }, 900);
   });
-  var card = document.querySelector('.sm-card');
-  if (card) {
-    var sw = card.querySelector('.sm-switch'), list = card.querySelector('.sm-note'), mini;
+  var sw = document.querySelector('.sm-switch');
+  if (sw) {
     var set = function (consult) {
-      var mode = consult ? 'c' : 'd', c = window.SCRIBE_CASES[consult ? 1 : 0];
-      if (mini) mini.destroy();
       sw.setAttribute('aria-checked', consult);
-      card.querySelectorAll('[data-sm]').forEach(function (n) { n.hidden = n.getAttribute('data-sm') !== mode; });
-      list.textContent = '';
-      c.n.forEach(function (value, i) {
-        add(list, 'dt', i === 0 && c.followUp ? (hi ? 'विज़िट का कारण' : 'Reason for visit') : L[i]);
-        add(list, 'dd', value);
-      });
-      mini = window.ScribeAudio.mount(card.querySelector('.sm-player'), segments(c, mode));
-      card.classList.remove('sm-in'); void card.offsetWidth; card.classList.add('sm-in');
+      document.querySelectorAll('[data-sm]').forEach(function (n) { n.hidden = n.getAttribute('data-sm') !== (consult ? 'c' : 'd'); });
     };
     sw.onclick = function () { set(sw.getAttribute('aria-checked') !== 'true'); };
     set(false);

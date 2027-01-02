@@ -13,6 +13,14 @@
     return n;
   }
   function fmt(s) { s = Math.floor(s); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+  var ICON = { play: '<path d="M8 5v14l11-7z"/>', stop: '<rect x="7" y="7" width="10" height="10" rx="1.5"/>', replay: '<path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/>', on: '<path d="M4 9v6h4l5 4V5L8 9H4zm12-1v8a4.5 4.5 0 0 0 0-8z"/>', off: '<path d="M4 9v6h4l5 4V5L8 9H4zm12 0-1 1 2 2-2 2 1 1 2-2 2 2 1-1-2-2 2-2-1-1-2 2z"/>' };
+  function icon(btn, name, label) {
+    if (btn.getAttribute('data-icon') === name) return;
+    btn.setAttribute('data-icon', name);
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+    btn.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">' + ICON[name] + '</svg>';
+  }
   function toast() {
     try { if (sessionStorage.getItem('sa-toast')) return; sessionStorage.setItem('sa-toast', '1'); } catch (e) {}
     var t = el('div', 'sa-toast', T.vol);
@@ -27,8 +35,8 @@
     var audio = null, i = 0, pos = 0, playing = false, raf = 0, speed = 1, pending = null;
 
     var box = el('div', 'sa'), bar = el('div', 'sa-bar');
-    var playBtn = el('button', 'sa-main', T.play), stopBtn = el('button', '', T.stop), againBtn = el('button', '', T.replay);
-    var seek = el('input', 'sa-seek'), time = el('span', 'sa-time'), speedBtn = el('button'), muteBtn = el('button');
+    var playBtn = el('button', 'sa-main');
+    var seek = el('input', 'sa-seek'), time = el('span', 'sa-time'), speedBtn = el('button', 'sa-speed'), muteBtn = el('button', 'sa-mute');
     var tap = el('button', 'sa-tap', T.tap), list = el('ol', 'sa-lines');
     seek.type = 'range'; seek.min = 0; seek.max = total; seek.step = 'any'; seek.setAttribute('aria-label', T.seek);
     tap.hidden = true;
@@ -39,7 +47,7 @@
       list.appendChild(li);
       return li;
     });
-    [playBtn, stopBtn, againBtn, seek, time, speedBtn, muteBtn].forEach(function (n) { bar.appendChild(n); });
+    [playBtn, seek, time, speedBtn, muteBtn].forEach(function (n) { bar.appendChild(n); });
     [bar, tap, list].forEach(function (n) { box.appendChild(n); });
     root.appendChild(box);
 
@@ -48,11 +56,12 @@
       seek.value = pos;
       seek.setAttribute('aria-valuetext', fmt(pos) + ' / ' + fmt(total));
       time.textContent = fmt(pos) + ' / ' + fmt(total);
-      playBtn.textContent = playing ? T.pause : T.play;
+      var kind = playing ? 'stop' : pos >= total ? 'replay' : 'play';
+      icon(playBtn, kind, T[kind]);
+      seek.style.setProperty('--p', (100 * pos / total) + '%');
       speedBtn.textContent = speed + 'x';
       speedBtn.setAttribute('aria-label', T.speed + ' ' + speed + 'x');
-      muteBtn.textContent = muted ? T.off : T.on;
-      muteBtn.setAttribute('aria-pressed', muted);
+      icon(muteBtn, muted ? 'off' : 'on', muted ? T.off : T.on);
       if (onState) onState(playing, pos, total);
       var cur = playing || pos > 0 ? index(pos) : -1;
       lines.forEach(function (li, n) {
@@ -100,8 +109,6 @@
 
     playBtn.onclick = function () { if (playing) pause(); else play(); };
     tap.onclick = play;
-    stopBtn.onclick = function () { pause(); pos = 0; paint(); };
-    againBtn.onclick = function () { pos = 0; play(); };
     speedBtn.onclick = function () { speed = speed === 1 ? 1.5 : speed === 1.5 ? 2 : 1; if (audio) audio.defaultPlaybackRate = audio.playbackRate = speed; paint(); };
     muteBtn.onclick = function () { muted = !muted; players.forEach(function (p) { p.sync(); }); };
     seek.oninput = function () { pos = Math.min(+seek.value, total); if (playing) cue(); paint(); };
