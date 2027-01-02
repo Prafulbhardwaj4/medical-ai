@@ -1,4 +1,3 @@
-// What's coming page: two planned features with simulated previews. Used by build.js
 const F = [
   { id: 'radiology', steps: ['Doctor orders a scan', 'Radiology receives it', 'Report is added', 'Patient sees it'],
     points: ['Order a scan for a patient', 'The radiology desk receives the order', 'The report stays in the same patient record', 'The patient sees the result in the portal'],
@@ -23,19 +22,16 @@ const body = x => typeof x === 'string'
 module.exports = (icon, partial, items) => {
   const head = partial.match(/<div class="sec-head reveal">[\s\S]*?<\/div>/)[0].replace(/<h2 (id="h-road")>([\s\S]*?)<\/h2>/, '<h1 $1>$2</h1>');
   const item = id => items.find(r => r.id === id);
-  const panel = f => {
-    const r = item(f.id);
-    return `<article class="card cm reveal" aria-labelledby="cm-${f.id}"><div class="cm-info">
-<span class="cm-chip">Planned, not live yet</span><h2 id="cm-${f.id}">${r.title}</h2><p>${r.desc}</p><h3>What you’ll get</h3>
-<ul>${f.points.map(p => `<li>${icon('check')}<span>${p}</span></li>`).join('')}</ul></div>
-<div class="cm-demo"><p class="cm-label">${icon(r.icon)}<span>Preview: planned, not live</span></p>
-<ol class="cm-steps">${f.steps.map((s, i) => `<li><button type="button" class="cm-step"><b>${i + 1}</b><span>${s}</span></button></li>`).join('')}</ol>
-<div class="cm-screen" aria-live="polite">${f.screens.map(([h, x]) => `<div class="cm-s"><h4>${h}</h4>${body(x)}</div>`).join('')}</div>
-<button type="button" class="btn btn-ghost cm-play" data-m="play"><span class="p">Play</span><span class="s">Pause</span><span class="r">Replay</span></button></div></article>`;
-  };
+  const tab = f => `<div class="tr-item"><h2><button type="button" class="tr-tab" aria-pressed="false"><span class="tr-ic">${icon(item(f.id).icon)}</span><span>${item(f.id).title}</span></button></h2>
+<div class="tr-more"><p>${item(f.id).desc}</p><span class="tr-chip">Planned, not live yet</span><h3>What you’ll get</h3><ul>${f.points.map(p => `<li>${icon('check')}<span>${p}</span></li>`).join('')}</ul></div></div>`;
+  const view = f => `<div class="tr-view"><div class="tr-core" aria-hidden="true"><i></i><i></i><i></i>${icon(item(f.id).icon)}</div>
+<ol class="tr-path">${f.steps.map((s, i) => `<li><button type="button" class="tr-step"><b>${i + 1}</b><span>${s}</span></button></li>`).join('')}</ol>
+<div class="tr-holo">${f.screens.map(([h, x]) => `<div class="tr-s"><h4>${h}</h4>${body(x)}</div>`).join('')}</div></div>`;
   return `<link rel="stylesheet" href="/css/coming.css">
-<section class="section" id="coming-soon" aria-labelledby="h-road"><div class="wrap cm-wrap">${head}
-${F.map(panel).join('\n')}
-<p class="cm-note">Plans are subject to change.</p></div></section>
+<section class="section" id="coming-soon" aria-labelledby="h-road"><div class="wrap tr-wrap">${head}
+<div class="tr reveal"><div class="tr-list">${F.map(tab).join('')}</div>
+<div class="tr-stage"><p class="tr-label"><span></span>Preview: planned, not live</p>${F.map(view).join('')}
+<div class="tr-ctl"><button type="button" data-d="-1">Back</button><button type="button" class="tr-play" data-m="play"><span class="p">Play</span><span class="s">Pause</span><span class="r">Replay</span></button><button type="button" data-d="1">Next</button></div></div></div>
+<p class="tr-note">Plans are subject to change.</p></div></section>
 <script src="/js/coming.js" defer></script>`;
 };
