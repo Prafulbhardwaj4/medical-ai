@@ -189,7 +189,7 @@ const BODIES = {
   'why-scribekare': () => asH1(sec('why')) + oneRecord(),
   'patient-portal': () => asH1(sec('patients')) + patientScreens(),
   security: () => asH1(sec('security')) + securityScene(),
-  'whats-coming': () => require('./roadmap')(icon, sec('coming-soon'), road.ROADMAP),
+  'whats-coming': () => require('./coming')(icon, sec('coming-soon'), road.ROADMAP),
   'plan-finder': () => homeFinder('h1'),
   pricing: t => asH1(sec('plans')).replace('id="plansGrid" aria-live="polite">', m => m + planCards())
     + priceTabs(t) + SOON + faq(qa.filter(q => /<summary>[^<]*(cost|plan|trial)/i.test(q)))
